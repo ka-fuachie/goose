@@ -19,17 +19,19 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v5
-      - run: ./gradlew :rules:test :app:testDebugUnitTest :app:assembleDebug
+      - run: ./gradlew :rules:test :app:testDebugUnitTest :app:assembleRelease
       - name: Save the screenshots to the screens branch
         if: always()
         run: scripts/screens.sh app/build/screens build
       - uses: actions/upload-artifact@v4
         with:
-          name: goose-debug
-          path: app/build/outputs/apk/debug/*.apk
-          retention-days: 7
+          name: goose
+          path: app/build/outputs/apk/release/app-release.apk
+          retention-days: 30
