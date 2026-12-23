@@ -142,7 +142,7 @@ class Store(context: Context, now: Long, name: String? = "focus.db", private val
         pauseFocus(now)
         val session = state.value.history.session ?: return
         session { it.copy(end = now) }
-        write { execSQL("UPDATE session SET stop = ? WHERE id = ?", arrayOf(now, session.id)) }
+        write { execSQL("UPDATE session SET stop = ? WHERE id = ?", arrayOf<Any>(now, session.id)) }
     }
 
     private fun session(change: (Session) -> Session) = history {
@@ -154,7 +154,7 @@ class Store(context: Context, now: Long, name: String? = "focus.db", private val
         insert("run", "id" to newId(), "session" to session, "start" to now, "stop" to null)
 
     private fun endRun(session: String, now: Long) =
-        write { execSQL("UPDATE run SET stop = ? WHERE session = ? AND stop IS NULL", arrayOf(now, session)) }
+        write { execSQL("UPDATE run SET stop = ? WHERE session = ? AND stop IS NULL", arrayOf<Any>(now, session)) }
 
     // Passes
 
