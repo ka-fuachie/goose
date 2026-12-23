@@ -90,7 +90,7 @@ class FlowTest {
         see("Three is plenty. Finish one to add another.")
         press("Do Three first")
         press("Back")
-        press("Start Three").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Start Three").assertIsDisplayed()
     }
 
     @Test fun `a looser limit waits and says so`() {
