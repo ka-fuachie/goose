@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Checks the installed debug build on a connected phone or emulator, with limits of seconds in place of minutes.
+# Name parts to run only those: visits focus window split restart screens
 # It changes the app's settings and clears its data, so do not run it on a phone you use.
 set -u
 
@@ -10,6 +11,8 @@ TWO=${TWO:-com.google.android.contacts}
 OUT=${OUT:-build/phone}
 FAILED=0
 mkdir -p "$OUT"
+ONLY=" $* "
+part() { [ "$ONLY" = "  " ] || [[ "$ONLY" == *" $1 "* ]]; }
 
 sh_() { adb shell "$@" 2>/dev/null | tr -d '\r'; }
 ask() { sh_ am broadcast -n $APP/$CODE.Remote "$@" | sed -n 's/.*data="\(.*\)"/\1/p'; }
@@ -28,6 +31,7 @@ blocked() { top | grep -q BlockActivity; }
 in_app() { top | grep -q "^$1/"; }
 
 fresh() {
+  adb logcat -c
   home
   sh_ pm clear $APP >/dev/null
   # Android turns the service off shortly after its data is cleared, so try until it stays on.
@@ -48,6 +52,7 @@ until_ '[ "$(sh_ cut -d. -f1 /proc/loadavg)" -lt 4 ]' 90
 sh_ am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
 open_ $ONE; sleep 3; open_ $TWO; sleep 3; sh_ input keyevent KEYCODE_BACK; home; sleep 2
 
+if part visits; then
 echo "visits"
 fresh --ei visit 75 --ei away 40 --ei day 200
 check "the service is on" 'state | grep -q "on=true"'
@@ -82,7 +87,9 @@ fi
 home; until_ 'state | grep -q "closed=null"' 45
 open_ $ONE; sleep 2
 check "it opens again after the break" 'in_app $ONE'
+fi
 
+if part focus; then
 echo "focus, gate and passes"
 fresh --ei visit 300 --ei away 300 --ei focus 20 --ez gate true
 sh_ pm grant $APP android.permission.POST_NOTIFICATIONS
@@ -99,14 +106,18 @@ check "focus opens the gate and still closes it" 'state | grep -q "closed=Focus"
 check "it rings when the first stretch is done" 'until_ "sh_ dumpsys notification --noredact | grep -q You.did.your" 5'
 ask --es do stop >/dev/null
 check "the break that follows a pass is still there" 'state | grep -q "closed=Break"'
+fi
 
+if part window; then
 echo "beside another app"
 fresh --ei visit 12 --ei away 60
 open_ $TWO; sleep 1; home; sleep 1
 sh_ am start --windowingMode 5 -n "$(sh_ cmd package resolve-activity --brief $ONE | tail -1)" >/dev/null; sleep 2; shot window
 until_ '! sh_ dumpsys activity activities | grep -m1 ResumedActivity | grep -q $ONE' 25
 check "an app in a window closes too" '! in_app $ONE'
+fi
 
+if part split; then
 echo "split screen"
 APPS=$ONE fresh --ei visit 15 --ei away 60
 open_ $TWO; sleep 2; open_ $ONE; sleep 1
@@ -115,7 +126,9 @@ sh_ dumpsys activity service SystemUIService WMShell splitscreen moveToSideStage
 sleep 2; open_ $TWO; sleep 3; shot split
 until_ 'said "block $ONE"' 25; sleep 4; shot split-closed
 check "an app in split screen closes too" 'blocked || ! sh_ dumpsys window windows | grep -A30 "$ONE/" | grep -q "isOnScreen=true"'
+fi
 
+if part restart; then
 echo "restart"
 fresh --ei visit 5 --ei away 900
 open_ $ONE; until_ blocked 20
@@ -126,13 +139,17 @@ check "the break is the same after a restart" '[ -n "$UNTIL" ] && [ "$(state | g
 open_ $ONE
 check "it still covers the app" 'until_ blocked 20'
 home
+fi
 
+if part screens; then
 echo "screens"
 open_ $APP; sleep 3; shot today
 check "the app opens" 'in_app $APP'
 if sh_ pm list packages | grep -qx "package:$CODE"; then
   open_ $CODE; sleep 4; shot release-setup
   check "the release build opens on first run" 'in_app $CODE'
+fi
+
 fi
 
 home
