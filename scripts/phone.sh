@@ -13,7 +13,7 @@ mkdir -p "$OUT"
 sh_() { adb shell "$@" 2>/dev/null | tr -d '\r'; }
 ask() { sh_ am broadcast -n $APP/.Remote "$@" | sed -n 's/.*data="\(.*\)"/\1/p'; }
 state() { ask --es app "${1:-$ONE}"; }
-used() { state | grep -o "$1=[0-9]*" | cut -d= -f2; }
+used() { local n; n=$(state | grep -o "$1=[0-9]*" | cut -d= -f2); echo "${n:-0}"; }
 top() { sh_ dumpsys activity activities | grep -m1 -E 'topResumedActivity|ResumedActivity' | grep -oE '[a-zA-Z0-9_.]+/[a-zA-Z0-9_.$]+' | head -1; }
 open_() { sh_ monkey -p "$1" -c android.intent.category.LAUNCHER 1 >/dev/null; }
 home() { sh_ input keyevent KEYCODE_HOME; }
@@ -28,9 +28,12 @@ in_app() { top | grep -q "^$1/"; }
 fresh() {
   home
   sh_ pm clear $APP >/dev/null
+  # Android turns the service off shortly after its data is cleared.
+  sleep 3
+  sh_ settings delete secure enabled_accessibility_services >/dev/null
   sh_ settings put secure enabled_accessibility_services $APP/$APP.watch.WatchService
   sh_ settings put secure accessibility_enabled 1
-  sleep 2
+  until_ 'sh_ dumpsys accessibility | grep -A3 "Bound services" | grep -q $APP\|Service' 15 || echo "  the service did not start"
   ask --es do set --es apps "$ONE,$TWO" "$@" >/dev/null
   sleep 1
 }
@@ -93,5 +96,5 @@ until_ '! sh_ dumpsys activity activities | grep -m1 ResumedActivity | grep -q $
 check "an app in a window closes too" '! in_app $ONE'
 
 home
-echo; adb logcat -d -s AndroidRuntime:E | grep -A12 "$APP" | head -40
+echo; adb logcat -d -s Watch:I | tail -40; adb logcat -d -s AndroidRuntime:E | grep -A12 "$APP" | head -40
 if [ $FAILED = 0 ]; then echo "all good"; else echo "$FAILED failed"; exit 1; fi
