@@ -68,6 +68,10 @@ class AppShots {
     private fun wanted(visit: Int, day: Int) = config.copy(limits = listOf(config.limits[0].copy(allow = visit * MINUTE), config.limits[1].copy(allow = day * MINUTE)))
     @Test fun editor() = shot("editor") { SocialEditor(config, config, {}, {}, {}) }
     @Test fun editorMixed() = shot("editor-mixed") { SocialEditor(config, wanted(3, 60), {}, {}, {}) }
+    @Test fun `limits under a minute do not break the editor`() {
+        val short = config.copy(limits = listOf(config.limits[0].copy(allow = 22 * SECOND), config.limits[1]))
+        shot("editor-short") { SocialEditor(short, short, {}, {}, {}) }
+    }
     @Test fun mornings() = shot("mornings") { MorningsEditor(config, config, {}, {}) }
 
     @Test fun picker() = shot("picker") { PickerScreen(social.toSet() + "Tube", social.toSet()) {} }

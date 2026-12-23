@@ -38,9 +38,9 @@ import dev.kwabena.focus.rules.strictest
 private fun Config.limit(id: String): Limit = limits.first { it.id == id }
 private fun Config.with(id: String, change: (Limit) -> Limit) = copy(limits = limits.map { if (it.id == id) change(it) else it })
 
-private val Config.visit get() = limit(Config.VISIT).allow / MINUTE
-private val Config.away get() = (limit(Config.VISIT).back as Back.Break).away / MINUTE
-private val Config.day get() = limit(Config.DAY).allow / MINUTE
+private val Config.visit get() = minutesUp(limit(Config.VISIT).allow).coerceAtLeast(1)
+private val Config.away get() = minutesUp((limit(Config.VISIT).back as Back.Break).away).coerceAtLeast(1)
+private val Config.day get() = minutesUp(limit(Config.DAY).allow).coerceAtLeast(1)
 private val Config.gateFocus get() = gate.focus / MINUTE
 
 data class LimitsState(
