@@ -33,6 +33,11 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v5
+      # The tests fetch a whole Android on their own, outside of Gradle's cache.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml', 'app/src/test/resources/robolectric.properties') }}
       - run: ./gradlew :rules:test :app:testDebugUnitTest :app:assembleRelease
       - name: Publish with the commits since the last release
         env:
