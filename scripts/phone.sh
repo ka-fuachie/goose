@@ -41,6 +41,12 @@ fresh() {
   sleep 1
 }
 
+# A slow emulator says that its own parts are not responding, on top of whatever is being checked.
+sh_ settings put global hide_error_dialogs 1
+until_ '[ "$(sh_ cut -d. -f1 /proc/loadavg)" -lt 4 ]' 90
+sh_ am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
+open_ $ONE; sleep 3; open_ $TWO; sleep 3; sh_ input keyevent KEYCODE_BACK; home; sleep 2
+
 echo "visits"
 fresh --ei visit 75 --ei away 40 --ei day 200
 check "the service is on" 'state | grep -q "on=true"'
