@@ -1,0 +1,238 @@
+package dev.kwabena.focus.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.kwabena.focus.data.Task
+
+/** Where Social stands, for the card on Today and on Limits. */
+data class Standing(
+    val name: String,
+    val apps: List<String>,
+    val closed: Boolean,
+    /** "opens at 10:41" */
+    val line: String,
+    /** Time until it opens, while it is counting down. */
+    val countdown: String?,
+    val dayLeft: Long,
+    /** Set when nothing is being blocked: why, in a few words. */
+    val off: String? = null,
+)
+
+data class TodayState(val date: String, val time: String, val tasks: List<Task>, val length: Long, val standing: Standing)
+
+class TodayActions(
+    val start: (Task) -> Unit,
+    val add: (String) -> Unit,
+    val tasks: () -> Unit,
+    val limits: () -> Unit,
+    val setup: () -> Unit,
+    val pick: () -> Unit,
+)
+
+@Composable
+fun TodayScreen(state: TodayState, actions: TodayActions) = Page {
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+        Muted(state.date)
+        Muted(state.time)
+    }
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        val first = state.tasks.firstOrNull()
+        if (first == null) Empty(actions.add) else First(first, state.length, actions.start)
+        val later = state.tasks.drop(1)
+        if (first != null) {
+            Row(Modifier.fillMaxWidth().padding(top = 22.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Muted(if (later.isEmpty()) "Nothing after this" else "Later")
+                Box(Modifier.tap(onTap = actions.tasks).heightIn(min = 44.dp).padding(start = 20.dp), Alignment.Center) { Muted("Edit") }
+            }
+        }
+        later.take(3).forEach { task ->
+            Row(Modifier.fillMaxWidth().heightIn(min = 62.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Strong(task.title, lines = 1)
+                    if (task.next.isNotEmpty()) Muted(task.next)
+                }
+                Muted("${task.minutes} min", size = 15.sp)
+            }
+        }
+    }
+    val standing = state.standing
+    when {
+        standing.off != null -> Prompt("Blocking is off", standing.off, "Turn on", actions.setup)
+        standing.apps.isEmpty() -> Prompt("Nothing is limited yet", "Pick the apps that drain you", "Pick", actions.pick)
+        else -> StandingCard(standing, actions.limits)
+    }
+    Nav(today = true, onToday = {}, onLimits = actions.limits)
+}
+
+@Composable
+private fun First(task: Task, length: Long, onStart: (Task) -> Unit) {
+    Headline(task.title, 42.sp, Modifier.padding(top = 46.dp), 1.06f)
+    if (task.next.isNotEmpty()) Muted(task.next, Modifier.padding(top = 10.dp), 16.sp)
+    Row(Modifier.fillMaxWidth().padding(top = 26.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Box(Modifier.background(Ink.Raised, RoundedCornerShape(10.dp)).padding(horizontal = 13.dp, vertical = 10.dp)) {
+            Strong("${minutesUp(length)} min, then open", size = 14.sp)
+        }
+        RoundButton(Glyph.Play, "Start ${task.title}", 68.dp, { onStart(task) }, fill = Ink.Text, ink = Ink.Page)
+    }
+}
+
+@Composable
+private fun Empty(onAdd: (String) -> Unit) {
+    Headline("What is one\nsmall thing?", 42.sp, Modifier.padding(top = 46.dp), 1.06f)
+    Muted("Something you could start in the next minute.", Modifier.padding(top = 10.dp, bottom = 26.dp), 16.sp)
+    AddBox("LeetCode, one easy problem", onAdd)
+}
+
+@Composable
+private fun StandingCard(standing: Standing, onTap: () -> Unit) {
+    Row(
+        Modifier.tap(onTap = onTap).fillMaxWidth().card().padding(horizontal = 16.dp, vertical = 15.dp),
+        Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+    ) {
+        AppStack(standing.apps, 32.dp, ring = Ink.CardEnd)
+        Column(Modifier.weight(1f)) {
+            Strong(standing.name)
+            Muted(standing.line)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Strong("${minutesUp(standing.dayLeft)} min")
+            Muted("left today")
+        }
+    }
+}
+
+@Composable
+private fun Prompt(title: String, line: String, button: String, onTap: () -> Unit) {
+    Row(Modifier.fillMaxWidth().card().padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Strong(title)
+            Muted(line)
+        }
+        WideButton(button, onTap, height = 44.dp, size = 15.sp)
+    }
+}
+
+@Composable
+fun Nav(today: Boolean, onToday: () -> Unit, onLimits: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.SpaceEvenly) {
+        IconButton(Glyph.Today, "Today", onToday, color = if (today) Ink.Text else Ink.Muted)
+        IconButton(Glyph.Lock, "Limits", onLimits, color = if (today) Ink.Muted else Ink.Text)
+    }
+}
+
+// Task list
+
+class TaskActions(
+    val back: () -> Unit,
+    val add: (String) -> Unit,
+    val done: (Task) -> Unit,
+    val first: (Task) -> Unit,
+    val change: (Task) -> Unit,
+    val remove: (Task) -> Unit,
+)
+
+const val MOST_TASKS = 3
+
+@Composable
+fun TasksScreen(tasks: List<Task>, actions: TaskActions) = Page(Modifier.imePadding()) {
+    val open = tasks.filter { it.doneAt == null }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    IconButton(Glyph.Back, "Back", actions.back, Modifier.offset(x = (-12).dp), Ink.Muted)
+    Headline("Today", 40.sp, Modifier.padding(top = 4.dp))
+    Muted(if (open.isEmpty()) "Nothing planned" else "${minutes(open.sumOf { it.minutes }.toLong())} planned", Modifier.padding(top = 8.dp, bottom = 26.dp), 16.sp)
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        tasks.forEach { task ->
+            TaskRow(task, first = task == open.firstOrNull(), actions) { editing = if (editing == task.id) null else task.id }
+            if (editing == task.id) TaskEdit(task, actions) { editing = null }
+        }
+        if (tasks.isNotEmpty()) Rule()
+        if (open.size >= MOST_TASKS) Note("Three is plenty. Finish one to add another.", Modifier.padding(top = 18.dp))
+    }
+    if (open.size < MOST_TASKS) AddBox("Add a task", actions.add, Modifier.padding(top = 12.dp))
+}
+
+@Composable
+private fun TaskRow(task: Task, first: Boolean, actions: TaskActions, onEdit: () -> Unit) = Column {
+    val done = task.doneAt != null
+    Rule()
+    Row(Modifier.fillMaxWidth().heightIn(min = 74.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Box(
+            Modifier.offset(x = (-8).dp).tap { actions.done(task) }.semantics { contentDescription = (if (done) "Not done, " else "Done, ") + task.title }.size(44.dp),
+            Alignment.Center,
+        ) {
+            Box(
+                Modifier.size(27.dp).border(1.5.dp, if (done) Ink.Text else Ink.Muted.copy(alpha = 0.6f), CircleShape)
+                    .background(if (done) Ink.Text else Ink.Page.copy(alpha = 0f), CircleShape),
+                Alignment.Center,
+            ) { if (done) Icon(Glyph.Check, 15.dp, Ink.Page, 2f) }
+        }
+        Column(Modifier.weight(1f).tap(label = "Change", onTap = onEdit).alpha(if (done) 0.45f else 1f).padding(vertical = 8.dp)) {
+            Strong(task.title, lines = 2)
+            if (task.next.isNotEmpty()) Muted(task.next)
+        }
+        Muted("${task.minutes}", size = 15.sp)
+        if (first || done) Spacer(Modifier.size(38.dp))
+        else RoundButton(Glyph.Up, "Do ${task.title} first", 38.dp, { actions.first(task) })
+    }
+}
+
+@Composable
+private fun ColumnScope.TaskEdit(task: Task, actions: TaskActions, onClose: () -> Unit) {
+    var title by remember { mutableStateOf(task.title) }
+    var next by remember { mutableStateOf(task.next) }
+    var minutes by remember { mutableStateOf(task.minutes) }
+    fun save() {
+        if (title.isNotBlank()) actions.change(task.copy(title = title.trim(), next = next.trim(), minutes = minutes))
+        onClose()
+    }
+    Column(Modifier.fillMaxWidth().padding(bottom = 14.dp).card(16.dp).padding(16.dp), Arrangement.spacedBy(14.dp)) {
+        Column { Muted("Task"); Entry(title, { title = it }, "Name", onDone = ::save) }
+        Column { Muted("Next step"); Entry(next, { next = it }, "One small thing to start with", onDone = ::save) }
+        Stepper("Minutes", "$minutes", { if (minutes > 5) minutes -= 5 }, { if (minutes < 180) minutes += 5 })
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            TextButton("Remove", { actions.remove(task); onClose() }, color = Ink.Muted)
+            WideButton("Save", ::save, height = 44.dp, size = 15.sp)
+        }
+    }
+}
+
+/** A value with a button either side. */
+@Composable
+fun Stepper(label: String, value: String, onLess: () -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+        Muted(label, Modifier.weight(1f), 15.sp)
+        RoundButton(Glyph.Minus, "Less", 44.dp, onLess)
+        BasicText(value, Modifier.padding(horizontal = 10.dp), Type.plain(17.sp))
+        RoundButton(Glyph.Plus, "More", 44.dp, onMore)
+    }
+}
