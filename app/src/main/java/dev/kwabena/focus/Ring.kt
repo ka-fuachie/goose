@@ -36,6 +36,7 @@ class Ring : BroadcastReceiver() {
             val alarms = context.getSystemService(AlarmManager::class.java)
             val ring = PendingIntent.getBroadcast(context, 0, Intent(context, Ring::class.java), PendingIntent.FLAG_IMMUTABLE)
             alarms.cancel(ring)
+            if (data.history.session == null) context.getSystemService(NotificationManager::class.java).cancel(1)
             val now = core.clock.now()
             val session = data.history.session?.takeIf { it.running } ?: return
             val left = data.configs.at(now).focusLength - session.done(now)
