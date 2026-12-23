@@ -3,7 +3,8 @@
 # It changes the app's settings and clears its data, so do not run it on a phone you use.
 set -u
 
-APP=dev.kwabena.focus
+CODE=dev.kwabena.focus
+APP=$CODE.debug
 ONE=com.android.settings
 TWO=${TWO:-com.google.android.contacts}
 OUT=${OUT:-build/phone}
@@ -11,7 +12,7 @@ FAILED=0
 mkdir -p "$OUT"
 
 sh_() { adb shell "$@" 2>/dev/null | tr -d '\r'; }
-ask() { sh_ am broadcast -n $APP/.Remote "$@" | sed -n 's/.*data="\(.*\)"/\1/p'; }
+ask() { sh_ am broadcast -n $APP/$CODE.Remote "$@" | sed -n 's/.*data="\(.*\)"/\1/p'; }
 state() { ask --es app "${1:-$ONE}"; }
 used() { local n; n=$(state | grep -o "$1=[0-9]*" | cut -d= -f2); echo "${n:-0}"; }
 top() { sh_ dumpsys activity activities | grep -m1 -E 'topResumedActivity|ResumedActivity' | grep -oE '[a-zA-Z0-9_.]+/[a-zA-Z0-9_.$]+' | head -1; }
@@ -33,7 +34,7 @@ fresh() {
     sleep 3
     if state | grep -q "on=true" && sh_ dumpsys accessibility | grep -q "Bound services:{Service"; then break; fi
     sh_ settings delete secure enabled_accessibility_services >/dev/null
-    sh_ settings put secure enabled_accessibility_services $APP/$APP.watch.WatchService
+    sh_ settings put secure enabled_accessibility_services $APP/$CODE.watch.WatchService
     sh_ settings put secure accessibility_enabled 1
   done
   ask --es do set --es apps "$ONE,$TWO" "$@" >/dev/null
@@ -96,6 +97,14 @@ open_ $TWO; sleep 1; home; sleep 1
 sh_ am start --windowingMode 5 -n "$(sh_ cmd package resolve-activity --brief $ONE | tail -1)" >/dev/null; sleep 2; shot window
 until_ '! sh_ dumpsys activity activities | grep -m1 ResumedActivity | grep -q $ONE' 25
 check "an app in a window closes too" '! in_app $ONE'
+
+echo "screens"
+open_ $APP; sleep 3; shot today
+check "the app opens" 'in_app $APP'
+if sh_ pm list packages | grep -qx "package:$CODE"; then
+  open_ $CODE; sleep 4; shot release-setup
+  check "the release build opens on first run" 'in_app $CODE'
+fi
 
 home
 echo; adb logcat -d -s Watch:I | tail -40; adb logcat -d -s AndroidRuntime:E | grep -A12 "$APP" | head -40

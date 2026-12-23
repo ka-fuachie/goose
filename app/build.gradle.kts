@@ -13,8 +13,30 @@ android {
         applicationId = "dev.kwabena.focus"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "0.1"
+    }
+
+    signingConfigs {
+        // A debug key with the usual debug password, so every build can update the last one.
+        // Anyone with this file can sign an update, so use a real key before sharing the app or the repo.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
+    buildTypes {
+        debug {
+            // Installs beside the real one, with its own history.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
+        release {
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
 
     compileOptions {
