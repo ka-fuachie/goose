@@ -20,13 +20,13 @@ class WatcherTest {
     private val core = testCore(time)
     private val phone = object : Hands {
         val did = mutableListOf<String>()
-        var wait = 0L
+        var due = 0L
         override fun block(app: String) { did += "block $app" }
         override fun home() { did += "home" }
         override fun dismiss(app: String) { did += "dismiss $app" }
         override fun warn(app: String) { did += "warn $app" }
         override fun unwarn() { did += "unwarn" }
-        override fun wake(delay: Long) { wait = delay }
+        override fun wake(delay: Long) { due = time.elapsed + delay }
     }
     private val watcher = Watcher(core, phone)
 
@@ -34,13 +34,12 @@ class WatcherTest {
 
     /** Lets time pass the way the service does, waking only when asked to. */
     private fun run(millis: Long) {
-        var left = millis
-        while (left >= phone.wait) {
-            time.pass(phone.wait)
-            left -= phone.wait
+        val end = time.elapsed + millis
+        while (phone.due <= end) {
+            time.pass(phone.due - time.elapsed)
             watcher.tick()
         }
-        time.pass(left)
+        time.pass(end - time.elapsed)
     }
 
     private fun used(app: String) = core.data.history.uses.filter { it.app == app }.map { it.span }.total()
