@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Checks the installed debug build on a connected phone or emulator, with limits of seconds in place of minutes.
+# It changes the app's settings and clears its data, so do not run it on a phone you use.
+set -u
+
+APP=dev.kwabena.focus
+ONE=com.android.settings
+TWO=${TWO:-com.google.android.contacts}
+OUT=${OUT:-build/phone}
+FAILED=0
+mkdir -p "$OUT"
+
+sh_() { adb shell "$@" 2>/dev/null | tr -d '\r'; }
+ask() { sh_ am broadcast -n $APP/.Remote "$@" | sed -n 's/.*data="\(.*\)"/\1/p'; }
+state() { ask --es app "${1:-$ONE}"; }
+used() { state | grep -o "$1=[0-9]*" | cut -d= -f2; }
+top() { sh_ dumpsys activity activities | grep -m1 -E 'topResumedActivity|ResumedActivity' | grep -oE '[a-zA-Z0-9_.]+/[a-zA-Z0-9_.$]+' | head -1; }
+open_() { sh_ monkey -p "$1" -c android.intent.category.LAUNCHER 1 >/dev/null; }
+home() { sh_ input keyevent KEYCODE_HOME; }
+shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
+ok() { echo "  ok    $1"; }
+bad() { echo "  FAIL  $1"; shot "fail-$(echo "$1" | tr -c 'a-z0-9\n' - | cut -c1-40)"; FAILED=$((FAILED + 1)); }
+check() { if eval "$2"; then ok "$1"; else bad "$1 ($2) top=$(top) $(state)"; fi; }
+until_() { for _ in $(seq 1 $(($2 * 4))); do if eval "$1"; then return 0; fi; sleep 0.25; done; return 1; }
+blocked() { top | grep -q BlockActivity; }
+in_app() { top | grep -q "^$1/"; }
+
+fresh() {
+  home
+  sh_ pm clear $APP >/dev/null
+  sh_ settings put secure enabled_accessibility_services $APP/$APP.watch.WatchService
+  sh_ settings put secure accessibility_enabled 1
+  sleep 2
+  ask --es do set --es apps "$ONE,$TWO" "$@" >/dev/null
+  sleep 1
+}
+
+echo "visits"
+fresh --ei visit 75 --ei away 40 --ei day 200
+check "the service is on" 'state | grep -q "on=true"'
+open_ $ONE; sleep 8
+check "an open app is counted" '[ "$(used $ONE)" -ge 5 ]'
+check "nothing closes early" 'in_app $ONE'
+until_ 'sh_ dumpsys window windows | grep -q "ty=ACCESSIBILITY_OVERLAY"' 15; sleep 1; shot warning
+check "a warning shows a minute before" 'sh_ dumpsys window windows | grep -q "ty=ACCESSIBILITY_OVERLAY"'
+sleep 12; open_ $TWO; sleep 3
+check "another app in the group is counted too" '[ "$(used $TWO)" -ge 1 ]'
+until_ blocked 60; sleep 2; shot limit
+check "the visit closes both" blocked
+TOTAL=$(( $(used $ONE) + $(used $TWO) ))
+check "after the visit is used ($TOTAL s)" '[ $TOTAL -ge 73 ] && [ $TOTAL -le 77 ]'
+UNTIL=$(state | grep -o 'until=[0-9]*')
+sh_ input keyevent KEYCODE_BACK; sleep 1.5
+check "back goes home" '! blocked && ! in_app $TWO'
+open_ $ONE
+check "a closed app is covered at once" 'until_ blocked 3'
+check "trying it does not move its opening time" '[ "$(state | grep -o "until=[0-9]*")" = "$UNTIL" ]'
+
+echo "crash and clock"
+sh_ run-as $APP kill -9 "$(sh_ pidof $APP)"; sleep 3
+check "the service comes back after a crash" 'state | grep -q "on=true"'
+check "the break is the same after a crash" '[ "$(state | grep -o "until=[0-9]*")" = "$UNTIL" ]'
+if adb root >/dev/null 2>&1; then
+  adb wait-for-device; sleep 1
+  sh_ settings put global auto_time 0; sh_ date "@$(( $(sh_ date +%s) + 86400 ))" >/dev/null
+  check "changing the clock does not end the break" '[ "$(state | grep -o "until=[0-9]*")" = "$UNTIL" ]'
+  sh_ date "@$(( $(sh_ date +%s) - 86400 ))" >/dev/null; sh_ settings put global auto_time 1
+fi
+home; until_ 'state | grep -q "closed=null"' 45
+open_ $ONE; sleep 2
+check "it opens again after the break" 'in_app $ONE'
+
+echo "focus, gate and passes"
+fresh --ei visit 300 --ei away 300 --ei focus 20 --ez gate true
+ask --es do task --es title "LeetCode" --es next "Problem_167" >/dev/null
+open_ $ONE; until_ blocked 4; sleep 2; shot gate
+check "the gate closes it in the morning" 'blocked && state | grep -q Gate'
+home; ask --es do pass >/dev/null; open_ $ONE; sleep 2
+check "a pass opens it" 'in_app $ONE'
+ask --es do start >/dev/null
+check "starting focus ends the pass and closes it" 'until_ blocked 3 && state | grep -qE "Gate|Focus"'
+sleep 2; shot focus
+until_ 'state | grep -q "closed=Focus"' 25
+check "focus opens the gate and still closes it" 'state | grep -q "closed=Focus"'
+ask --es do stop >/dev/null; home; open_ $ONE; sleep 2
+check "it opens when focus stops" 'in_app $ONE'
+
+echo "beside another app"
+fresh --ei visit 12 --ei away 60
+open_ $TWO; sleep 1; home; sleep 1
+sh_ am start --windowingMode 5 -n "$(sh_ cmd package resolve-activity --brief $ONE | tail -1)" >/dev/null; sleep 2; shot window
+until_ '! sh_ dumpsys activity activities | grep -m1 ResumedActivity | grep -q $ONE' 25
+check "an app in a window closes too" '! in_app $ONE'
+
+home
+echo; adb logcat -d -s AndroidRuntime:E | grep -A12 "$APP" | head -40
+if [ $FAILED = 0 ]; then echo "all good"; else echo "$FAILED failed"; exit 1; fi
