@@ -46,6 +46,7 @@ fun usesFrom(moments: List<Moment>, until: Long): List<Use> {
     return uses.sortedBy { it.span.start }
 }
 
+@Suppress("DEPRECATION") // The replacement needs a newer Android than the app supports.
 fun Context.canReadUsage(): Boolean {
     val ops = getSystemService(AppOpsManager::class.java)
     return ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), packageName) == AppOpsManager.MODE_ALLOWED
