@@ -1,0 +1,114 @@
+package dev.kwabena.focus.watch
+
+import dev.kwabena.focus.Core
+import dev.kwabena.focus.rules.MINUTE
+import dev.kwabena.focus.rules.SECOND
+
+/** An app on screen. [floating] is a small video window that stays when you leave the app. */
+data class Seen(val app: String, val floating: Boolean = false)
+
+/** What the watcher can do to the phone. */
+interface Hands {
+    /** Opens the block screen over [app]. */
+    fun block(app: String)
+    fun home()
+    /** Closes the floating window of [app]. */
+    fun dismiss(app: String)
+    fun warn(app: String)
+    fun unwarn()
+    /** Asks for [Watcher.tick] after [delay], in place of any earlier request. */
+    fun wake(delay: Long)
+}
+
+/** Records what is on screen and closes what should be closed. Knows nothing about Android. */
+class Watcher(private val core: Core, private val hands: Hands) {
+    private var seen = emptyList<Seen>()
+    private val uses = mutableMapOf<String, Int>()
+    private val blockedAt = mutableMapOf<String, Long>()
+    private var warned: String? = null
+    private var savedAt = 0L
+
+    fun see(apps: List<Seen>) {
+        seen = apps
+        tick()
+    }
+
+    fun tick() {
+        val now = core.clock.now()
+        val gone = uses.keys - seen.map { it.app }.toSet()
+        gone.forEach { end(it, now) }
+        blockedAt.keys.retainAll(seen.map { it.app }.toSet())
+
+        var next = now + CALM
+        for (one in seen) {
+            uses[one.app]?.let { core.store.extendUse(it, now) }
+            val status = core.status(one.app, now)
+            if (status?.closed != null) {
+                end(one.app, now)
+                close(one, now)
+                next = minOf(next, now + SECOND)
+                continue
+            }
+            if (one.app !in uses) uses[one.app] = core.store.startUse(one.app, now)
+            if (status == null) continue
+
+            next = minOf(next, now + BUSY, status.next)
+            val left = status.left ?: continue
+            if (left > WARNING) {
+                next = minOf(next, now + left - WARNING)
+                if (warned == one.app) unwarn()
+            } else if (warned != one.app && !one.floating) {
+                warned = one.app
+                hands.warn(one.app)
+            }
+        }
+        if (warned != null && warned !in uses) unwarn()
+
+        if (now - savedAt >= SAVE) {
+            savedAt = now
+            core.store.watched(now)
+        }
+        hands.wake(maxOf(next - now, MIN_WAIT))
+    }
+
+    /** The screen went off or the service is stopping. */
+    fun rest() {
+        val now = core.clock.now()
+        uses.keys.toList().forEach { end(it, now) }
+        seen = emptyList()
+        if (warned != null) unwarn()
+        core.store.watched(now)
+    }
+
+    private fun close(one: Seen, now: Long) {
+        val first = blockedAt.getOrPut(one.app) { now }
+        when {
+            one.floating -> hands.dismiss(one.app)
+            first == now -> hands.block(one.app)
+            // Still there after the block screen opened, for example beside another app in split screen.
+            now - first >= SECOND -> {
+                hands.home()
+                blockedAt -= one.app
+            }
+        }
+    }
+
+    private fun end(app: String, now: Long) {
+        uses.remove(app)?.let { core.store.endUse(it, now) }
+        if (warned == app) unwarn()
+    }
+
+    private fun unwarn() {
+        warned = null
+        hands.unwarn()
+    }
+
+    companion object {
+        const val WARNING = MINUTE
+        /** How often use is saved while a limited app is open, and otherwise. */
+        const val BUSY = 5 * SECOND
+        const val CALM = 30 * SECOND
+        private const val SAVE = 25 * SECOND
+        private const val MIN_WAIT = 100L
+    }
+}
