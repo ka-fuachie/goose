@@ -3,6 +3,8 @@ package dev.kwabena.focus.ui
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.provider.Telephony
+import android.telecom.TelecomManager
 import android.util.LruCache
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
@@ -15,6 +17,8 @@ interface Apps {
     fun icon(app: String): ImageBitmap?
     /** Every app that can be opened and closed, by name. */
     fun all(): List<String>
+    /** Phone and messages, which are never closed. */
+    fun essentials(): List<String>
 }
 
 val LocalApps = staticCompositionLocalOf<Apps> { error("No apps") }
@@ -34,9 +38,14 @@ class InstalledApps(private val context: Context) : Apps {
     override fun all(): List<String> {
         val open = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         return packages.queryIntentActivities(open, 0).map { it.activityInfo.packageName }.distinct()
-            .filter { it != context.packageName && it != "com.android.settings" }
+            .filter { it != context.packageName && it != "com.android.settings" && it !in essentials() }
             .sortedBy { name(it).lowercase() }
     }
+
+    override fun essentials(): List<String> = listOfNotNull(
+        context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage,
+        Telephony.Sms.getDefaultSmsPackage(context),
+    ).distinct()
 
     private fun <T> find(read: () -> T): T? = try {
         read()
