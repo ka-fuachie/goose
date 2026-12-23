@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       parts:
-        description: "Only these parts: visits focus window split restart screens"
+        description: "Only these parts: visits focus window split restart screens. Or demo, to record it"
         default: ""
 
 permissions:
@@ -23,6 +23,8 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v5
       - run: ./gradlew :app:assembleDebug :app:assembleRelease
+      - name: Name, version and icon of the install file
+        run: $(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/aapt2 dump badging app/build/outputs/apk/release/app-release.apk | grep -vE "density|^supports|^locales|^densities"
       - name: Make room for the emulator and let it use the processor directly
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/.ghcup /usr/share/swift
@@ -36,13 +38,14 @@ jobs:
           arch: x86_64
           profile: pixel_5
           disk-size: 4096M
+          enable-hw-keyboard: ${{ inputs.parts == 'demo' }}
           emulator-boot-timeout: 240
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             adb install -r app/build/outputs/apk/release/app-release.apk
             adb install -r app/build/outputs/apk/debug/app-debug.apk
-            scripts/phone.sh ${{ inputs.parts }}
+            if [ "${{ inputs.parts }}" = demo ]; then scripts/demo.sh; else scripts/phone.sh ${{ inputs.parts }}; fi
       - name: Save the screenshots to the screens branch
         if: always()
         run: scripts/screens.sh build/phone phone
