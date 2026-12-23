@@ -17,7 +17,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v5
-      - run: ./gradlew :app:assembleDebug
+      - run: ./gradlew :app:assembleDebug :app:assembleRelease
       - name: Make room for the emulator and let it use the processor directly
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/.ghcup /usr/share/swift
@@ -35,6 +35,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
+            adb install -r app/build/outputs/apk/release/app-release.apk
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             scripts/phone.sh
       - name: Save the screenshots to the screens branch
