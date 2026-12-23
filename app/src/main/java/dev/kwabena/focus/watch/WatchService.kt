@@ -130,7 +130,10 @@ class WatchService : AccessibilityService(), Hands {
         windows.filter { it.isInPictureInPictureMode }.forEach { it.root?.performAction(AccessibilityNodeInfo.ACTION_DISMISS) }
     }
 
-    override fun warn(app: String) = warning.show(onClose = ::home)
+    override fun warn(app: String) {
+        Log.i(TAG, "warn $app")
+        warning.show(onClose = ::home)
+    }
 
     override fun unwarn() = warning.hide()
 
