@@ -2,4 +2,5 @@
 <resources>
     <!-- The only place the app is named. -->
     <string name="app_name">Goose</string>
+    <string name="watch_about">Sees which app is open, so it can close the ones you chose when their time is up. It does not read what is on the screen.</string>
 </resources>
