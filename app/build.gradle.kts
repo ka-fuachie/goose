@@ -4,6 +4,9 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Counts commits, so a newer build always installs over an older one.
+val commits = providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }.standardOutput.asText.get().trim().toInt()
+
 android {
     namespace = "dev.kwabena.focus"
     compileSdk = 36
@@ -13,9 +16,8 @@ android {
         applicationId = "dev.kwabena.focus"
         minSdk = 29
         targetSdk = 36
-        // Counts commits, so a newer build always installs over an older one.
-        versionCode = providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }.standardOutput.asText.get().trim().toInt()
-        versionName = "0.1"
+        versionCode = commits
+        versionName = "0.1.$commits"
     }
 
     signingConfigs {
