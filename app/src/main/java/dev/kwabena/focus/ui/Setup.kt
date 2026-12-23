@@ -47,7 +47,7 @@ fun PickerScreen(now: Set<String>, wanted: Set<String>, onDone: (Set<String>) ->
 
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Headline("What counts", 32.sp, line = 1.1f)
-        TextButton("Done", { onDone(chosen.toSet()) })
+        TextButton("Done", { onDone(chosen.toSet()) }, align = Alignment.CenterEnd)
     }
     Row(Modifier.padding(top = 16.dp, bottom = 20.dp).fillMaxWidth().card(14.dp).heightIn(min = 50.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Entry(search, { search = it }, "Search apps")

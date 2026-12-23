@@ -157,8 +157,8 @@ fun WideButton(text: String, onTap: () -> Unit, modifier: Modifier = Modifier, f
 }
 
 @Composable
-fun TextButton(text: String, onTap: () -> Unit, modifier: Modifier = Modifier, color: Color = Ink.Text) {
-    Box(modifier.tap(onTap = onTap).sizeIn(minHeight = 48.dp, minWidth = 48.dp), contentAlignment = Alignment.CenterStart) { Strong(text, color = color) }
+fun TextButton(text: String, onTap: () -> Unit, modifier: Modifier = Modifier, color: Color = Ink.Text, align: Alignment = Alignment.CenterStart) {
+    Box(modifier.tap(onTap = onTap).sizeIn(minHeight = 48.dp, minWidth = 48.dp), contentAlignment = align) { Strong(text, color = color) }
 }
 
 @Composable

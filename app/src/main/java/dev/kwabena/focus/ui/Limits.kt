@@ -137,7 +137,7 @@ private fun Chip(text: String, on: Boolean, onTap: () -> Unit, before: (@Composa
 private fun EditorTop(onBack: () -> Unit, onSave: () -> Unit) {
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
         IconButton(Glyph.Back, "Back", onBack, Modifier.offset(x = (-12).dp), Ink.Muted)
-        TextButton("Save", onSave)
+        TextButton("Save", onSave, align = Alignment.CenterEnd)
     }
 }
 
