@@ -13,6 +13,7 @@ import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import dev.kwabena.focus.BlockActivity
 import dev.kwabena.focus.BuildConfig
 import dev.kwabena.focus.core
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +33,7 @@ class WatchService : AccessibilityService(), Hands {
     private var watcher: Watcher? = null
     private var scope: CoroutineScope? = null
     private var hidden = emptySet<String>()
+    private val warning by lazy { Warning(this) }
 
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -114,7 +116,7 @@ class WatchService : AccessibilityService(), Hands {
 
     override fun block(app: String) {
         Log.i(TAG, "block $app")
-        performGlobalAction(GLOBAL_ACTION_HOME)
+        BlockActivity.open(this, app)
     }
 
     override fun home() {
@@ -125,9 +127,9 @@ class WatchService : AccessibilityService(), Hands {
         windows.filter { it.isInPictureInPictureMode }.forEach { it.root?.performAction(AccessibilityNodeInfo.ACTION_DISMISS) }
     }
 
-    override fun warn(app: String) = Unit
+    override fun warn(app: String) = warning.show(onClose = ::home)
 
-    override fun unwarn() = Unit
+    override fun unwarn() = warning.hide()
 
     companion object {
         const val TAG = "Watch"
