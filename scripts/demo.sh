@@ -28,7 +28,7 @@ open_ $VIDEO; sleep 8; sh_ input keyevent KEYCODE_HOME
 
 # The real app: icon, name and info.
 sh_ input swipe 540 1900 540 500 300; sleep 3; shot drawer
-sh_ am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$CODE >/dev/null; sleep 4; shot app-info
+sh_ am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$CODE >/dev/null; sleep 12; shot app-info
 sh_ input keyevent KEYCODE_HOME
 
 sh_ pm clear $APP >/dev/null
@@ -40,28 +40,31 @@ for _ in 1 2 3 4 5; do
   sh_ settings put secure accessibility_enabled 1
 done
 sh_ pm grant $APP android.permission.POST_NOTIFICATIONS
-ask --es do set --es apps "$VIDEO,com.google.android.contacts" --ei visit 22 --ei away 90 --ei focus 14
+ask --es do set --es apps "$VIDEO,com.google.android.contacts"
 open_ $APP; sleep 5
 
-record focus 90
-sleep 2
-tap 480 856 1; type_ "LeetCode,%sone%seasy%sproblem"; tap 939 856 3
-tap 921 789 5; shot demo-focus
+record focus 120
+sleep 1
+# Typing is slow on an emulator, so wait for it to finish.
+tap 480 856 1; type_ "LeetCode,%sone%seasy%sproblem"; sleep 12; tap 939 856 3
+tap 921 789 8; shot demo-focus
 tap 540 1884 4; shot demo-paused
-tap 899 1970 12; shot demo-past
+tap 899 1970 4
 tap 282 1884 3
-tap 540 1378 1; type_ "Try%sproblem%s167%swithout%shints"; shot demo-stopped
+tap 540 1378 1; type_ "Try%sproblem%s167"; sleep 9; shot demo-stopped
 tap 540 2016 4; shot demo-today
-tap 718 2172 3
+tap 718 2172 3; shot demo-limits
 tap 540 650 3
 tap 594 1070 2; tap 954 1254 2; tap 954 1359 2; shot demo-editor
 save focus
 
 sh_ input keyevent KEYCODE_HOME; sleep 2
-record blocking 60
-sleep 1; open_ $VIDEO; sleep 6; shot demo-warning
-sleep 22; shot demo-blocked
+ask --es do set --es apps "$VIDEO,com.google.android.contacts" --ei visit 60
+record blocking 110
+sleep 1; open_ $VIDEO; sleep 8; shot demo-warning
+sleep 58; shot demo-blocked
 sh_ input keyevent KEYCODE_BACK; sleep 3
 open_ $VIDEO; sleep 5; shot demo-again
 save blocking
+adb logcat -d -s AndroidRuntime:E | head -30
 ls -la "$OUT"
