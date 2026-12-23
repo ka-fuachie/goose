@@ -70,7 +70,7 @@ fun FocusScreen(state: Focusing, onStop: () -> Unit, onPause: () -> Unit) = Page
 }
 
 @Composable
-fun PausedScreen(task: String, pausedAt: String, essentials: List<String>, onBack: () -> Unit, onStop: () -> Unit) = Page {
+fun PausedScreen(task: String, next: String, pausedAt: String, essentials: List<String>, onBack: () -> Unit, onStop: () -> Unit) = Page {
     Muted("Paused at $pausedAt")
     Column(Modifier.weight(1f), Arrangement.Center) {
         Headline("Go deal\nwith it.", 56.sp)
@@ -82,7 +82,7 @@ fun PausedScreen(task: String, pausedAt: String, essentials: List<String>, onBac
             }
         }
     }
-    NextUp("When you are back", task, onBack, button = 56.dp)
+    NextUp("When you are back", task, next, onBack, button = 56.dp)
     TextButton("Stop here", onStop, Modifier.padding(top = 6.dp), Ink.Muted)
 }
 

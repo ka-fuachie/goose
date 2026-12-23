@@ -39,7 +39,7 @@ class BlockShots {
 
     @Test fun limit() = take("block-limit", blocked)
     @Test fun day() = take("block-day", blocked.copy(reason = Reason.Day(at(4, 0, day = 23)), dayLeft = 0, passesLeft = 0))
-    @Test fun focus() = take("block-focus", blocked.copy(reason = Reason.Focus, focused = 3 * MINUTE + 18 * SECOND, focusTask = tasks[0].title))
+    @Test fun focus() = take("block-focus", blocked.copy(reason = Reason.Focus, focused = 3 * MINUTE + 18 * SECOND, focusTask = tasks[0]))
     @Test fun open() = take("block-open", blocked.copy(reason = null, opensAt = null))
     @Test fun gate() = take("block-gate", blocked.copy(reason = Reason.Gate(10 * MINUTE), dayLeft = 45 * MINUTE, opensAt = null))
     @Test fun gateStarted() = take("block-gate-started", blocked.copy(reason = Reason.Gate(6 * MINUTE), tasks = emptyList(), opensAt = null))

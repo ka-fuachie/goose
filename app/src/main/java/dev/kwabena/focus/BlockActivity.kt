@@ -99,7 +99,7 @@ fun Core.blocked(app: String, data: Data, now: Long): Blocked {
         dayLeft = status?.dayLeft,
         visit = status?.left?.takeIf { it > 0 } ?: config.visit(groups),
         focused = session?.done(now),
-        focusTask = data.tasks.firstOrNull { it.id == session?.task }?.title,
+        focusTask = data.tasks.firstOrNull { it.id == session?.task },
         focusLength = config.focusLength,
         gateFocus = config.gate.focus,
         tasks = data.tasks.filter { it.doneAt == null },

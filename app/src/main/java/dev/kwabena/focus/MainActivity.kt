@@ -135,7 +135,7 @@ class MainActivity : ComponentActivity() {
                 FocusScreen(focusing(session, task?.title, task?.next, config, now), { stop(session) }, { core.store.pauseFocus(core.clock.now()) })
             } else {
                 PausedScreen(
-                    task?.title ?: ANYTHING, clockTime(session.runs.last().end ?: now, core.clock.zone), LocalApps.current.essentials(),
+                    task?.title ?: ANYTHING, task?.next.orEmpty(), clockTime(session.runs.last().end ?: now, core.clock.zone), LocalApps.current.essentials(),
                     onBack = { core.store.resumeFocus(core.clock.now()) }, onStop = { stop(session) },
                 )
             }

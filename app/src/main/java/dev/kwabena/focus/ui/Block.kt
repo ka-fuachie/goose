@@ -34,7 +34,7 @@ data class Blocked(
     val visit: Long?,
     /** Focus time so far, while it is running, and what it is for. */
     val focused: Long?,
-    val focusTask: String?,
+    val focusTask: Task?,
     val focusLength: Long,
     /** Focus the gate asks for. */
     val gateFocus: Long,
@@ -81,8 +81,8 @@ private fun ColumnScope.Closed(state: Blocked, actions: BlockActions) {
     }
 
     val task = state.tasks.firstOrNull()
-    if (reason == Reason.Focus) NextUp("You were on", state.focusTask ?: ANYTHING, actions.backToFocus)
-    else NextUp("Meanwhile", task?.title ?: ANYTHING, { actions.start(task) })
+    if (reason == Reason.Focus) NextUp("You were on", state.focusTask?.title ?: ANYTHING, state.focusTask?.next.orEmpty(), actions.backToFocus)
+    else NextUp("Meanwhile", task?.title ?: ANYTHING, task?.next.orEmpty(), { actions.start(task) })
     Links(state, actions)
 }
 
@@ -112,7 +112,7 @@ private fun ColumnScope.Gate(state: Blocked, reason: Reason.Gate, actions: Block
         )
         Spacer(Modifier.height(30.dp))
         if (state.focused != null) {
-            NextUp("You were on", state.focusTask ?: ANYTHING, actions.backToFocus)
+            NextUp("You were on", state.focusTask?.title ?: ANYTHING, state.focusTask?.next.orEmpty(), actions.backToFocus)
         } else {
             state.tasks.take(3).forEach { TaskStart(it.title, it.next, it.minutes) { actions.start(it) } }
             if (state.tasks.isEmpty()) TaskStart(ANYTHING, "You can name it later", 10) { actions.start(null) }

@@ -56,7 +56,7 @@ class AppShots {
     @Test fun focus() = shot("focus") { FocusScreen(focusing, {}, {}) }
     @Test fun focusPast() = shot("focus-past") { FocusScreen(focusing.copy(done = 23 * MINUTE + 8 * SECOND), {}, {}) }
     @Test fun focusLong() = shot("focus-long") { FocusScreen(focusing.copy(done = 104 * MINUTE + 8 * SECOND), {}, {}) }
-    @Test fun paused() = shot("paused") { PausedScreen(tasks[0].title, "10:41", FakeApps.essentials(), {}, {}) }
+    @Test fun paused() = shot("paused") { PausedScreen(tasks[0].title, tasks[0].next, "10:41", FakeApps.essentials(), {}, {}) }
     @Test fun stopped() = shot("stopped") { StoppedScreen(23, "Write the two pointer loop, then test an empty list", {}, {}, {}) }
 
     private val limitsActions = LimitsActions({}, {}, {}, {})
