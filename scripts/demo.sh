@@ -41,21 +41,20 @@ for _ in 1 2 3 4 5; do
 done
 sh_ pm grant $APP android.permission.POST_NOTIFICATIONS
 ask --es do set --es apps "$VIDEO,com.google.android.contacts"
+ask --es do task --es title "LeetCode,\\ one\\ easy\\ problem" --es next "Try\\ problem\\ 167\\ without\\ hints"
+sh_ pm grant $VIDEO android.permission.POST_NOTIFICATIONS
 open_ $APP; sleep 5
 
-record focus 120
-sleep 1
-# Typing is slow on an emulator, so wait for it to finish.
-tap 480 856 1; type_ "LeetCode,%sone%seasy%sproblem"; sleep 12; tap 939 856 3
-tap 921 789 8; shot demo-focus
+record focus 75
+sleep 2
+tap 921 877 8; shot demo-focus
 tap 540 1884 4; shot demo-paused
-tap 899 1970 4
-tap 282 1884 3
-tap 540 1378 1; type_ "Try%sproblem%s167"; sleep 9; shot demo-stopped
+tap 899 1955 4
+tap 282 1884 4; shot demo-stopped
 tap 540 2016 4; shot demo-today
 tap 718 2172 3; shot demo-limits
 tap 540 650 3
-tap 594 1070 2; tap 954 1254 2; tap 954 1359 2; shot demo-editor
+tap 594 1070 2; tap 954 1254 2; tap 954 1359 3; shot demo-editor
 save focus
 
 sh_ input keyevent KEYCODE_HOME; sleep 2
