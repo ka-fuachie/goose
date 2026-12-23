@@ -12,6 +12,12 @@ import dev.kwabena.focus.rules.Config
 import dev.kwabena.focus.rules.Rules
 import dev.kwabena.focus.rules.Status
 import dev.kwabena.focus.rules.at
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /** The one place the screens and the service ask what is going on, so they cannot disagree. */
 class Core(val store: Store, val clock: Clock) {
@@ -39,6 +45,13 @@ class FocusApp : Application() {
     val core: Core by lazy {
         val clock = Clock(AndroidTime(this), prefs().anchor()) { prefs().save(it) }
         Core(Store(this, clock.now()), clock)
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
+            core.store.data.map { it.history.sessions to it.configs }.distinctUntilChanged().collect { Ring.set(this@FocusApp, core, core.data) }
+        }
     }
 
     private fun prefs() = getSharedPreferences("clock", Context.MODE_PRIVATE)
