@@ -17,7 +17,8 @@ android {
         minSdk = 29
         targetSdk = 36
         versionCode = commits
-        versionName = "0.1.$commits"
+        // Releases are named after their tag. Anything else says which commit it is.
+        versionName = providers.environmentVariable("VERSION").getOrElse("dev.$commits")
     }
 
     signingConfigs {
