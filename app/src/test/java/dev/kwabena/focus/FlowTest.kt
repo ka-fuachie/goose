@@ -1,6 +1,7 @@
 package dev.kwabena.focus
 
 import android.content.ComponentName
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
@@ -80,6 +81,16 @@ class FlowTest {
         tap("It is finished")
         press("Start Laundry")
         assertEquals("Laundry", core.data.tasks.first { it.id == core.data.history.session!!.task }.title)
+    }
+
+    @Test fun `typing slowly loses nothing`() {
+        for (letter in "LeetCode, one easy problem") {
+            rule.onNode(hasSetTextAction()).performTextInput(letter.toString())
+            SystemClock.sleep(300)
+            rule.mainClock.advanceTimeBy(300)
+        }
+        press("Add")
+        see("LeetCode, one easy problem")
     }
 
     @Test fun `three tasks is the most`() {
