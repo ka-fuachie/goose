@@ -34,7 +34,6 @@ class WatchService : AccessibilityService(), Hands {
     private var watcher: Watcher? = null
     private var scope: CoroutineScope? = null
     private var hidden = emptySet<String>()
-    private val asker by lazy { packageManager.permissionControllerPackageName }
     private var last = emptyList<Seen>()
     private val warning by lazy { Warning(this) }
 
@@ -104,8 +103,9 @@ class WatchService : AccessibilityService(), Hands {
         var asking = false
         var apps = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.mapNotNull { window ->
             val app = window.root?.packageName?.toString()
-            if (app == asker) asking = true
-            if (app == null || app == asker || app in hidden) null else Seen(app, window.isInPictureInPictureMode)
+            val question = app != null && app.endsWith(".permissioncontroller")
+            if (question) asking = true
+            if (app == null || question || app in hidden) null else Seen(app, window.isInPictureInPictureMode)
         }.distinct()
         // Android leaves out an app that is behind a permission question, but it is still the one in use.
         if (asking) apps = (apps + last).distinct()
