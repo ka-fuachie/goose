@@ -13,6 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +24,9 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kwabena.focus.data.Data
 import dev.kwabena.focus.rules.Config
+import dev.kwabena.focus.rules.MINUTE
 import dev.kwabena.focus.rules.Reason
+import dev.kwabena.focus.rules.SECOND
 import dev.kwabena.focus.rules.Session
 import dev.kwabena.focus.rules.at
 import dev.kwabena.focus.rules.wanted
@@ -57,6 +60,7 @@ import dev.kwabena.focus.ui.rememberNow
 import dev.kwabena.focus.ui.show
 import dev.kwabena.focus.watch.WatchService
 import dev.kwabena.focus.watch.canReadUsage
+import kotlinx.coroutines.delay
 
 private enum class Place { Today, Tasks, Limits, Social, Mornings, Picker, Setup }
 
@@ -82,7 +86,19 @@ class MainActivity : ComponentActivity() {
             onPauseOrDispose {}
         }
         val setup = remember(visits, data.configs) { setupState(config) }
-        val off = if (setup.watching) null else data.watchedAt?.let { "since ${clockTime(it, core.clock.zone)}" } ?: "It is not set up yet"
+        val connected by WatchService.connected.collectAsStateWithLifecycle()
+        // The service takes a moment to connect after the app starts, so give it one before saying it stopped.
+        var waited by remember { mutableStateOf(false) }
+        LaunchedEffect(connected, setup.watching) {
+            waited = false
+            delay(5 * SECOND)
+            waited = true
+        }
+        val off = when {
+            !setup.watching -> data.watchedAt?.let { "since ${clockTime(it, core.clock.zone)}" } ?: "It is not set up yet"
+            !connected && waited -> "Turn accessibility off and on again"
+            else -> null
+        }
         val standing = core.standing(data, now).copy(off = off)
 
         var place by rememberSaveable { mutableStateOf(if (!setup.watching && data.watchedAt == null) Place.Setup else Place.Today) }
@@ -129,7 +145,7 @@ class MainActivity : ComponentActivity() {
             val task = data.tasks.first { it.id == ended.task }
             BackHandler { stopped = null }
             StoppedScreen(
-                ended.done(now) / dev.kwabena.focus.rules.MINUTE, task.next,
+                ended.done(now) / MINUTE, task.next,
                 onSave = { next -> core.store.changeTask(task.id) { it.copy(next = next) }; stopped = null },
                 onSkip = { stopped = null },
                 onDone = { core.store.changeTask(task.id) { it.copy(doneAt = core.clock.now()) }; stopped = null },
@@ -167,7 +183,7 @@ class MainActivity : ComponentActivity() {
                 core.change(wanted.copy(groups = wanted.groups.map { if (it.id == Config.SOCIAL) it.copy(apps = apps) else it }))
                 back()
             }
-            Place.Setup -> SetupScreen(setup, SetupActions(
+            Place.Setup -> SetupScreen(setup.copy(stuck = setup.watching && off != null), SetupActions(
                 usage = { open(Settings.ACTION_USAGE_ACCESS_SETTINGS) },
                 watching = { open(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
                 battery = ::askForBattery,

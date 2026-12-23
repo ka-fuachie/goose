@@ -89,7 +89,7 @@ fun PausedScreen(task: String, pausedAt: String, essentials: List<String>, onBac
 @Composable
 fun StoppedScreen(minutes: Long, next: String, onSave: (String) -> Unit, onSkip: () -> Unit, onDone: () -> Unit) = Page {
     var text by rememberSaveable { mutableStateOf(next) }
-    Muted("${minutes(minutes)} done")
+    Muted(if (minutes == 0L) "A start is a start" else "${minutes(minutes)} done")
     Column(Modifier.weight(1f), Arrangement.Center) {
         Headline("Where did\nyou stop?", 50.sp)
         Note("One small next step. You will see it when you start again, and whenever a block stops you.", Modifier.padding(top = 18.dp))

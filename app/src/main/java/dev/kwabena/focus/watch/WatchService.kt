@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
@@ -61,6 +62,7 @@ class WatchService : AccessibilityService(), Hands {
                 core.store.data.map { Triple(it.configs, it.history.sessions, it.history.passes) }.distinctUntilChanged().drop(1).collect { lookSoon() }
             }
         }
+        connected.value = true
         lookSoon()
     }
 
@@ -81,6 +83,7 @@ class WatchService : AccessibilityService(), Hands {
     private fun stop() {
         val running = watcher ?: return
         watcher = null
+        connected.value = false
         running.rest()
         handler.removeCallbacksAndMessages(null)
         unregisterReceiver(screen)
@@ -133,6 +136,9 @@ class WatchService : AccessibilityService(), Hands {
 
     companion object {
         const val TAG = "Watch"
+
+        /** Whether it is really running. Android can list a service as on after it has stopped. */
+        val connected = MutableStateFlow(false)
         private const val SETTLE = 400L
 
         fun isOn(context: Context): Boolean {

@@ -79,6 +79,8 @@ fun PickerScreen(now: Set<String>, wanted: Set<String>, onDone: (Set<String>) ->
 data class SetupState(
     val usage: Boolean,
     val watching: Boolean,
+    /** Listed as on, but not running. */
+    val stuck: Boolean = false,
     val battery: Boolean,
     /** Android 13 and later can grey out the switch for apps from outside a store. */
     val canBeGreyedOut: Boolean,
@@ -106,7 +108,7 @@ fun SetupScreen(state: SetupState, actions: SetupActions) = Page {
             Modifier.padding(top = 16.dp, bottom = 32.dp),
         )
         Permission("Usage access", "To fill in what it missed while off", state.usage, actions.usage)
-        Permission("Accessibility", "To see which app is open and close it", state.watching, actions.watching)
+        Permission("Accessibility", if (state.stuck) "It stopped. Turn it off and on again" else "To see which app is open and close it", state.watching && !state.stuck, actions.watching)
         if (!state.watching && state.canBeGreyedOut) {
             if (!help) TextButton("Is the switch greyed out?", { help = true }, color = Ink.Muted)
             else Column(Modifier.fillMaxWidth().padding(bottom = 14.dp).card(16.dp).padding(16.dp), Arrangement.spacedBy(12.dp)) {
