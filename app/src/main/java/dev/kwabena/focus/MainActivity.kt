@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Main() {
         val data by core.store.data.collectAsStateWithLifecycle()
-        val now = rememberNow(core.clock)
+        val now = rememberNow(core.clock, data)
         val config = data.configs.at(now)
 
         // Permissions change in Settings, so read them again on the way back.

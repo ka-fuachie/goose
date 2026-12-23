@@ -36,7 +36,7 @@ class BlockActivity : ComponentActivity() {
         })
         show {
             val data by core.store.data.collectAsStateWithLifecycle()
-            val now = rememberNow(core.clock)
+            val now = rememberNow(core.clock, data)
             BlockScreen(core.blocked(app, data, now), actions)
         }
     }

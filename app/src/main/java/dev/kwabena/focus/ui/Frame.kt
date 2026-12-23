@@ -24,9 +24,9 @@ fun ComponentActivity.show(content: @Composable () -> Unit) {
     setContent { CompositionLocalProvider(LocalApps provides apps, content = content) }
 }
 
-/** The time, moving on each second. */
+/** The time, moving on each second and whenever [data] changes, so a change never shows late. */
 @Composable
-fun rememberNow(clock: Clock): Long {
+fun rememberNow(clock: Clock, data: Any): Long {
     var now by remember { mutableLongStateOf(clock.now()) }
     LaunchedEffect(clock) {
         while (true) {
@@ -34,5 +34,5 @@ fun rememberNow(clock: Clock): Long {
             delay(SECOND - now % SECOND + 5)
         }
     }
-    return now
+    return remember(now, data) { clock.now() }
 }
