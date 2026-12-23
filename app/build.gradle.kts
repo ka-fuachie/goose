@@ -13,7 +13,8 @@ android {
         applicationId = "dev.kwabena.focus"
         minSdk = 29
         targetSdk = 36
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        // Counts commits, so a newer build always installs over an older one.
+        versionCode = providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }.standardOutput.asText.get().trim().toInt()
         versionName = "0.1"
     }
 
