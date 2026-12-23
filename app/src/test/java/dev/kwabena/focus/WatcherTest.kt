@@ -51,7 +51,7 @@ class WatcherTest {
         see(CHIRP)
         run(2 * MINUTE - SECOND)
         assertEquals(listOf("warn $CHIRP"), phone.did)
-        run(2 * SECOND)
+        run(SECOND)
         assertEquals(listOf("warn $CHIRP", "unwarn", "block $CHIRP"), phone.did)
         assertEquals(5 * MINUTE, used(LOOPS) + used(CHIRP))
     }
