@@ -17,6 +17,7 @@ state() { ask --es app "${1:-$ONE}"; }
 used() { local n; n=$(state | grep -o "$1=[0-9]*" | cut -d= -f2); echo "${n:-0}"; }
 top() { sh_ dumpsys activity activities | grep -m1 -E 'topResumedActivity|ResumedActivity' | grep -oE '[a-zA-Z0-9_.]+/[a-zA-Z0-9_.$]+' | head -1; }
 open_() { sh_ monkey -p "$1" -c android.intent.category.LAUNCHER 1 >/dev/null; }
+said() { adb logcat -d -s Watch:I | grep -q "$1"; }
 home() { sh_ input keyevent KEYCODE_HOME; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 ok() { echo "  ok    $1"; }
@@ -37,7 +38,7 @@ fresh() {
     sh_ settings put secure enabled_accessibility_services $APP/$CODE.watch.WatchService
     sh_ settings put secure accessibility_enabled 1
   done
-  ask --es do set --es apps "$ONE,$TWO" "$@" >/dev/null
+  ask --es do set --es apps "${APPS:-$ONE,$TWO}" "$@" >/dev/null
   sleep 1
 }
 
@@ -53,9 +54,9 @@ check "the service is on" 'state | grep -q "on=true"'
 open_ $ONE; sleep 8
 check "an open app is counted" '[ "$(used $ONE)" -ge 5 ]'
 check "nothing closes early" 'in_app $ONE'
-until_ 'sh_ dumpsys window windows | grep -q "ty=ACCESSIBILITY_OVERLAY"' 15; sleep 1; shot warning
-check "a warning shows a minute before" 'sh_ dumpsys window windows | grep -q "ty=ACCESSIBILITY_OVERLAY"'
-sleep 12; open_ $TWO; sleep 3
+until_ 'said "warn $ONE"' 15; sleep 1; shot warning
+check "a warning shows a minute before" 'said "warn $ONE"'
+sleep 12; open_ $TWO; sleep 8
 check "another app in the group is counted too" '[ "$(used $TWO)" -ge 1 ]'
 until_ blocked 60; sleep 2; shot limit
 check "the visit closes both" blocked
@@ -84,6 +85,7 @@ check "it opens again after the break" 'in_app $ONE'
 
 echo "focus, gate and passes"
 fresh --ei visit 300 --ei away 300 --ei focus 20 --ez gate true
+sh_ pm grant $APP android.permission.POST_NOTIFICATIONS
 ask --es do task --es title "LeetCode" --es next "Problem_167" >/dev/null
 open_ $ONE; until_ blocked 4; sleep 2; shot gate
 check "the gate closes it in the morning" 'blocked && state | grep -q Gate'
@@ -94,6 +96,7 @@ check "starting focus ends the pass and closes it" 'until_ blocked 3 && state | 
 sleep 2; shot focus
 until_ 'state | grep -q "closed=Focus"' 25
 check "focus opens the gate and still closes it" 'state | grep -q "closed=Focus"'
+check "it rings when the first stretch is done" 'until_ "sh_ dumpsys notification --noredact | grep -q You.did.your" 5'
 ask --es do stop >/dev/null
 check "the break that follows a pass is still there" 'state | grep -q "closed=Break"'
 
@@ -103,6 +106,26 @@ open_ $TWO; sleep 1; home; sleep 1
 sh_ am start --windowingMode 5 -n "$(sh_ cmd package resolve-activity --brief $ONE | tail -1)" >/dev/null; sleep 2; shot window
 until_ '! sh_ dumpsys activity activities | grep -m1 ResumedActivity | grep -q $ONE' 25
 check "an app in a window closes too" '! in_app $ONE'
+
+echo "split screen"
+APPS=$ONE fresh --ei visit 15 --ei away 60
+open_ $TWO; sleep 2; open_ $ONE; sleep 1
+TASK=$(sh_ am stack list | grep "$ONE" | grep -oE 'taskId=[0-9]+' | head -1 | cut -d= -f2)
+sh_ dumpsys activity service SystemUIService WMShell splitscreen moveToSideStage "$TASK" 1 >/dev/null
+sleep 2; open_ $TWO; sleep 3; shot split
+until_ 'said "block $ONE"' 25; sleep 4; shot split-closed
+check "an app in split screen closes too" 'blocked || ! sh_ dumpsys window windows | grep -A30 "$ONE/" | grep -q "isOnScreen=true"'
+
+echo "restart"
+fresh --ei visit 5 --ei away 900
+open_ $ONE; until_ blocked 20
+UNTIL=$(state | grep -o 'until=[0-9]*')
+sleep 2; adb reboot; adb wait-for-device; until_ '[ "$(sh_ getprop sys.boot_completed)" = 1 ]' 180; sleep 15
+check "the service is back after a restart" 'until_ "state | grep -q on=true" 20'
+check "the break is the same after a restart" '[ -n "$UNTIL" ] && [ "$(state | grep -o "until=[0-9]*")" = "$UNTIL" ]'
+open_ $ONE
+check "it still covers the app" 'until_ blocked 20'
+home
 
 echo "screens"
 open_ $APP; sleep 3; shot today
