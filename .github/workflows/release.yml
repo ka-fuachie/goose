@@ -1,9 +1,7 @@
 name: release
 
-# Push a tag like v0.1 to make an install file.
-on:
-  push:
-    tags: ["v*"]
+# Actions, release, Run workflow. Puts goose.apk on a new release, numbered by commit.
+on: workflow_dispatch
 
 permissions:
   contents: write
@@ -27,4 +25,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk goose.apk
-          gh release create "$GITHUB_REF_NAME" goose.apk --title "$GITHUB_REF_NAME" --notes "Download goose.apk on the phone and open it."
+          gh release create "v0.1.$(git rev-list --count HEAD)" goose.apk --target "$GITHUB_SHA" --generate-notes
