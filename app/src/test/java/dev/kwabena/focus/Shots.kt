@@ -26,6 +26,7 @@ object FakeApps : Apps {
 
     override fun name(app: String) = app
     override fun all() = colors.keys.sorted()
+    override fun essentials() = listOf("Messages", "Maps", "Mail")
     override fun icon(app: String): ImageBitmap? {
         val (top, end) = colors[app] ?: return null
         val bitmap = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
