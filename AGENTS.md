@@ -34,6 +34,10 @@ scripts/phone.sh                       # blocking on an emulator, with limits of
 GitHub runs the first two on every push. The phone checks only run when started by hand, because they are slow.
 The latest pictures are on the `screens` branch.
 
+## Releases
+
+Only when the owner asks. Push a tag like `v0.2.0`, or start the `release` workflow with the tag if you cannot push tags.
+
 ## Commits
 
 Small ones, one change each, in the form `:sparkles: add the app picker`. Emoji from [gitmoji](https://gitmoji.dev).

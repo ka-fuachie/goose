@@ -26,7 +26,13 @@ Updates install over the old version and keep your history.
 ./gradlew :app:installDebug    # onto a connected phone, as a separate app called Goose dev
 ```
 
-To make a release, open [Actions, release](https://github.com/ka-fuachie/goose/actions/workflows/release.yml) and press **Run workflow**. Every push also leaves the install file under Artifacts on its [build](https://github.com/ka-fuachie/goose/actions/workflows/build.yml).
+To make a release, push a tag. GitHub tests and builds it, then puts `goose.apk` on a release with the commits since the last one.
+
+```sh
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+Without a terminal, open [Actions, release](https://github.com/ka-fuachie/goose/actions/workflows/release.yml), press **Run workflow** and type the tag. Every push also leaves the install file under Artifacts on its [build](https://github.com/ka-fuachie/goose/actions/workflows/build.yml).
 
 `app/debug.keystore` signs every build and its password is public. Replace it before sharing the app or making this repo public.
 
