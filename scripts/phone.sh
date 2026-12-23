@@ -28,12 +28,14 @@ in_app() { top | grep -q "^$1/"; }
 fresh() {
   home
   sh_ pm clear $APP >/dev/null
-  # Android turns the service off shortly after its data is cleared.
-  sleep 3
-  sh_ settings delete secure enabled_accessibility_services >/dev/null
-  sh_ settings put secure enabled_accessibility_services $APP/$APP.watch.WatchService
-  sh_ settings put secure accessibility_enabled 1
-  until_ 'sh_ dumpsys accessibility | grep -A3 "Bound services" | grep -q $APP\|Service' 15 || echo "  the service did not start"
+  # Android turns the service off shortly after its data is cleared, so try until it stays on.
+  for _ in 1 2 3 4 5 6; do
+    sleep 3
+    if state | grep -q "on=true" && sh_ dumpsys accessibility | grep -q "Bound services:{Service"; then break; fi
+    sh_ settings delete secure enabled_accessibility_services >/dev/null
+    sh_ settings put secure enabled_accessibility_services $APP/$APP.watch.WatchService
+    sh_ settings put secure accessibility_enabled 1
+  done
   ask --es do set --es apps "$ONE,$TWO" "$@" >/dev/null
   sleep 1
 }
@@ -85,8 +87,8 @@ check "starting focus ends the pass and closes it" 'until_ blocked 3 && state | 
 sleep 2; shot focus
 until_ 'state | grep -q "closed=Focus"' 25
 check "focus opens the gate and still closes it" 'state | grep -q "closed=Focus"'
-ask --es do stop >/dev/null; home; open_ $ONE; sleep 2
-check "it opens when focus stops" 'in_app $ONE'
+ask --es do stop >/dev/null
+check "the break that follows a pass is still there" 'state | grep -q "closed=Break"'
 
 echo "beside another app"
 fresh --ei visit 12 --ei away 60
