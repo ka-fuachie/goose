@@ -32,9 +32,11 @@ sh_ am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$CODE >
 sh_ input keyevent KEYCODE_HOME
 
 sh_ pm clear $APP >/dev/null
-for _ in 1 2 3 4 5; do
-  sleep 3
-  sh_ dumpsys accessibility | grep -q "Bound services:{Service" && break
+on() { sh_ am broadcast -n $APP/$CODE.Remote | grep -q "on=true"; }
+# Android turns the service off shortly after its data is cleared, so try until it stays on.
+for _ in 1 2 3 4 5 6; do
+  sleep 4
+  on && sh_ dumpsys accessibility | grep -q "Bound services:{Service" && break
   sh_ settings delete secure enabled_accessibility_services >/dev/null
   sh_ settings put secure enabled_accessibility_services $APP/$CODE.watch.WatchService
   sh_ settings put secure accessibility_enabled 1
