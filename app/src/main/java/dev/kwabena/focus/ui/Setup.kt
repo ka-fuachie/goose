@@ -33,8 +33,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.kwabena.focus.watch.SITE
+import dev.kwabena.focus.watch.hasSite
+import dev.kwabena.focus.watch.typedSite
 
-/** Picks the apps in Social. [now] are the ones closed today, which may still include some that were taken out. */
+/** Picks the apps and sites in a group. [now] are the ones closed today, which may still include some that were taken out. */
 @Composable
 fun PickerScreen(now: Set<String>, wanted: Set<String>, onDone: (Set<String>) -> Unit) = Page {
     val apps = LocalApps.current
@@ -42,21 +45,26 @@ fun PickerScreen(now: Set<String>, wanted: Set<String>, onDone: (Set<String>) ->
     var chosen by rememberSaveable { mutableStateOf(wanted.toList()) }
     var search by rememberSaveable { mutableStateOf("") }
     // Chosen ones first when the screen opens, and they stay put after that.
-    val order = remember { all.sortedBy { it !in wanted } }
-    val shown = order.filter { apps.name(it).contains(search.trim(), ignoreCase = true) }
+    val order = remember { wanted.filter { it.startsWith(SITE) }.sorted() + all.sortedBy { it !in wanted } }
+    val typed = typedSite(search, all)
+    val shown = (listOfNotNull(typed) + chosen.filter { it.startsWith(SITE) } + order).distinct()
+        .filter { it == typed || apps.name(it).contains(search.trim(), ignoreCase = true) }
 
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Headline("What counts", 32.sp, line = 1.1f)
         TextButton("Done", { onDone(chosen.toSet()) }, align = Alignment.CenterEnd)
     }
     Row(Modifier.padding(top = 16.dp, bottom = 20.dp).fillMaxWidth().card(14.dp).heightIn(min = 50.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Entry(search, { search = it }, "Search apps")
+        Entry(search, { search = it }, "Search, or type a site")
     }
     LazyVerticalGrid(GridCells.Fixed(4), Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(22.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         items(shown, key = { it }) { app ->
             val on = app in chosen
             Column(
-                Modifier.tap { chosen = if (on) chosen - app else chosen + app }
+                Modifier.tap {
+                    chosen = if (on) chosen - app else chosen + app
+                    if (app == typed) search = ""
+                }
                     .semantics { contentDescription = apps.name(app) + if (on) ", chosen" else "" }.padding(top = 7.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -71,7 +79,10 @@ fun PickerScreen(now: Set<String>, wanted: Set<String>, onDone: (Set<String>) ->
     val leaving = now - chosen.toSet()
     Row(Modifier.padding(top = 12.dp).fillMaxWidth().card(16.dp).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         AppStack(chosen, 30.dp, ring = Ink.CardEnd)
-        Strong(if (chosen.isEmpty()) "Pick what drains you" else "${chosen.size} chosen", Modifier.weight(1f), 15.sp)
+        Column(Modifier.weight(1f)) {
+            Strong(if (chosen.isEmpty()) "Pick what drains you" else "${chosen.size} chosen", size = 15.sp)
+            if (chosen.any { !it.startsWith(SITE) && hasSite(it) }) Muted("Their websites count too")
+        }
         if (leaving.isNotEmpty()) Muted(if (leaving.size == 1) "${apps.name(leaving.first())} opens up at 04:00" else "${leaving.size} open up at 04:00")
     }
 }

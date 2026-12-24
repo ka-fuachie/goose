@@ -25,4 +25,7 @@ fun countdown(time: Long): String {
 /** 23:08, for time that has gone by. */
 fun countUp(time: Long): String = countdown((time / SECOND) * SECOND)
 
+/** Social, Video and News */
+fun List<String>.together(): String = if (size < 2) joinToString() else dropLast(1).joinToString() + " and " + last()
+
 fun minutes(count: Long): String = if (count == 1L) "1 minute" else "$count minutes"
