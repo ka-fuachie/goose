@@ -1,0 +1,29 @@
+# Next version
+
+## Fix
+
+- **Mac, picking apps:** scrolling down to the phone's apps jumps back to the first of them near the bottom. Seen in v0.4.0. Probably the two lazy grids in `PickerSheet` guessing their height while the window draws again every second. Reproduce it first.
+- **Joining the first device:** the phone asks for a link and the Mac for a code from the phone, and neither says how to start.
+  - Both ask first whether Goose is already sharing on another device. If so, a code and the server's address. If not, the server's join page and how to get there.
+  - The phone takes a code too, not only a link.
+  - The join page has an "Open in Goose" button on a Mac, under the QR code. Goose still asks before it shares.
+  - `scripts/join.sh` opens that page with the key in `~/goose-key`, without setting up the server again.
+- **Mac, one minute notice:** it always counts from 60 seconds, also when less is left. It may go altogether if it annoys.
+
+## Not built yet
+
+Order suggested, not decided: wind-down, close something now and 25 / 5 first, then the scratchpad, then AI.
+
+- Wind-down: groups close at a set time until morning
+- Close something now, for a while or until morning
+- Breaks and 25 / 5
+- Scratchpad, later with voice and images
+- Quick add on the Mac from any app
+- Limits on certain days or hours
+- Ask before opening
+- One group closing another. The rules can do it, no screen can set it
+- Closing by place
+- Goals that tasks belong to
+- Weekly report
+- AI: writing the report, sorting and looking up notes, checking the change log
+- Backup and restore. It adds history and never gives time back, and looser limits in it wait until 04:00
