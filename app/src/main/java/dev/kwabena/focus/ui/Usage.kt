@@ -82,8 +82,10 @@ private fun Total(time: Long) {
                 append("${all / 60}")
                 unit(" h  ")
             }
-            append("${all % 60}")
-            unit(" min")
+            if (all < 60 || all % 60 > 0) {
+                append("${all % 60}")
+                unit(" min")
+            }
         },
         Modifier.padding(top = 4.dp),
         Type.plain(76.sp, weight = FontWeight.Medium, line = 1.05f).copy(letterSpacing = (-0.055).em),
@@ -138,7 +140,11 @@ private fun Week(days: List<DayUse>, dayStartHour: Int) {
     }
 }
 
-private fun spoken(time: Long) = if (time < HOUR) "${time / MINUTE} min" else "${time / HOUR} h ${time % HOUR / MINUTE} min"
+private fun spoken(time: Long): String {
+    val hours = time / HOUR
+    val minutes = time % HOUR / MINUTE
+    return listOfNotNull("$hours h".takeIf { hours > 0 }, "$minutes min".takeIf { minutes > 0 || hours == 0L }).joinToString(" ")
+}
 
 private fun compared(use: AppUse): String {
     val usual = use.usual ?: return ""

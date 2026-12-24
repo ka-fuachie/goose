@@ -52,10 +52,16 @@ fun PickerScreen(now: Set<String>, wanted: Set<String>, onDone: (Set<String>) ->
 
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Headline("What counts", 32.sp, line = 1.1f)
-        TextButton("Done", { onDone(chosen.toSet()) }, align = Alignment.CenterEnd)
+        // A whole address in the box is meant, even when it was not tapped.
+        TextButton("Done", { onDone(chosen.toSet() + setOfNotNull(typed)) }, align = Alignment.CenterEnd)
     }
     Row(Modifier.padding(top = 16.dp, bottom = 20.dp).fillMaxWidth().card(14.dp).heightIn(min = 50.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Entry(search, { search = it }, "Search, or type a site")
+        Entry(search, { search = it }, "Search, or type a site", onDone = {
+            if (typed != null) {
+                chosen = (chosen + typed).distinct()
+                search = ""
+            }
+        })
     }
     LazyVerticalGrid(GridCells.Fixed(4), Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(22.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         items(shown, key = { it }) { app ->

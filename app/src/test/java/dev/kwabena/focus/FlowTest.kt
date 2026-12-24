@@ -168,6 +168,16 @@ class FlowTest {
         rule.onNodeWithText("Your looser change starts at 04:00.").assertDoesNotExist()
     }
 
+    @Test fun `a typed website counts without tapping it`() {
+        press("Limits")
+        tap("Social")
+        tap("Pick apps")
+        type("example.com")
+        tap("Done")
+        tap("Save")
+        assertEquals(setOf("site:example.com"), core.config.apps("social"))
+    }
+
     @Test fun `leaving the editor changes nothing`() {
         val before = core.config
         press("Limits")
