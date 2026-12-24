@@ -12,16 +12,17 @@ fun strictest(now: Config, wanted: Config): Config = now.copy(
         length = minOf(now.passes.length, wanted.passes.length),
     ),
     focusCloses = now.focusCloses + wanted.focusCloses,
-)
+).tidy()
 
 private fun strictest(a: Back, b: Back): Back = when {
     a is Back.Morning || b is Back.Morning -> Back.Morning
     a is Back.Break && b is Back.Break -> Back.Break(maxOf(a.away, b.away))
+    a is Back.Window && b is Back.Window -> Back.Window(maxOf(a.length, b.length))
     else -> a
 }
 
 private fun strictest(a: Gate, b: Gate): Gate = when {
-    a.on && b.on -> a.copy(focus = maxOf(a.focus, b.focus), early = minOf(a.early, b.early))
+    a.on && b.on -> a.copy(closes = a.closes + b.closes, focus = maxOf(a.focus, b.focus), early = minOf(a.early, b.early))
     a.on -> a
     else -> b
 }

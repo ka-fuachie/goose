@@ -18,10 +18,16 @@ fun Config.toJson(): String = JSONObject()
             .put("counts", limit.counts)
             .put("closes", limit.closes)
             .put("allow", limit.allow)
-            // No value means it comes back in the morning.
-            .apply { (limit.back as? Back.Break)?.let { put("away", it.away) } }
+            .apply {
+                when (val back = limit.back) {
+                    is Back.Break -> put("away", back.away)
+                    is Back.Window -> put("window", back.length)
+                    // No value means it comes back in the morning.
+                    Back.Morning -> Unit
+                }
+            }
     }))
-    .put("gate", JSONObject().put("on", gate.on).put("closes", gate.closes).put("focus", gate.focus).put("early", gate.early))
+    .put("gate", JSONObject().put("on", gate.on).put("closes", JSONArray(gate.closes.sorted())).put("focus", gate.focus).put("early", gate.early))
     .put("passes", JSONObject().put("perWeek", passes.perWeek).put("length", passes.length))
     .put("focusCloses", JSONArray(focusCloses.sorted()))
     .put("focusLength", focusLength)
@@ -37,10 +43,18 @@ fun configFromJson(text: String): Config = JSONObject(text).run {
                 counts = getString("counts"),
                 closes = getString("closes"),
                 allow = getLong("allow"),
-                back = if (has("away")) Back.Break(getLong("away")) else Back.Morning,
+                back = when {
+                    has("away") -> Back.Break(getLong("away"))
+                    has("window") -> Back.Window(getLong("window"))
+                    else -> Back.Morning
+                },
             )
         },
-        gate = getJSONObject("gate").run { Gate(getBoolean("on"), getString("closes"), getLong("focus"), getLong("early")) },
+        gate = getJSONObject("gate").run { 
+            // It was a single group before there could be more.
+            val closes = optJSONArray("closes")?.strings() ?: setOf(getString("closes"))
+            Gate(getBoolean("on"), closes, getLong("focus"), getLong("early"))
+        },
         passes = getJSONObject("passes").run { Passes(getInt("perWeek"), getLong("length")) },
         focusCloses = getJSONArray("focusCloses").strings(),
         focusLength = getLong("focusLength"),
