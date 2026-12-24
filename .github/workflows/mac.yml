@@ -3,6 +3,7 @@ name: mac
 on:
   push:
     branches: [mac]
+    paths: ["mac/**", "shared/**", ".github/workflows/mac.yml"]
   workflow_dispatch:
 
 permissions:
