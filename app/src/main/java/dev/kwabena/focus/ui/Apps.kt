@@ -36,9 +36,6 @@ interface Apps {
     val version: Int get() = 0
 }
 
-/** Stands for every app there is. */
-const val EVERYTHING = "*"
-
 /** Settings has to stay open too, because that is where this app is turned off. */
 fun Context.fixed(): List<String> = listOfNotNull(dialer(), "com.android.settings") + clocks()
 

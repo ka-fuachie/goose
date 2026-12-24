@@ -87,32 +87,3 @@ class BlockActivity : ComponentActivity() {
         }
     }
 }
-
-fun Core.blocked(app: String, data: Data, now: Long): Blocked {
-    val config = data.configs.at(now)
-    val status = rules.app(app, config, data.history, now)
-    val groups = config.groupsWith(app)
-    val group = config.groups.firstOrNull { it.id == status?.by } ?: config.groups.firstOrNull { it.id in groups }
-    // An app can be in two groups. The day's total is that of the one it is about.
-    val own = group?.let { rules.group(it.id, config, data.history, now) }
-    val session = data.history.session
-    return Blocked(
-        app = app,
-        group = group?.name.orEmpty(),
-        apps = listOf(app) + (if (group?.kind == Group.Kind.Picked) config.apps(group.id) else emptySet()).filter { it != app && config.opener(it) == null }.sorted(),
-        reason = status?.closed,
-        now = now,
-        opensAt = status?.closed?.until?.let { clockTime(it, clock.zone) },
-        dayAllow = own?.dayAllow,
-        dayLeft = own?.dayLeft,
-        visit = if (status?.closed == null) status?.left else group?.let { config.visit(it.id)?.allow },
-        window = group?.let { config.window(it.id) }?.let { it.allow to (it.back as Back.Window).length },
-        focused = session?.takeIf { it.running }?.done(now),
-        paused = session != null && !session.running,
-        focusTask = data.tasks.firstOrNull { it.id == session?.task },
-        focusLength = config.focusLength,
-        gateFocus = config.gate.focus,
-        tasks = data.tasks.filter { it.doneAt == null },
-        passesLeft = rules.passesLeft(config, data.history, now),
-    )
-}

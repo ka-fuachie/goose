@@ -412,36 +412,6 @@ class MainActivity : ComponentActivity() {
     private fun askForBattery() = startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", packageName, null)))
 }
 
-fun Core.standings(data: Data, now: Long): List<Standing> {
-    val config = data.configs.at(now)
-    val zone = clock.zone
-    return config.groups.map { group ->
-        val status = rules.group(group.id, config, data.history, now)
-        val reason = status.closed
-        // What is left today says most. Without a daily total, it is what is left before the next break.
-        val allow = (config.window(group.id) ?: config.visit(group.id))?.allow
-        Standing(
-            id = group.id,
-            name = group.name,
-            apps = config.shown(group.id),
-            closed = reason != null,
-            line = when (reason) {
-                null -> if (status.passUntil != null) "open on a pass until ${clockTime(status.passUntil!!, zone)}" else "open"
-                is Reason.Break -> "opens at ${clockTime(reason.until, zone)}"
-                is Reason.Window -> "opens at ${clockTime(reason.until, zone)}"
-                is Reason.Day -> "opens tomorrow"
-                is Reason.Gate -> "opens after ${minutes(minutesUp(reason.left))}"
-                Reason.Focus -> "closed until you stop"
-            },
-            countdown = reason?.takeIf { it is Reason.Break || it is Reason.Window }?.until?.let { countdown(it - now) },
-            limits = config.describe(group.id),
-            left = status.dayLeft ?: allow?.let { minOf(it, status.left ?: it) },
-            leftOf = if (status.dayLeft != null) "left today" else "left for now",
-            quiet = !config.closes(group.id),
-        )
-    }
-}
-
 /** What the picker needs to know about [group], in the settings being edited. */
 private fun Core.picks(group: String, wanted: Config): Picks {
     val about = wanted.find(group)!!

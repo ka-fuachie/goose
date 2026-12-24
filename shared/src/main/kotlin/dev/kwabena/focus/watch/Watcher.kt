@@ -1,8 +1,8 @@
 package dev.kwabena.focus.watch
 
-import dev.kwabena.focus.Core
 import dev.kwabena.focus.rules.MINUTE
 import dev.kwabena.focus.rules.SECOND
+import dev.kwabena.focus.rules.Status
 
 /**
  * An app on screen. [floating] is a small video window that stays when you leave the app.
@@ -25,8 +25,22 @@ interface Hands {
     fun wake(delay: Long)
 }
 
-/** Records what is on screen and closes what should be closed. Knows nothing about Android. */
-class Watcher(private val core: Core, private val hands: Hands) {
+/** Where the watcher writes down what it sees, and asks what is open. */
+interface Keeper {
+    fun now(): Long
+    fun status(app: String, now: Long): Status?
+    /** Returns a key for [extendUse] and [endUse]. */
+    fun startUse(app: String, now: Long): Int
+    fun extendUse(key: Int, now: Long)
+    fun endUse(key: Int, now: Long)
+    /** [app] was closed, or would not open. */
+    fun stopped(app: String, now: Long)
+    /** It is still watching. */
+    fun watched(now: Long)
+}
+
+/** Records what is on screen and closes what should be closed. Knows nothing about the system it runs on. */
+class Watcher(private val keeper: Keeper, private val hands: Hands) {
     private var seen = emptyList<Seen>()
     private val uses = mutableMapOf<String, Int>()
     private val blockedAt = mutableMapOf<String, Long>()
@@ -39,22 +53,22 @@ class Watcher(private val core: Core, private val hands: Hands) {
     }
 
     fun tick() {
-        val now = core.clock.now()
+        val now = keeper.now()
         val gone = uses.keys - seen.map { it.app }.toSet()
         gone.forEach { end(it, now) }
         blockedAt.keys.retainAll(seen.map { it.app }.toSet())
 
         var next = now + CALM
         for (one in seen) {
-            uses[one.app]?.let { core.store.extendUse(it, now) }
-            val status = core.status(one.app, now)
+            uses[one.app]?.let { keeper.extendUse(it, now) }
+            val status = keeper.status(one.app, now)
             if (status?.closed != null) {
                 end(one.app, now)
                 close(one, now)
                 next = minOf(next, now + SECOND)
                 continue
             }
-            if (one.app !in uses) uses[one.app] = core.store.startUse(one.app, now)
+            if (one.app !in uses) uses[one.app] = keeper.startUse(one.app, now)
             if (status == null) continue
 
             next = minOf(next, now + BUSY, status.next)
@@ -71,23 +85,23 @@ class Watcher(private val core: Core, private val hands: Hands) {
 
         if (now - savedAt >= SAVE) {
             savedAt = now
-            core.store.watched(now)
+            keeper.watched(now)
         }
         hands.wake(maxOf(next - now, MIN_WAIT))
     }
 
     /** The screen went off or the service is stopping. */
     fun rest() {
-        val now = core.clock.now()
+        val now = keeper.now()
         uses.keys.toList().forEach { end(it, now) }
         seen = emptyList()
         if (warned != null) unwarn()
-        core.store.watched(now)
+        keeper.watched(now)
     }
 
     private fun close(one: Seen, now: Long) {
         val first = blockedAt.getOrPut(one.app) {
-            core.store.stopped(one.app, now)
+            keeper.stopped(one.app, now)
             now
         }
         when {
@@ -103,7 +117,7 @@ class Watcher(private val core: Core, private val hands: Hands) {
     }
 
     private fun end(app: String, now: Long) {
-        uses.remove(app)?.let { core.store.endUse(it, now) }
+        uses.remove(app)?.let { keeper.endUse(it, now) }
         if (warned == app) unwarn()
     }
 

@@ -1,0 +1,13 @@
+package dev.kwabena.focus
+
+import dev.kwabena.focus.data.Data
+import dev.kwabena.focus.rules.at
+import dev.kwabena.focus.rules.zone
+import dev.kwabena.focus.ui.Blocked
+import dev.kwabena.focus.ui.Standing
+import dev.kwabena.focus.ui.blocked
+import dev.kwabena.focus.ui.standings
+
+fun Core.standings(data: Data, now: Long): List<Standing> = standings(rules, data.configs.at(now), data.history, clock.zone.zone(), now)
+
+fun Core.blocked(app: String, data: Data, now: Long): Blocked = blocked(app, rules, data.configs.at(now), data.history, data.tasks, clock.zone.zone(), now)

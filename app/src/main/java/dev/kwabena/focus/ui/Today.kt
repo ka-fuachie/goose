@@ -34,26 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kwabena.focus.data.Task
 
-/** Where a group stands, for the cards on Today and on Limits. */
-data class Standing(
-    val id: String,
-    val name: String,
-    val apps: List<String>,
-    val closed: Boolean,
-    /** "opens at 10:41" */
-    val line: String,
-    /** Time until it opens, while it is counting down. */
-    val countdown: String?,
-    /** "5 min on, 5 off, 45 a day" */
-    val limits: String,
-    /** Null when nothing runs out. */
-    val left: Long?,
-    /** "left today" */
-    val leftOf: String,
-    /** Nothing closes it, so it is only there for other groups or to stay open. */
-    val quiet: Boolean = false,
-)
-
 data class TodayState(
     val date: String,
     val time: String,

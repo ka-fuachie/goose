@@ -1,0 +1,463 @@
+package dev.kwabena.focus.desk
+
+import dev.kwabena.focus.data.Task
+import dev.kwabena.focus.rules.Config
+import dev.kwabena.focus.rules.Dated
+import dev.kwabena.focus.rules.Group
+import dev.kwabena.focus.rules.HOUR
+import dev.kwabena.focus.rules.History
+import dev.kwabena.focus.rules.Pass
+import dev.kwabena.focus.rules.Rules
+import dev.kwabena.focus.rules.Session
+import dev.kwabena.focus.rules.Slack
+import dev.kwabena.focus.rules.Span
+import dev.kwabena.focus.rules.Status
+import dev.kwabena.focus.rules.Stop
+import dev.kwabena.focus.rules.Use
+import dev.kwabena.focus.rules.Zone
+import dev.kwabena.focus.rules.at
+import dev.kwabena.focus.rules.change
+import dev.kwabena.focus.rules.rebase
+import dev.kwabena.focus.rules.recent
+import dev.kwabena.focus.rules.strictest
+import dev.kwabena.focus.rules.wanted
+import dev.kwabena.focus.share.Elsewhere
+import dev.kwabena.focus.watch.Keeper
+
+/** Keeps text under a name. What it is told is on disk before the next thing it is told. */
+interface Disk {
+    /** Everything written with a [at][write] of 0, or of [from] and later. */
+    fun read(from: Long): Map<String, String>
+    fun one(key: String): String?
+    /** Null takes it away. */
+    fun write(key: String, at: Long, value: String?)
+}
+
+/** What the computer has to say for itself. */
+interface Computer {
+    fun now(): Long
+    val zone: Zone
+    fun newId(): String
+    /** Apps that are never closed here. */
+    val fixed: Set<String>
+}
+
+/** Another device, or this one. */
+data class Device(val id: String, val name: String, val kind: String, val seen: Long)
+
+/** The server these limits are shared through. */
+data class Home(val server: String, val device: String, val token: String, val joined: Long, val devices: List<Device> = emptyList(), val leaving: Map<String, Long> = emptyMap()) {
+    val host get() = server.substringAfter("://")
+    val others get() = devices.filter { it.id != device }
+}
+
+data class Agreed(val seq: Long, val list: List<Dated>)
+
+/**
+ * All that a Mac knows: the same rows the server passes around, and what follows from them. The phone does this in Store,
+ * Core and Shared.kt. Used from one thread.
+ */
+class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
+    private class Row(val at: Long, val body: Body?)
+
+    private val rows = KINDS.associateWith { LinkedHashMap<String, Row>() }
+    /** What other devices do not know yet, by the order it happened in. */
+    private val unsent = LinkedHashMap<String, Long>()
+    private var count = 0L
+
+    var home: Home? = null
+        private set
+    private var since = 0L
+    private var agreed: Agreed? = null
+    private var arrived: Agreed? = null
+    private var configs = listOf(Dated(0, Config.first()))
+    private var watchedAt: Long? = null
+
+    /** Goes up with every change, so a screen knows when to look again. */
+    var version = 0
+        private set
+    /** Called when there is something for other devices. Use that keeps growing can wait a little. */
+    var onNews: (soon: Boolean) -> Unit = {}
+
+    val rules get() = Rules(computer.zone)
+    override fun now() = computer.now()
+    val zone get() = computer.zone
+    val config: Config get() = configs.at(now())
+    val wanted: Config get() = configs.wanted()
+    val waiting: Boolean get() = wanted != config
+
+    init {
+        for ((key, value) in disk.read(now() - LOOK_BACK)) {
+            val (kind, id) = key.substringBefore(' ') to key.substringAfter(' ')
+            val body = Json.body(value)
+            when (kind) {
+                "note" -> when (id) {
+                    "home" -> home = homeFrom(body)
+                    "since" -> since = body.time("seq")
+                    "agreed" -> agreed = agreedFrom(body)
+                    "arrived" -> arrived = agreedFrom(body)
+                    "settings" -> configs = datedFrom(body)
+                    "watched" -> watchedAt = body.time("at")
+                }
+                "unsent" -> unsent[id] = body.time("n")
+                in rows -> rows.getValue(kind)[id] = Row(body.time("at"), body.inner("body"))
+            }
+        }
+        unsent.entries.sortedBy { it.value }.also { unsent.clear() }.forEach { unsent[it.key] = it.value }
+        count = unsent.values.maxOrNull() ?: 0
+        keepOpen()
+        settle()
+    }
+
+    // Rows
+
+    private fun note(name: String, body: Body?) = disk.write("note $name", 0, body?.let(Json::write))
+
+    private fun keep(kind: String, id: String, at: Long, body: Body?) {
+        if (body == null) rows.getValue(kind).remove(id) else rows.getValue(kind)[id] = Row(at, body)
+        // What is looked at for ever is written without a time.
+        disk.write("$kind $id", if (kind == "task" || kind == "app") 0 else at, body?.let { Json.write(mapOf("at" to at, "body" to it)) })
+        history = null
+        version++
+    }
+
+    /** Keeps something that happened here, and notes that the others have to hear of it. */
+    private fun put(kind: String, id: String, body: Body?, soon: Boolean = true) {
+        val at = now()
+        keep(kind, id, at, body)
+        if (home == null) return
+        mark("$kind $id", at)
+        onNews(soon)
+    }
+
+    private fun mark(key: String, at: Long) {
+        unsent -= key
+        unsent[key] = ++count
+        disk.write("unsent $key", 0, Json.write(mapOf("n" to count, "at" to at)))
+    }
+
+    private var history: History? = null
+
+    /** What happened everywhere, as far back as the rules look. */
+    fun history(): History = history ?: run {
+        val from = now() - LOOK_BACK
+        fun all(kind: String) = rows.getValue(kind).values.map { it.body!! }
+        // Older ones stay on disk only.
+        for (kind in listOf("used", "stop", "pass")) rows.getValue(kind).entries.removeAll { it.value.at < from }
+        val runs = all("run").groupBy({ it.text("session") }, { Session.Run(it.time("start"), it.timeOrNull("stop")) })
+        History(
+            uses = all("used").map { Use(it.text("app"), Span(it.time("start"), it.time("stop"))) }.sortedBy { it.span.start },
+            sessions = rows.getValue("session").map { (id, row) ->
+                val start = row.body!!.time("start")
+                Session(id, row.body["task"] as? String, runs[id]?.sortedBy { it.start } ?: listOf(Session.Run(start, start)), row.body.timeOrNull("stop"))
+            }.filter { it.end == null || it.end!! > from }.sortedBy { it.start },
+            passes = all("pass").map { Pass(it.time("start"), it.time("stop")) }.sortedBy { it.start },
+        ).also { history = it }
+    }
+
+    fun stops(): List<Stop> = rows.getValue("stop").values.map { Stop(it.body!!.text("app"), it.body.time("start")) }.sortedBy { it.time }
+
+    val session: Session? get() = history().session
+
+    // Watching
+
+    override fun status(app: String, now: Long): Status? = rules.app(app, configs.at(now), history(), now)
+
+    private val going = HashMap<Int, String>()
+    private var next = 0
+
+    override fun startUse(app: String, now: Long): Int {
+        val key = next++
+        going[key] = computer.newId()
+        put("used", going.getValue(key), mapOf("app" to app, "start" to now, "stop" to now))
+        return key
+    }
+
+    override fun extendUse(key: Int, now: Long) = extend(key, now, soon = false)
+
+    private fun extend(key: Int, now: Long, soon: Boolean) {
+        val id = going[key] ?: return
+        val body = rows.getValue("used")[id]?.body ?: return
+        put("used", id, body + ("stop" to maxOf(now, body.time("stop"))), soon)
+    }
+
+    override fun endUse(key: Int, now: Long) {
+        extend(key, now, soon = true)
+        going -= key
+    }
+
+    override fun stopped(app: String, now: Long) = put("stop", computer.newId(), mapOf("app" to app, "start" to now))
+
+    override fun watched(now: Long) {
+        watchedAt = now
+        note("watched", mapOf("at" to now))
+    }
+
+    // Focus
+
+    fun startFocus(task: String?) {
+        stopFocus()
+        val now = now()
+        for ((id, row) in rows.getValue("pass").filter { it.value.body!!.time("stop") > now }) put("pass", id, row.body!! + ("stop" to maxOf(now, row.body.time("start"))))
+        val id = computer.newId()
+        put("session", id, mapOf("task" to task, "start" to now, "stop" to null))
+        startRun(id, now)
+    }
+
+    private fun startRun(session: String, now: Long) = put("run", computer.newId(), mapOf("session" to session, "start" to now, "stop" to null))
+
+    fun pauseFocus() {
+        val session = session?.takeIf { it.running } ?: return
+        for ((id, row) in rows.getValue("run").filter { it.value.body!!["session"] == session.id && it.value.body!!["stop"] == null }) {
+            put("run", id, row.body!! + ("stop" to maxOf(now(), row.body.time("start"))))
+        }
+    }
+
+    fun resumeFocus() = session?.takeIf { !it.running }?.let { startRun(it.id, now()) } ?: Unit
+
+    fun stopFocus() {
+        pauseFocus()
+        val session = session ?: return
+        put("session", session.id, rows.getValue("session").getValue(session.id).body!! + ("stop" to maxOf(now(), session.start)))
+    }
+
+    val passesLeft: Int get() = rules.passesLeft(config, history(), now())
+
+    fun usePass(): Boolean {
+        if (passesLeft == 0 || session?.running == true) return false
+        now().let { put("pass", computer.newId(), mapOf("start" to it, "stop" to it + config.passes.length)) }
+        return true
+    }
+
+    // Tasks
+
+    /** In order. What was done stays for the rest of the day. */
+    val tasks: List<Task>
+        get() {
+            val today = rules.days(config).start(now())
+            return rows.getValue("task").map { (id, row) ->
+                val body = row.body!!
+                Task(id, body.text("title"), body["next"] as? String ?: "", (body.timeOrNull("minutes") ?: 10).toInt(), body["goal"] as? String, (body.timeOrNull("place") ?: 0).toInt(), body.timeOrNull("done"))
+            }.filter { it.doneAt == null || it.doneAt >= today }.sortedBy { it.place }
+        }
+
+    private fun save(task: Task) = put("task", task.id, mapOf(
+        "title" to task.title, "next" to task.next, "minutes" to task.minutes.toLong(), "goal" to task.goal, "place" to task.place.toLong(), "done" to task.doneAt,
+    ))
+
+    fun addTask(title: String) {
+        if (title.isNotBlank()) save(Task(computer.newId(), title.trim(), place = (tasks.maxOfOrNull { it.place } ?: 0) + 1))
+    }
+
+    private fun task(id: String, change: (Task) -> Task) = tasks.firstOrNull { it.id == id }?.let { save(change(it)) } ?: Unit
+    fun nameTask(id: String, title: String, next: String) = task(id) { it.copy(title = title.trim().ifEmpty { it.title }, next = next.trim()) }
+    fun finishTask(id: String, done: Boolean) = task(id) { it.copy(doneAt = if (done) now() else null) }
+    fun doFirst(id: String) = task(id) { it.copy(place = (tasks.minOfOrNull { other -> other.place } ?: 0) - 1) }
+    fun removeTask(id: String) = put("task", id, null)
+
+    // Settings
+
+    private fun slack(wanted: Config, now: Long) = Slack(configs.at(rules.days(config).start(now)))
+
+    /** What [change] would make of [wanted] today. */
+    fun today(wanted: Config): Config = now().let { strictest(configs.at(it), wanted, slack(wanted, it)) }
+
+    /** Stricter parts apply now, looser ones the next day. */
+    fun change(wanted: Config) {
+        val now = now()
+        val before = this.wanted
+        val later = rules.days(config).next(now)
+        settings(configs.change(wanted, now, later, slack(wanted, now)))
+        if (before == wanted) return
+        val stop = stops().lastOrNull()?.takeIf { now - it.time < HOUR / 2 }
+        put("edit", computer.newId(), mapOf(
+            "start" to now, "before" to Json.write(before.toBody()), "after" to Json.write(wanted.toBody()),
+            "waits" to if (configs.last().from >= later) 1L else 0L, "closed" to stop?.app, "closed_at" to stop?.time,
+        ))
+    }
+
+    private fun settings(list: List<Dated>) {
+        if (list == configs) return
+        configs = list
+        note("settings", list.toBody())
+        version++
+        if (home != null) onNews(true)
+    }
+
+    /** What is never closed on this computer goes in Essentials, in every version of the settings. */
+    private fun keepOpen() = settings(configs.map { dated ->
+        val config = dated.config
+        dated.copy(config = if (config.find(Config.ESSENTIALS) == null) config.copy(groups = config.groups + Group(Config.ESSENTIALS, "Essentials", computer.fixed, kind = Group.Kind.Open))
+        else config.change(Config.ESSENTIALS) { it.copy(apps = it.apps + computer.fixed) })
+    })
+
+    /** The settings, if the others do not have them, and the version they were made from. */
+    private fun unshared(): Agreed? {
+        val now = now()
+        val mine = configs.recent(now)
+        return if (home == null || arrived != null || agreed?.list?.recent(now) == mine) null else Agreed(agreed?.seq ?: 0, mine)
+    }
+
+    private fun settle() {
+        val theirs = arrived ?: return
+        val now = now()
+        val mine = configs.recent(now)
+        val before = agreed
+        val changed = when {
+            theirs.list.recent(now) == mine -> false
+            before != null -> before.list.recent(now) != mine
+            else -> rows.getValue("edit").isNotEmpty()
+        }
+        val both = if (changed) rebase(before?.list?.wanted() ?: Config.first(), mine.wanted(), theirs.list.wanted()) else theirs.list.wanted()
+        val list = if (both == theirs.list.wanted()) theirs.list else theirs.list.change(both, now, rules.days(both).next(now), slack(both, now))
+        agreed = theirs
+        arrived = null
+        settings(list)
+        note("agreed", theirs.toBody())
+        note("arrived", null)
+        keepOpen()
+    }
+
+    // Sharing
+
+    fun join(server: String, device: String, token: String) {
+        leave()
+        home(Home(server, device, token, now()))
+        for (kind in KINDS - "app") rows.getValue(kind).forEach { (id, row) -> mark("$kind $id", row.at) }
+        onNews(true)
+    }
+
+    /** Stops sharing. Time from other devices stays, because it was used. */
+    fun leave() {
+        home = null
+        since = 0
+        agreed = null
+        arrived = null
+        for (name in listOf("home", "since", "agreed", "arrived")) note(name, null)
+        unsent.keys.forEach { disk.write("unsent $it", 0, null) }
+        unsent.clear()
+        rows.getValue("app").keys.toList().forEach { keep("app", it, 0, null) }
+        version++
+    }
+
+    private fun home(value: Home) {
+        if (value == home) return
+        home = value
+        note("home", value.toBody())
+        version++
+    }
+
+    fun devices(answer: String) = home?.let { home ->
+        val devices = Json.body(answer).bodies("devices").map(::deviceFrom)
+        home(home.copy(devices = devices, leaving = home.leaving.filterKeys { id -> devices.any { it.id == id } }))
+    } ?: Unit
+
+    /** Taking a device out waits for the next day, unless this one joined today. */
+    fun remove(device: String) = home?.let { home ->
+        val now = now()
+        val days = rules.days(config)
+        home(home.copy(leaving = home.leaving + (device to if (home.joined >= days.start(now)) now else days.next(now))))
+        onNews(true)
+    } ?: Unit
+
+    fun keepDevice(device: String) = home?.let { home(it.copy(leaving = it.leaving - device)) } ?: Unit
+
+    /** Devices to take out now, this one last. */
+    fun due(): List<String> = home?.let { home -> home.leaving.filterValues { it <= now() }.keys.sortedBy { it == home.device } }.orEmpty()
+
+    fun removed(device: String) = home?.let { home ->
+        if (device == home.device) leave() else home(home.copy(leaving = home.leaving - device, devices = home.devices.filter { it.id != device }))
+    } ?: Unit
+
+    private var asked = emptyMap<String, Long>()
+
+    /** What to send to /sync. */
+    fun ask(): String {
+        asked = unsent.entries.take(PAGE).associate { it.key to it.value }
+        val list = asked.keys.map { key ->
+            val (kind, id) = key.substringBefore(' ') to key.substringAfter(' ')
+            // It can be from longer ago than is kept here.
+            val row = rows.getValue(kind)[id] ?: disk.one(key)?.let(Json::body)?.let { Row(it.time("at"), it.inner("body")) }
+            mapOf("kind" to kind, "id" to id, "at" to (row?.at ?: Json.body(disk.one("unsent $key")!!).time("at")), "body" to row?.body)
+        }
+        val settings = unshared()
+        return Json.write(mapOf("since" to since, "rows" to list + listOfNotNull(settings?.let {
+            mapOf("kind" to "config", "id" to "config", "at" to now(), "was" to it.seq, "body" to it.list.toBody())
+        })))
+    }
+
+    /** Takes over what the server said to [ask]. Returns whether to ask again right away. */
+    fun answer(text: String): Boolean {
+        val home = home ?: return false
+        val answer = Json.body(text)
+        val refused = answer.bodies("refused").associate { "${it.text("kind")} ${it.text("id")}" to it.text("why") }
+        for ((key, n) in asked) if (unsent[key] == n && refused[key] != "clock") {
+            unsent -= key
+            disk.write("unsent $key", 0, null)
+        }
+        for (row in answer.bodies("rows")) take(row, home)
+        since = answer.time("seq")
+        note("since", mapOf("seq" to since))
+        settle()
+        val stuck = refused.any { it.key == "config config" && it.value != "changed" }
+        return answer["more"] == true || (asked.size == PAGE && "clock" !in refused.values) || (unshared() != null && !stuck)
+    }
+
+    private fun take(row: Body, home: Home) {
+        val (kind, id, at) = Triple(row.text("kind"), row.text("id"), row.time("at"))
+        @Suppress("UNCHECKED_CAST") val body = row["body"] as Body?
+        if (kind == "config" && body != null) {
+            arrived = Agreed(row.time("seq"), datedFrom(body)).also { note("arrived", it.toBody()) }
+            return
+        }
+        if (kind !in rows || kind == "app" && id.startsWith(home.device)) return
+        val here = rows.getValue(kind)[id]
+        val waits = "$kind $id" in unsent
+        val kept = if (!waits || here?.body == null || body == null) body else when (kind) {
+            "used" -> body + mapOf("start" to minOf(body.time("start"), here.body.time("start")), "stop" to maxOf(body.time("stop"), here.body.time("stop")))
+            "session", "run", "pass" -> body + ("stop" to listOfNotNull(body.timeOrNull("stop"), here.body.timeOrNull("stop")).minOrNull())
+            "task" -> if (here.at >= at) here.body else body
+            else -> here.body
+        }
+        if (waits && kind == "task" && here == null) return
+        if (kept != here?.body) keep(kind, id, at, kept)
+    }
+
+    // Apps
+
+    /** Apps that are on this Mac, by name and the hash of their icon. Tells the others what changed. */
+    fun offer(apps: Map<String, Pair<String, String?>>) {
+        val home = home ?: return
+        val mine = apps.entries.associate { (app, about) -> "${home.device}:$app" to mapOf("name" to about.first, "icon" to about.second) }
+        val known = rows.getValue("app").filterKeys { it.startsWith(home.device) }
+        for ((id, body) in mine) if (known[id]?.body != body) put("app", id, body)
+        for (id in known.keys - mine.keys) put("app", id, null)
+    }
+
+    /** Hashes of icons the server has from this Mac. */
+    val offered: Set<String> get() = home?.let { home -> rows.getValue("app").filterKeys { it.startsWith(home.device) }.values.mapNotNull { it.body!!["icon"] as? String }.toSet() }.orEmpty()
+
+    /** Apps on other devices. */
+    fun elsewhere(): List<Elsewhere> = rows.getValue("app").filterKeys { !it.startsWith(home?.device ?: "-") }
+        .map { (id, row) -> Elsewhere(id.substringAfter(':'), id.substringBefore(':'), row.body!!.text("name"), row.body["icon"] as? String) }
+
+    val edits: List<Body> get() = rows.getValue("edit").values.map { it.body!! }.sortedBy { it.time("start") }
+
+    companion object {
+        private val KINDS = listOf("used", "session", "run", "pass", "stop", "edit", "task", "app")
+        private const val LOOK_BACK = 8 * 24 * HOUR
+        private const val PAGE = 400
+
+        private fun deviceFrom(body: Body) = Device(body.text("id"), body.text("name"), body.text("kind"), body.time("seen"))
+        private fun homeFrom(body: Body) = Home(
+            body.text("server"), body.text("device"), body.text("token"), body.time("joined"), body.bodies("devices").map(::deviceFrom),
+            body.inner("leaving").mapValues { it.value as Long },
+        )
+        private fun Home.toBody(): Body = mapOf(
+            "server" to server, "device" to device, "token" to token, "joined" to joined,
+            "devices" to devices.map { mapOf("id" to it.id, "name" to it.name, "kind" to it.kind, "seen" to it.seen) }, "leaving" to leaving,
+        )
+        private fun Agreed.toBody(): Body = list.toBody() + ("seq" to seq)
+        private fun agreedFrom(body: Body) = Agreed(body.time("seq"), datedFrom(body))
+    }
+}

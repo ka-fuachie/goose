@@ -16,4 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "goose"
 
-include(":rules", ":app")
+include(":rules", ":shared", ":app")

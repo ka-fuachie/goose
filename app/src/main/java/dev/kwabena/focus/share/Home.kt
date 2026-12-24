@@ -45,9 +45,6 @@ fun devicesFrom(list: JSONArray): List<Device> =
 /** The settings as the server has them. [seq] says which version. */
 data class Agreed(val seq: Long, val list: List<Dated>)
 
-/** An app that is on another device. */
-data class Elsewhere(val app: String, val device: String, val name: String, val icon: String?)
-
 /** What a link to join says. [secret] is the server's key or a code from another device, and [how] says which. */
 data class Invite(val server: String, val how: String, val secret: String) {
     val host get() = server.substringAfter("://")
