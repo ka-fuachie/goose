@@ -58,7 +58,7 @@ fun UsageScreen(state: UsageState, actions: UsageActions) = Page {
         Muted("Today")
         Total(usage.total)
         Headline(whenMostly(usage, state.zone), 22.sp, Modifier.padding(top = 8.dp), 1.25f)
-        if (usage.stops > 0) Muted("Closed on you ${if (usage.stops == 1) "once" else "${usage.stops} times"}", Modifier.padding(top = 4.dp), 15.sp)
+        if (usage.stops > 0) Muted("You ran into a limit ${if (usage.stops == 1) "once" else "${usage.stops} times"}", Modifier.padding(top = 4.dp), 15.sp)
         if (state.groups.isNotEmpty()) {
             Row(Modifier.padding(top = 24.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                 Filter("Everything", state.chosen == null) { actions.choose(null) }

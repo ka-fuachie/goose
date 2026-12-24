@@ -87,9 +87,10 @@ fun TodayScreen(state: TodayState, actions: TodayActions) = Page {
         if (first != null) {
             Row(Modifier.fillMaxWidth().padding(top = 22.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Muted(if (later.isEmpty()) "Nothing after this" else "Later")
+                val room = state.tasks.size < MOST_TASKS
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.tap(onTap = actions.tasks).heightIn(min = 44.dp).padding(horizontal = 12.dp), Alignment.Center) { Muted("Edit") }
-                    if (state.tasks.size < MOST_TASKS) IconButton(Glyph.Plus, "Add a task", actions.another, Modifier.offset(x = 12.dp), size = 20.dp)
+                    Box(Modifier.tap(onTap = actions.tasks).heightIn(min = 44.dp).padding(start = 20.dp, end = if (room) 12.dp else 0.dp), Alignment.Center) { Muted("Edit") }
+                    if (room) IconButton(Glyph.Plus, "Add a task", actions.another, Modifier.offset(x = 12.dp), size = 20.dp)
                 }
             }
         }

@@ -81,9 +81,12 @@ fun PickerScreen(now: Set<String>, wanted: Set<String>, onDone: (Set<String>) ->
         AppStack(chosen, 30.dp, ring = Ink.CardEnd)
         Column(Modifier.weight(1f)) {
             Strong(if (chosen.isEmpty()) "Pick what drains you" else "${chosen.size} chosen", size = 15.sp)
-            if (chosen.any { !it.startsWith(SITE) && hasSite(it) }) Muted("Their websites count too")
+            when {
+                leaving.size == 1 -> Muted("${apps.name(leaving.first())} opens up at 04:00")
+                leaving.isNotEmpty() -> Muted("${leaving.size} open up at 04:00")
+                chosen.any { !it.startsWith(SITE) && hasSite(it) } -> Muted("Their websites count too")
+            }
         }
-        if (leaving.isNotEmpty()) Muted(if (leaving.size == 1) "${apps.name(leaving.first())} opens up at 04:00" else "${leaving.size} open up at 04:00")
     }
 }
 

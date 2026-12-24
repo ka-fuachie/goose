@@ -144,6 +144,7 @@ class WatchService : AccessibilityService(), Hands {
         if (chosen.none(::hasSite)) return listOf(Seen(browser))
         browsing = true
         val bar = browsers.read(root)
+        if (BuildConfig.DEBUG) Log.d(TAG, "bar $bar")
         if (bar is Bar.At || browser !in hosts) hosts[browser] = (bar as? Bar.At)?.host
         val site = hosts[browser]?.let { siteIn(it, chosen) } ?: return listOf(Seen(browser))
         // Time on the site is not also time in the browser, unless the browser is in a group itself.

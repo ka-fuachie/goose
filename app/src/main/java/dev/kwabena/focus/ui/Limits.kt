@@ -162,7 +162,7 @@ private fun Members(apps: List<String>, closed: Boolean) {
 
 @Composable
 private fun Setting(name: String, line: String, value: String, onTap: () -> Unit) {
-    Row(Modifier.tap(onTap = onTap).fillMaxWidth().heightIn(min = 64.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    Row(Modifier.tap(onTap = onTap).fillMaxWidth().heightIn(min = 64.dp).padding(vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Strong(name)
             Muted(line)
