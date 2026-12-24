@@ -6,8 +6,13 @@ import android.content.Intent
 import dev.kwabena.focus.rules.Back
 import dev.kwabena.focus.rules.Config
 import dev.kwabena.focus.rules.Group
+import dev.kwabena.focus.rules.HOUR
+import dev.kwabena.focus.rules.MINUTE
 import dev.kwabena.focus.rules.SECOND
+import dev.kwabena.focus.rules.Span
+import dev.kwabena.focus.rules.Use
 import dev.kwabena.focus.watch.WatchService
+import kotlin.random.Random
 
 /**
  * Lets the emulator checks set short limits and read back what happened. Not in release builds.
@@ -33,11 +38,25 @@ class Remote : BroadcastReceiver() {
                 )
                 core.store.reset(
                     if (others.isEmpty()) limited
-                    else limited.limited(Group("others", "Others", others), null, seconds("window", 900) to seconds("length", 3600), null),
+                    else limited.limited(Group("others", intent.getStringExtra("name") ?: "Others", others), null, seconds("window", 900) to seconds("length", 3600), null),
                 )
             }
             "task" -> core.store.addTask(intent.getStringExtra("title").orEmpty(), 10, intent.getStringExtra("next").orEmpty())
             "start" -> core.store.startFocus(core.data.tasks.firstOrNull { it.doneAt == null }?.id, now)
+            // Use that just ended, and a week of it to look at.
+            "used" -> core.store.addUses(listOf(Use(intent.getStringExtra("app").orEmpty(), Span(now - intent.getIntExtra("seconds", 60) * SECOND, now))))
+            "week" -> {
+                val apps = intent.getStringExtra("apps").orEmpty().split(',')
+                val random = Random(7)
+                core.store.addUses((0..6).flatMap { day ->
+                    val from = core.rules.days(core.config).start(now) - day * 24 * HOUR
+                    listOf(3, 4, 5, 8, 9, 13, 14, 16, 17, 18).filter { random.nextInt(4) > 0 }.map { hour ->
+                        val start = from + hour * HOUR + random.nextLong(30 * MINUTE)
+                        Use(apps[random.nextInt(apps.size)], Span(start, start + random.nextLong(4, 48) * MINUTE))
+                    }.filter { it.span.end < now }
+                }.sortedBy { it.span.start })
+                repeat(4) { core.store.stopped(apps[0], now) }
+            }
             "stop" -> core.store.stopFocus(now)
             "pass" -> core.usePass()
         }
