@@ -53,7 +53,7 @@ fun Context.canReadUsage(): Boolean {
 }
 
 /** Fills in what happened while the service was off, from Android's usage record. */
-fun Context.fillGap(core: Core, ignore: Set<String>) {
+fun Context.fillGap(core: Core, counts: (String) -> Boolean) {
     val from = core.data.watchedAt ?: return
     val now = core.clock.now()
     if (now - from < MINUTE || !canReadUsage()) return
@@ -71,5 +71,5 @@ fun Context.fillGap(core: Core, ignore: Set<String>) {
             add(Moment(event.packageName.orEmpty(), event.className.orEmpty(), core.clock.fromWall(event.timeStamp), kind))
         }
     }
-    core.store.addUses(usesFrom(moments, now).filter { it.app !in ignore })
+    core.store.addUses(usesFrom(moments, now).filter { counts(it.app) })
 }

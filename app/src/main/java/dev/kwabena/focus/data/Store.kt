@@ -5,14 +5,17 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import dev.kwabena.focus.rules.Config
 import dev.kwabena.focus.rules.Dated
+import dev.kwabena.focus.rules.Group
 import dev.kwabena.focus.rules.HOUR
 import dev.kwabena.focus.rules.History
 import dev.kwabena.focus.rules.Pass
 import dev.kwabena.focus.rules.Session
+import dev.kwabena.focus.rules.Slack
 import dev.kwabena.focus.rules.Span
 import dev.kwabena.focus.rules.Stop
 import dev.kwabena.focus.rules.Use
 import dev.kwabena.focus.rules.change
+import dev.kwabena.focus.rules.wanted
 import java.util.UUID
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
@@ -21,12 +24,25 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
+/** One change to the settings. [before] and [after] are what was asked for, whether or not it applied yet. */
+data class Edit(
+    val time: Long,
+    val before: Config,
+    val after: Config,
+    /** Part of it was looser and starts the next day. */
+    val waits: Boolean,
+    /** What was closed shortly before, which may be why. */
+    val stop: Stop?,
+)
+
 /** Everything the app knows, as far back as the rules look. */
 data class Data(
     val configs: List<Dated>,
     val history: History = History(),
     val tasks: List<Task> = emptyList(),
     val stops: List<Stop> = emptyList(),
+    /** The latest changes, oldest first. */
+    val edits: List<Edit> = emptyList(),
     /** Last moment the service was known to be watching. Null if it never was. */
     val watchedAt: Long? = null,
 )
@@ -69,6 +85,12 @@ class Store(context: Context, now: Long, name: String? = "focus.db", private val
                 Task(getString(0), getString(1), getString(2), getInt(3), stringOrNull(4), getInt(5), longOrNull(6))
             },
             stops = db.all("SELECT app, start FROM stop WHERE start > ? ORDER BY start", from) { Stop(getString(0), getLong(1)) },
+            edits = db.all("SELECT start, before, after, waits, closed, closed_at FROM edit ORDER BY start DESC LIMIT $EDITS") {
+                Edit(
+                    getLong(0), configFromJson(getString(1)), configFromJson(getString(2)), getInt(3) == 1,
+                    longOrNull(5)?.let { Stop(getString(4), it) },
+                )
+            }.reversed(),
             watchedAt = watched,
         )
     }
@@ -110,6 +132,9 @@ class Store(context: Context, now: Long, name: String? = "focus.db", private val
         history { copy(uses = (this.uses + uses).sortedBy { it.span.start }) }
         uses.forEach { insert("used", "id" to newId(), "app" to it.app, "start" to it.span.start, "stop" to it.span.end) }
     }
+
+    /** When [app] was first used, as far back as there are records. */
+    fun firstUse(app: String): Long? = db.all("SELECT min(start) FROM used WHERE app = ?", app) { longOrNull(0) }.firstOrNull()
 
     /** [app] was closed, or would not open. */
     fun stopped(app: String, now: Long) {
@@ -202,15 +227,45 @@ class Store(context: Context, now: Long, name: String? = "focus.db", private val
 
     // Settings
 
-    /** Stricter parts apply [now], looser ones [later]. */
-    fun change(wanted: Config, now: Long, later: Long) {
-        val configs = state.value.configs.change(wanted, now, later)
+    /** Stricter parts apply [now], looser ones [later], except for what [slack] lets through. */
+    fun change(wanted: Config, now: Long, later: Long, slack: Slack = Slack()) {
+        val before = state.value.configs.wanted()
+        val configs = state.value.configs.change(wanted, now, later, slack)
         state.update { it.copy(configs = configs) }
+        if (before != wanted) {
+            val stop = state.value.stops.lastOrNull()?.takeIf { now - it.time < SHORTLY }
+            val edit = Edit(now, before, wanted, configs.last().from >= later, stop)
+            state.update { it.copy(edits = (it.edits + edit).takeLast(EDITS)) }
+            insert(
+                "edit", "id" to newId(), "start" to now, "before" to before.toJson(), "after" to wanted.toJson(),
+                "waits" to if (edit.waits) 1 else 0, "closed" to stop?.app, "closed_at" to stop?.time,
+            )
+        }
         write {
             beginTransaction()
             try {
                 delete("config", "start >= ?", arrayOf(now.toString()))
                 configs.filter { it.from >= now }.forEach { row(this, "config", "id" to newId(), "start" to it.from, "body" to it.config.toJson()) }
+                setTransactionSuccessful()
+            } finally {
+                endTransaction()
+            }
+        }
+    }
+
+    /** Makes sure Essentials is there, with [fixed] in it. [first] is what it starts with. */
+    fun keepOpen(fixed: Set<String>, first: Set<String>) {
+        fun Config.kept() = if (find(Config.ESSENTIALS) == null) {
+            copy(groups = groups + Group(Config.ESSENTIALS, "Essentials", first + fixed, kind = Group.Kind.Open))
+        } else change(Config.ESSENTIALS) { it.copy(apps = it.apps + fixed) }
+        val configs = state.value.configs.map { it.copy(config = it.config.kept()) }
+        if (configs == state.value.configs) return
+        state.update { it.copy(configs = configs) }
+        write {
+            beginTransaction()
+            try {
+                delete("config", null, null)
+                configs.forEach { row(this, "config", "id" to newId(), "start" to it.from, "body" to it.config.toJson()) }
                 setTransactionSuccessful()
             } finally {
                 endTransaction()
@@ -249,5 +304,7 @@ class Store(context: Context, now: Long, name: String? = "focus.db", private val
     private companion object {
         /** Passes are counted by the week, so a little more than that. */
         const val LOOK_BACK = 8 * 24 * HOUR
+        const val EDITS = 200
+        const val SHORTLY = HOUR / 2
     }
 }

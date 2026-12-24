@@ -40,6 +40,8 @@ class WatchService : AccessibilityService(), Hands {
     private var watcher: Watcher? = null
     private var scope: CoroutineScope? = null
     private var hidden = emptySet<String>()
+    /** Apps known to have an icon to open them with. */
+    private val opened = mutableSetOf<String>()
     private var last = emptyList<Seen>()
     private val warning by lazy { Warning(this) }
     private val browsers by lazy { Browsers(this) }
@@ -63,7 +65,7 @@ class WatchService : AccessibilityService(), Hands {
 
     override fun onServiceConnected() {
         hidden = quietApps()
-        fillGap(core, hidden)
+        fillGap(core) { it !in hidden && opens(it) }
         watcher = Watcher(core, this)
         registerReceiver(screen, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -120,7 +122,7 @@ class WatchService : AccessibilityService(), Hands {
             val question = app != null && app.endsWith(".permissioncontroller")
             if (question) asking = true
             when {
-                app == null || question || app in hidden -> emptyList()
+                app == null || question || app in hidden || !opens(app) -> emptyList()
                 window.isInPictureInPictureMode || !browsers.has(app) -> listOf(Seen(app, window.isInPictureInPictureMode))
                 else -> websites(app, window)
             }
@@ -138,6 +140,9 @@ class WatchService : AccessibilityService(), Hands {
         watcher?.see(apps)
     }
 
+    /** Parts of Android, like the screen of a running call, are not apps anyone opened. A group with everything in it must not close them. */
+    private fun opens(app: String) = app in opened || (packageManager.getLaunchIntentForPackage(app) != null).also { if (it) opened += app }
+
     /** The browser, and the website in it if that is in a group. */
     private fun websites(browser: String, window: AccessibilityWindowInfo): List<Seen> {
         val config = core.config
@@ -151,8 +156,8 @@ class WatchService : AccessibilityService(), Hands {
         if (BuildConfig.DEBUG) Log.d(TAG, "bar $bar")
         if (bar is Bar.At || browser !in hosts) hosts[browser] = (bar as? Bar.At)?.host
         val site = hosts[browser]?.let { siteIn(it, chosen) } ?: return listOf(Seen(browser))
-        // Time on the site is not also time in the browser, unless the browser is in a group itself.
-        return listOfNotNull(Seen(site, browser = browser), Seen(browser).takeIf { browser in chosen })
+        // Time on the site is not also time in the browser, unless a group has the browser and not the site as an exception.
+        return listOfNotNull(Seen(site, browser = browser), Seen(browser).takeIf { config.countsBrowser(browser, site) })
     }
 
     /** Android keeps a copy of what it showed us, and only drops it for events this service does not ask for. */

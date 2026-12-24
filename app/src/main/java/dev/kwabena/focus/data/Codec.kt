@@ -11,7 +11,12 @@ import org.json.JSONObject
 
 /** Settings are saved whole, as one JSON document for each moment they changed. */
 fun Config.toJson(): String = JSONObject()
-    .put("groups", JSONArray(groups.map { JSONObject().put("id", it.id).put("name", it.name).put("apps", JSONArray(it.apps.sorted())) }))
+    .put("groups", JSONArray(groups.map { group ->
+        JSONObject().put("id", group.id).put("name", group.name).put("apps", JSONArray(group.apps.sorted())).apply {
+            if (group.groups.isNotEmpty()) put("groups", JSONArray(group.groups.sorted()))
+            if (group.kind != Group.Kind.Picked) put("kind", group.kind.name)
+        }
+    }))
     .put("limits", JSONArray(limits.map { limit ->
         JSONObject()
             .put("id", limit.id)
@@ -36,7 +41,12 @@ fun Config.toJson(): String = JSONObject()
 
 fun configFromJson(text: String): Config = JSONObject(text).run {
     Config(
-        groups = getJSONArray("groups").objects { Group(getString("id"), getString("name"), getJSONArray("apps").strings()) },
+        groups = getJSONArray("groups").objects {
+            Group(
+                getString("id"), getString("name"), getJSONArray("apps").strings(), optJSONArray("groups")?.strings().orEmpty(),
+                Group.Kind.valueOf(optString("kind", Group.Kind.Picked.name)),
+            )
+        },
         limits = getJSONArray("limits").objects {
             Limit(
                 id = getString("id"),
@@ -50,7 +60,7 @@ fun configFromJson(text: String): Config = JSONObject(text).run {
                 },
             )
         },
-        gate = getJSONObject("gate").run { 
+        gate = getJSONObject("gate").run {
             // It was a single group before there could be more.
             val closes = optJSONArray("closes")?.strings() ?: setOf(getString("closes"))
             Gate(getBoolean("on"), closes, getLong("focus"), getLong("early"))
