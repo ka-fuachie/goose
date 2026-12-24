@@ -193,6 +193,7 @@ class WatchService : AccessibilityService(), Hands {
     }
 
     override fun home() {
+        Log.i(TAG, "home")
         performGlobalAction(GLOBAL_ACTION_HOME)
     }
 
