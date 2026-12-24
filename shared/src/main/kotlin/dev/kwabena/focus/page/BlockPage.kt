@@ -95,6 +95,14 @@ button:active { transform: scale(.94) }
 .play { flex: none; width: 48px; height: 48px; border-radius: 50%; background: #ede8de; color: #11100e; display: grid; place-items: center }
 nav { min-height: 58px; padding-top: 10px; display: flex; justify-content: flex-end }
 nav a, .link { min-height: 48px; padding: 0; display: flex; align-items: center; background: none; color: #a59d91; font-weight: 500; text-decoration: none }
+@media (min-width: 800px) {
+  main { max-width: 720px; justify-content: center; align-items: center; text-align: center }
+  section { flex: none }
+  h1 { font-size: 58px }
+  .dots { height: 84px }
+  .dots svg { margin: auto }
+  .card { min-width: 380px; text-align: left }
+}
 """
 
 /** Counts along, looks again when the time is up or the tab comes back, and passes button presses on. */
@@ -127,5 +135,6 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) loca
 for (const button of document.querySelectorAll('[data-do]')) button.onclick = async () => {
   await fetch(location.pathname + '/' + button.dataset.do, { method: 'POST' })
   if (button.dataset.go) location.href = button.dataset.go
+  else location.reload()
 }
 """
