@@ -78,6 +78,17 @@ data class Config(
         Back.Morning -> 2
     }
 
+    /** Takes [group] back in as it is in [from]. */
+    fun with(group: String, from: Config): Config {
+        val order = from.groups.map { it.id }
+        return copy(
+            groups = (groups + from.groups.filter { it.id == group }).sortedBy { order.indexOf(it.id).let { place -> if (place < 0) order.size else place } },
+            limits = limits + from.limits.filter { it.closes == group },
+            gate = if (group in from.gate.closes) gate.copy(closes = gate.closes + group) else gate,
+            focusCloses = if (group in from.focusCloses) focusCloses + group else focusCloses,
+        ).tidy()
+    }
+
     fun without(group: String) = copy(
         groups = groups.filter { it.id != group },
         limits = limits.filter { it.closes != group && it.counts != group },

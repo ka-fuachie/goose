@@ -95,6 +95,7 @@ class WindowTest {
     @Test fun `setting the same limits again changes nothing`() {
         assertEquals(config, config.limited(config.groups[0], 5.min() to 5.min(), null, 45.min()))
         assertEquals(config, both.without("video"))
+        assertEquals(both, both.without(Config.SOCIAL).with(Config.SOCIAL, both))
     }
 
     @Test fun `a longer window is stricter`() {
