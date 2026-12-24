@@ -12,7 +12,13 @@ npm run check    # types
 
 ## Putting it on Cloudflare
 
-`scripts/server.sh` makes the key, puts the server on your Cloudflare account and shows a code to scan with the phone. Run it again to update the server. The key stays the same.
+GitHub does it, after the tests, whenever something in this folder changes on `main`. It needs three secrets, and does nothing without them. `scripts/server.sh` sets them:
+
+- `CLOUDFLARE_API_TOKEN`, made with the template *Edit Cloudflare Workers*
+- `CLOUDFLARE_ACCOUNT_ID`
+- `SERVER_KEY`, which becomes the server's `KEY`
+
+The logs of a public repo are public, so the server's address is left out of them.
 
 ## Joining
 

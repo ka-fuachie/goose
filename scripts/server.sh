@@ -1,28 +1,51 @@
 #!/usr/bin/env bash
-# Puts the server on your own Cloudflare account and shows a code to scan with the phone. Run it again to update the server.
-# The key it makes lets devices in. Keep the folder it is in, next to the key that signs releases.
+# Has GitHub put the server on your own Cloudflare account, and opens a page with a code to scan with the phone.
+# Run it once. After that GitHub updates the server whenever its code changes. It keeps the key that lets devices in next to
+# the key that signs releases, so keep that folder.
 set -eu
 umask 077
+REPO=${REPO:-ka-fuachie/goose}
 KEEP=${KEEP:-$HOME/goose-key}
-cd "$(dirname "$0")/../server"
+API=${API:-https://api.cloudflare.com/client/v4}
+NAME=goose-share
 
-command -v node >/dev/null || { echo "This needs Node 22 or newer, from https://nodejs.org"; exit 1; }
-npm ci --no-audit --no-fund --loglevel=error
-npx wrangler whoami 2>&1 | grep -q "You are logged in" || npx wrangler login
+command -v gh >/dev/null && gh auth status >/dev/null 2>&1 || { echo "This needs gh, signed in: https://cli.github.com"; exit 1; }
+
+echo "Make a token on https://dash.cloudflare.com/profile/api-tokens"
+echo "  Create Token, then the template Edit Cloudflare Workers, then your account and All zones"
+printf "Paste it here, it will not show: "
+read -rs TOKEN; echo
+
+# The token goes in through a file, so it is not in the list of running programs.
+ask() { printf 'header = "Authorization: Bearer %s"\n' "$TOKEN" | curl -sS --max-time 30 -K - "$API$1"; }
+one() { tr -d '\n' | grep -oE "\"$1\" *: *\"[^\"]*\"" | sed -E 's/.*: *"(.*)"/\1/'; }
+
+ACCOUNTS=$(ask /accounts | one id | grep -E '^[0-9a-f]{32}$' | sort -u || true)
+case $(echo "$ACCOUNTS" | grep -c .) in
+  0) echo "Cloudflare did not take that token. Check that it was made with the template Edit Cloudflare Workers."; exit 1 ;;
+  1) ACCOUNT=$ACCOUNTS ;;
+  *) echo "That token is for more than one account. Make one for only the account you want to use."; exit 1 ;;
+esac
+SUBDOMAIN=$(ask "/accounts/$ACCOUNT/workers/subdomain" | one subdomain | head -1 || true)
+[ -n "$SUBDOMAIN" ] || { echo "Open https://dash.cloudflare.com/$ACCOUNT/workers-and-pages once, so Cloudflare gives you an address. Then run this again."; exit 1; }
 
 mkdir -p "$KEEP"
 [ -s "$KEEP/server-key.txt" ] || openssl rand -hex 32 > "$KEEP/server-key.txt"
+printf %s "$TOKEN" | gh secret set CLOUDFLARE_API_TOKEN -R "$REPO"
+printf %s "$ACCOUNT" | gh secret set CLOUDFLARE_ACCOUNT_ID -R "$REPO"
+tr -d '\n' < "$KEEP/server-key.txt" | gh secret set SERVER_KEY -R "$REPO"
 
-LOG=$(mktemp); trap 'rm -f "$LOG"' EXIT
-npx wrangler deploy 2>&1 | tee "$LOG"
-ADDRESS=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' "$LOG" | head -1)
-tr -d '\n' < "$KEEP/server-key.txt" | npx wrangler secret put KEY
-[ -n "$ADDRESS" ] || { echo "It is there, but its address did not show. Look on https://dash.cloudflare.com under Workers"; exit 1; }
+ADDRESS="https://$NAME.$SUBDOMAIN.workers.dev"
+gh workflow run server.yml -R "$REPO" --ref main
+echo "GitHub is putting it there. That takes a minute or two."
+for _ in $(seq 1 60); do
+  # The page only shows up once there is a key too.
+  if curl -sf --max-time 10 "$ADDRESS/join" 2>/dev/null | grep -q "Share your limits"; then UP=1; break; fi
+  sleep 5
+done
+[ -n "${UP:-}" ] || { echo "It is not there yet. See what happened on https://github.com/$REPO/actions/workflows/server.yml"; exit 1; }
 
 LINK="$ADDRESS/join#key=$(tr -d '\n' < "$KEEP/server-key.txt")"
-echo
-node -e 'require("qrcode-terminal").generate(process.argv[1], { small: true })' "$LINK"
-echo "Scan this with the phone, or open it there:"
-echo "$LINK"
-echo
-echo "Anyone with this link can see your history, so do not share it."
+if command -v open >/dev/null; then open "$LINK"; else echo "$LINK"; fi
+echo "It is there. Scan the code in the browser with your phone."
+echo "Do not show that page to anyone, because its link lets a device in."

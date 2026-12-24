@@ -33,10 +33,10 @@ Updates install over the old version and keep your history.
 ## Share limits between devices
 
 ```sh
-scripts/server.sh    # needs Node 22 and a free Cloudflare account
+scripts/server.sh    # needs gh, signed in, and a free Cloudflare account
 ```
 
-It puts the server on Cloudflare and shows a code to scan with the phone. After that, time in a group counts on every device together, and focus closes apps on all of them. The Mac app is not there yet.
+It asks for a Cloudflare token, has GitHub put the server there, and opens a page with a code to scan with the phone. After that, time in a group counts on every device together, and focus closes apps on all of them. The Mac app is not there yet.
 
 ## Build
 
