@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks the installed debug build on a connected phone or emulator, with limits of seconds in place of minutes.
-# Name parts to run only those: visits focus groups rest sites window split restart screens
+# Name parts to run only those: visits focus groups rest sites window split restart screens update
 # It changes the app's settings and clears its data, so do not run it on a phone you use.
 set -u
 
@@ -226,15 +226,33 @@ if sh_ pm list packages | grep -qx "package:$CODE"; then
   open_ $CODE; sleep 4; shot release-setup
   check "the release build opens on first run" 'in_app $CODE'
 fi
-if [ -f "${OLD:-}" ] && [ -f "${NEW:-}" ]; then
-  adb uninstall $CODE >/dev/null; adb install "$OLD" >/dev/null
-  open_ $CODE; sleep 4
-  WAS=$(sh_ dumpsys package $CODE | grep -m1 versionName)
-  check "the new version installs over the last release" 'adb install -r "$NEW" | grep -q Success'
-  open_ $CODE; sleep 4; shot updated
-  check "and opens ($WAS, now$(sh_ dumpsys package $CODE | grep -m1 versionName))" 'in_app $CODE'
 fi
 
+if part update && [ -f "${OLD:-}" ] && [ -f "${NEW:-}" ]; then
+echo "updating"
+DB=/data/data/$CODE/databases/focus.db
+adb root >/dev/null; adb wait-for-device; sleep 3
+adb uninstall $CODE >/dev/null; adb install "$OLD" >/dev/null
+open_ $CODE; sleep 6; sh_ am force-stop $CODE
+# Something to lose. Written as root, so give it back to the app.
+sh_ "sqlite3 $DB \"INSERT INTO task VALUES ('kept', 'phone', 'Water the plants', '', 10, NULL, 1, NULL)\"; chown \$(stat -c %u:%g $DB) $DB*; restorecon -R /data/data/$CODE/databases"
+sh_ settings put secure enabled_accessibility_services $CODE/$CODE.watch.WatchService
+sh_ settings put secure accessibility_enabled 1
+open_ $CODE; sleep 5
+info() { sh_ dumpsys package $CODE | grep -m1 "$1" | xargs; }
+WAS=$(info versionName) SINCE=$(info firstInstallTime)
+check "the new version installs over the last release" 'adb install -r "$NEW" | grep -q Success'
+open_ $CODE; sleep 5; shot updated
+check "and opens ($WAS, now $(info versionName))" 'in_app $CODE'
+check "it is an update and not a new app" '[ -n "$SINCE" ] && [ "$(info firstInstallTime)" = "$SINCE" ]'
+check "what was there is still there" 'sh_ "sqlite3 $DB \"SELECT title FROM task\"" | grep -q "Water the plants"'
+check "it is still allowed to watch" 'until_ "sh_ dumpsys accessibility | grep \"Bound services\" | grep -q Service" 20'
+if [ -f "${FORGED:-}" ]; then
+  ANSWER=$(adb install -r -d "$FORGED" 2>&1)
+  check "one signed with only the old key is refused" 'echo "$ANSWER" | grep -q INSTALL_FAILED_UPDATE_INCOMPATIBLE'
+  echo "$ANSWER" | tail -1 | cut -c1-200
+fi
+adb unroot >/dev/null; adb wait-for-device; sleep 2
 fi
 
 home
