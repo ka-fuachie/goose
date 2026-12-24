@@ -49,7 +49,8 @@ fun standings(rules: Rules, config: Config, history: History, zone: Zone, now: L
             },
             countdown = reason?.takeIf { it is Reason.Break || it is Reason.Window }?.until?.let { countdown(it - now) },
             limits = config.describe(group.id),
-            left = status.dayLeft ?: allow?.let { minOf(it, status.left ?: it) },
+            // Closed for another reason, there is nothing to say about what is left before the next break.
+            left = status.dayLeft ?: allow?.takeIf { reason == null }?.let { minOf(it, status.left ?: it) },
             leftOf = if (status.dayLeft != null) "left today" else "left for now",
             quiet = !config.closes(group.id),
         )
