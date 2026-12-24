@@ -95,7 +95,7 @@ class Watcher(private val core: Core, private val hands: Hands) {
             first == now -> if (one.browser != null) hands.turnAway(one.browser, one.app) else hands.block(one.app)
             // Still there after the block screen opened, for example beside another app in split screen.
             // A browser needs longer to open a page.
-            now - first >= (if (one.browser != null) PAGE else SECOND) -> {
+            now - first >= (if (one.browser != null) PAGE else STUCK) -> {
                 hands.home()
                 blockedAt -= one.app
             }
@@ -118,6 +118,11 @@ class Watcher(private val core: Core, private val hands: Hands) {
         const val BUSY = 5 * SECOND
         const val CALM = 30 * SECOND
         private const val SAVE = 25 * SECOND
+        /**
+         * How long an app may stay after its block screen was opened. A busy phone can take a second or two to show it,
+         * and going home then would hide the block screen, or whatever was opened since.
+         */
+        private const val STUCK = 3 * SECOND
         private const val PAGE = 5 * SECOND
         private const val MIN_WAIT = 100L
     }

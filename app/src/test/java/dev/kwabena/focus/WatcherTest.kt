@@ -73,6 +73,9 @@ class WatcherTest {
         see(LOOPS, MAPS)
         run(5 * MINUTE)
         phone.did.clear()
+        // The block screen may only be slow to appear.
+        run(2 * SECOND)
+        assertEquals(emptyList<String>(), phone.did)
         run(1 * SECOND)
         assertEquals(listOf("home"), phone.did)
         assertTrue(used(MAPS) >= 5 * MINUTE)
