@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       parts:
-        description: "Only these parts: visits focus groups rest sites window split restart screens. Or demo, to record it"
+        description: "Only these parts: visits focus groups rest sites window split restart screens. With demo, also record it"
         default: ""
 
 permissions:
@@ -47,14 +47,14 @@ jobs:
           arch: x86_64
           profile: pixel_5
           disk-size: 4096M
-          enable-hw-keyboard: ${{ inputs.parts == 'demo' }}
+          enable-hw-keyboard: ${{ contains(inputs.parts, 'demo') }}
           emulator-boot-timeout: 240
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             adb install -r app/build/outputs/apk/release/app-release.apk
             adb install -r app/build/outputs/apk/debug/app-debug.apk
-            if [ "${{ inputs.parts }}" = demo ]; then scripts/demo.sh; else scripts/phone.sh ${{ inputs.parts }}; fi
+            PARTS="${{ inputs.parts }}" scripts/emulator.sh
       - name: Save the screenshots to the screens branch
         if: always()
         run: scripts/screens.sh build/phone phone

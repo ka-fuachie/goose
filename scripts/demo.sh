@@ -10,6 +10,8 @@ WEB=com.android.chrome
 SITE=news.ycombinator.com
 PLACES=$(mktemp -d)
 FINDING=
+PART=
+STEP=0
 mkdir -p "$OUT"
 
 sh_() { adb shell "$@" 2>/dev/null | tr -d '\r'; }
@@ -24,10 +26,12 @@ save() { sh_ pkill -INT screenrecord; wait "$RECORDING"; sleep 1; adb pull -q "/
 
 # Taps what is called $1, or the text box for @. Looking pauses the accessibility service, so it is not done while recording.
 press() {
-  local place="$PLACES/$(echo "$1" | tr -c 'a-zA-Z0-9\n' _)"
+  # By number, because the same words can be in another place later.
+  STEP=$((STEP + 1)); local place="$PLACES/$PART-$STEP"
   if [ -n "$FINDING" ]; then
-    sh_ uiautomator dump /sdcard/view.xml >/dev/null
-    adb exec-out cat /sdcard/view.xml | python3 -c '
+    for _ in 1 2 3; do
+      sh_ uiautomator dump /sdcard/view.xml >/dev/null
+      adb exec-out cat /sdcard/view.xml | python3 -c '
 import re, sys, xml.etree.ElementTree as tree
 want = sys.argv[1]
 nodes = list(tree.fromstring(sys.stdin.read()).iter("node"))
@@ -35,8 +39,14 @@ found = [n for n in nodes if want == "@" and "EditText" in n.get("class")] + [n 
 if found:
     a, b, c, d = map(int, re.findall(r"\d+", found[0].get("bounds")))
     print((a + c) // 2, (b + d) // 2)
+else:
+    print("on screen:", [n.get("content-desc") or n.get("text") for n in nodes if n.get("content-desc") or n.get("text")], file=sys.stderr)
 ' "$1" > "$place"
-    [ -s "$place" ] || { echo "cannot find $1"; adb exec-out screencap -p > "$OUT/lost.png"; }
+      [ -s "$place" ] && break
+      sleep 3
+    done
+    # Going on would only press the wrong things.
+    [ -s "$place" ] || { echo "cannot find $1"; adb exec-out screencap -p > "$OUT/lost-$PART.png"; exit 1; }
   fi
   sh_ input tap $(cat "$place"); sleep "${2:-1.5}"
 }
@@ -68,7 +78,7 @@ sh_ settings put global hide_error_dialogs 1
 sh_ settings put secure show_ime_with_hard_keyboard 0
 sh_ "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"
 sh_ am set-debug-app --persistent $WEB >/dev/null
-sh_ pm grant $WEB android.permission.POST_NOTIFICATIONS
+for app in $WEB $SOCIAL; do sh_ pm grant $app android.permission.POST_NOTIFICATIONS; done
 sleep 45
 go https://$SITE; sleep 20; key KEYCODE_HOME
 
@@ -117,18 +127,16 @@ gate() {
 
 PARTS=" ${*:-rest gate} "
 start() { fresh --es apps $SOCIAL,com.google.android.apps.photos --es open com.google.android.dialer,com.android.settings,com.google.android.deskclock "$@"; }
-if [[ "$PARTS" == *" group "* ]]; then
-  FINDING=1; start --ei day 5400; group
-  FINDING=; start --ei day 5400; record group 90; sleep 1; group; save group
-fi
-if [[ "$PARTS" == *" rest "* ]]; then
-  FINDING=1; start --ei day 5400; rest
-  FINDING=; start --ei day 5400; record rest 120; sleep 1; rest; save rest
-fi
-if [[ "$PARTS" == *" gate "* ]]; then
-  FINDING=1; start --ez gate true; gate
-  FINDING=; start --ez gate true; record gate 60; sleep 1; gate; save gate
-fi
+# part <name> <seconds> <settings>: finds the way through it, then records it.
+part() {
+  PART=$1; local seconds=$2; shift 2
+  [[ "$PARTS" == *" $PART "* ]] || return 0
+  # On its own, so getting lost ends this part and not the rest.
+  ( STEP=0; FINDING=1; start "$@"; $PART; STEP=0; FINDING=; start "$@"; record $PART "$seconds"; sleep 1; $PART; save $PART )
+}
+part group 90 --ei day 5400
+part rest 120 --ei day 5400
+part gate 60 --ez gate true
 if [[ "$PARTS" == *" site "* ]]; then
   # Ten minutes an hour, with all but the last of them used up.
   fresh --es apps $SOCIAL --es others site:$SITE --es name News --ei window 600 --ei length 3600
