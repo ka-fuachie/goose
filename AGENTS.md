@@ -73,4 +73,11 @@ They are signed with the owner's key from the repo's secrets (`scripts/sign.sh`)
 
 ## Commits
 
-Small ones, one change each, in the form `:sparkles: add the app picker`. Emoji from [gitmoji](https://gitmoji.dev).
+Small ones, one change each, in the form `:sparkles: (phone): add the app picker`. Emoji from [gitmoji](https://gitmoji.dev). They become the notes of a release, so say what is different for someone who uses it.
+
+What it is about goes in brackets:
+
+- `phone`, `mac` or `server` for one of them
+- `shared` for both the phone and the Mac, which is anything in `rules` or `shared`
+- `release` for building, signing and publishing
+- `docs` for the readme and this file
