@@ -1,0 +1,145 @@
+import AppKit
+import Shared
+import SwiftUI
+
+@main
+@MainActor
+final class Goose: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    private var model: Model!
+    private var bar: Bar!
+    private var home: NSWindow?
+    private var wall: NSWindow?
+    private var shownAt = Date.distantPast
+
+    static func main() {
+        let words = CommandLine.arguments
+        if words.count == 3, words[1] == "--shots" { return Shots.take(URL(fileURLWithPath: words[2])) }
+        if words.count == 3, words[1] == "--icon" { return Shots.icon(URL(fileURLWithPath: words[2])) }
+        let app = NSApplication.shared, goose = Goose()
+        app.delegate = goose
+        app.setActivationPolicy(.accessory)
+        withExtendedLifetime(goose) { app.run() }
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Somewhere else for tests, so they leave the real one alone.
+        let test = ProcessInfo.processInfo.environment["GOOSE_DATA"]
+        if test == nil, !Stay.shouldRun() { return NSApp.terminate(nil) }
+        let folder = test.map { URL(fileURLWithPath: $0) } ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Goose")
+        model = Model(folder: folder, notes: test == nil ? .standard : UserDefaults(suiteName: "dev.kwabena.goose.test")!)
+        bar = Bar(model)
+        model.onChange = { [weak self] in self?.bar.draw() }
+        model.onWall = { [weak self] app in self?.show(wall: app) }
+        model.onOpen = { [weak self] _ in self?.showHome() }
+        model.watched = { [weak self] in self.map { $0.bar.isOpen || $0.home?.occlusionState.contains(.visible) == true || $0.wall?.isVisible == true } ?? false }
+        // Going on to something else puts it away. Hiding the closed app also brings another to the front, but right away.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in MainActor.assumeIsolated {
+            guard let self, self.wall != nil, let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, app.processIdentifier != getpid() else { return }
+            if app.activationPolicy == .regular, Date().timeIntervalSince(self.shownAt) > 1.5 { self.show(wall: nil) }
+        } }
+        model.start()
+        NSApp.mainMenu = menu()
+        if !model.notes.bool(forKey: "met") {
+            model.notes.set(true, forKey: "met")
+            model.open(.settings)
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) { model?.watch?.stop() }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        showHome()
+        return false
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) { for url in urls { _ = model.take(link: url.absoluteString) } }
+
+    private func window(_ content: some View, _ size: NSSize) -> NSWindow {
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.backgroundColor = NSColor(Ink.page)
+        window.contentView = NSHostingView(rootView: content.environmentObject(model).environmentObject(model.pictures))
+        window.setContentSize(size)
+        window.delegate = self
+        window.center()
+        return window
+    }
+
+    private func showHome() {
+        show(wall: nil)
+        let home = home ?? window(HomeView(), NSSize(width: 1120, height: 720))
+        home.title = "Goose"
+        self.home = home
+        NSApp.setActivationPolicy(.regular)
+        home.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        model.changed()
+    }
+
+    private func show(wall app: String?) {
+        wall?.close()
+        wall = nil
+        guard let app else { return }
+        let window = window(WallView(app: app) { [weak self] in self?.show(wall: nil) }, NSSize(width: 860, height: 640))
+        window.styleMask.remove([.resizable, .miniaturizable])
+        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { window.standardWindowButton(button)?.isHidden = true }
+        window.isMovableByWindowBackground = true
+        window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        // Over everything at first, because macOS does not always let it come to the front, and like any other window after that.
+        window.level = .floating
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak window] in window?.level = .normal }
+        window.title = "Closed"
+        wall = window
+        shownAt = Date()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        model.changed()
+    }
+
+    func windowWillClose(_ notification: Notification) { if notification.object as? NSWindow === home { NSApp.setActivationPolicy(.accessory) } }
+
+    /// Without one, copy and paste do not work.
+    private func menu() -> NSMenu {
+        let menu = NSMenu()
+        func add(_ title: String, _ items: [(String, Selector, String)]) {
+            let part = NSMenu(title: title), holder = NSMenuItem()
+            for (name, action, key) in items { part.addItem(withTitle: name, action: action, keyEquivalent: key) }
+            holder.submenu = part
+            menu.addItem(holder)
+        }
+        add("Goose", [("Hide Goose", #selector(NSApplication.hide(_:)), "h")])
+        add("Edit", [("Undo", Selector(("undo:")), "z"), ("Cut", #selector(NSText.cut(_:)), "x"), ("Copy", #selector(NSText.copy(_:)), "c"), ("Paste", #selector(NSText.paste(_:)), "v"), ("Select All", #selector(NSText.selectAll(_:)), "a")])
+        add("Window", [("Close", #selector(NSWindow.performClose(_:)), "w"), ("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m")])
+        return menu
+    }
+}
+
+/// Has macOS start Goose with the Mac, and start it again when it stops.
+enum Stay {
+    private static let name = "dev.kwabena.goose"
+
+    /// False when macOS has just started another one that stays.
+    static func shouldRun() -> Bool {
+        let program = Bundle.main.executablePath!
+        // Not from a disk or the downloads folder, which would be gone later.
+        guard program.hasPrefix("/Applications/") || program.hasPrefix(NSHomeDirectory() + "/Applications/") else { return true }
+        let file = URL(fileURLWithPath: NSHomeDirectory() + "/Library/LaunchAgents/\(name).plist")
+        let wanted: NSDictionary = ["Label": name, "ProgramArguments": [program], "RunAtLoad": true, "KeepAlive": ["PathState": [program: true]], "ProcessType": "Interactive", "LimitLoadToSessionType": "Aqua", "AssociatedBundleIdentifiers": [Bundle.main.bundleIdentifier ?? name]]
+        if ProcessInfo.processInfo.environment["XPC_SERVICE_NAME"] == name { return true }
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if NSDictionary(contentsOf: file) != wanted { wanted.write(to: file, atomically: true) }
+        let home = "gui/\(getuid())"
+        tell("/bin/launchctl", "bootout", "\(home)/\(name)")
+        tell("/bin/launchctl", "bootstrap", home, file.path)
+        for _ in 0..<25 {
+            if tell("/bin/launchctl", "print", "\(home)/\(name)")?.contains("state = running") == true { return false }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        // Better one that does not stay than none.
+        tell("/bin/launchctl", "bootout", "\(home)/\(name)")
+        return true
+    }
+}
