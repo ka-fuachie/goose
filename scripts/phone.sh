@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Checks the installed debug build on a connected phone or emulator, with limits of seconds in place of minutes.
-# Name parts to run only those: visits focus groups sites window split restart screens
+# Name parts to run only those: visits focus groups rest sites window split restart screens
 # It changes the app's settings and clears its data, so do not run it on a phone you use.
 set -u
 
 CODE=dev.kwabena.focus
 APP=$CODE.debug
-ONE=com.android.settings
-TWO=${TWO:-com.google.android.contacts}
+# Not the phone, the clock or Settings, because those are never closed.
+ONE=com.google.android.contacts
+TWO=${TWO:-com.google.android.calendar}
 OUT=${OUT:-build/phone}
 FAILED=0
 mkdir -p "$OUT"
@@ -50,7 +51,8 @@ fresh() {
 sh_ settings put global hide_error_dialogs 1
 until_ '[ "$(sh_ cut -d. -f1 /proc/loadavg)" -lt 4 ]' 90
 sh_ am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
-open_ $ONE; sleep 3; open_ $TWO; sleep 3; sh_ input keyevent KEYCODE_BACK; home; sleep 2
+for app in $ONE $TWO; do sh_ pm grant $app android.permission.POST_NOTIFICATIONS; sh_ pm grant $app android.permission.READ_CONTACTS; done
+open_ $ONE; sleep 5; open_ $TWO; sleep 5; home; sleep 2
 
 if part visits; then
 echo "visits"
@@ -121,6 +123,24 @@ open_ $ONE; sleep 2
 check "the other group stays open" 'in_app $ONE'
 home; until_ 'state $TWO | grep -q closed=null' 50
 check "it opens when the window has passed ($(( $(date +%s) - START )) s)" 'state $TWO | grep -q closed=null'
+fi
+
+if part rest; then
+echo "everything but some"
+APPS=com.android.vending fresh --es others "*" --es open $ONE --ei window 15 --ei length 600 --ei visit 300
+# Starting again adds what is always open, like the phone.
+sh_ run-as $APP kill -9 "$(sh_ pidof $APP)"; sleep 5; until_ 'state | grep -q "on=true"' 10
+open_ $TWO
+check "an app nobody picked closes" 'until_ "state $TWO | grep -q closed=Window" 30 && until_ blocked 5'
+open_ $ONE; sleep 3
+check "what is left out stays open" 'in_app $ONE'
+open_ com.android.settings; sleep 3
+check "so does Settings" 'in_app com.android.settings'
+open_ $TWO; until_ blocked 8
+adb emu gsm call 5551234 >/dev/null; sleep 6; shot call
+adb emu gsm accept 5551234 >/dev/null; sleep 5; shot call-answered
+check "a call comes through" 'sh_ dumpsys telecom | grep -q "ACTIVE" && ! adb logcat -d -s Watch:I | grep -E "block .*(dialer|incall|telecom)"'
+adb emu gsm cancel 5551234 >/dev/null; sleep 2; home
 fi
 
 if part sites; then

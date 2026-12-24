@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Records the app being used on an emulator. Clears the debug app's data.
+# Records the app being used on an emulator. Clears the debug app's data. Name parts to record only those.
 # Each part runs twice: once to find where everything is, and once in front of the recorder.
 set -u
 
@@ -31,7 +31,7 @@ press() {
 import re, sys, xml.etree.ElementTree as tree
 want = sys.argv[1]
 nodes = list(tree.fromstring(sys.stdin.read()).iter("node"))
-found = [n for n in nodes if want == "@" and "EditText" in n.get("class")] + [n for n in nodes if n.get("content-desc") == want] + [n for n in nodes if n.get("text") == want]
+found = [n for n in nodes if want == "@" and "EditText" in n.get("class")] + [n for n in nodes if n.get("content-desc") == want] + [n for n in nodes if n.get("text") == want and "EditText" not in n.get("class")]
 if found:
     a, b, c, d = map(int, re.findall(r"\d+", found[0].get("bounds")))
     print((a + c) // 2, (b + d) // 2)
@@ -89,21 +89,59 @@ group() {
   press "Social" 2.5; shot demo-usage-social
   press "Today" 2
 }
-FINDING=1; fresh --es apps $SOCIAL,com.google.android.apps.photos --ei day 5400; group
-FINDING=; fresh --es apps $SOCIAL,com.google.android.apps.photos --ei day 5400
-record group 90; sleep 1; group; save group
 
-# Ten minutes an hour, with all but the last of them used up.
-fresh --es apps $SOCIAL --es others site:$SITE --es name News --ei window 600 --ei length 3600
-ask --es do used --es app site:$SITE --ei seconds 532 >/dev/null
-key KEYCODE_HOME 3
-record site 110
-sleep 1; go https://$SITE; sleep 12; shot demo-site-warning
-for _ in 1 2 3 4; do sh_ input swipe 540 1500 540 900 600; sleep 2; done
-sleep 57; shot demo-site-closed
-sleep 2; sh_ input tap 910 1944; sleep 8; shot demo-site-start
-sleep 4
-save site
+rest() {
+  press "Limits" 2; shot rest-limits
+  press "Essentials" 2; press "Essentials" 3
+  press "Maps" 1; shot rest-essentials
+  press "Done" 2; press "Save" 2
+  press "Add a group"; press "@"; type_ "Everything\\ else"
+  press "Everything" 1.5
+  press "+ daily total"; press "Remove the window" 1.5; shot rest-everything
+  press "Save" 2
+  press "Add a group"; press "@"; type_ "Reading"
+  press "Pick apps" 3; press "@"; type_ $SITE; press $SITE 5
+  press "Social" 2; shot rest-picker
+  press "Done" 2; shot rest-reading; press "Save" 2; shot rest-all
+  sh_ input swipe 540 1700 540 600 300; sleep 1.5
+  press "Changes" 3; shot rest-changes
+}
+
+gate() {
+  key KEYCODE_HOME 2
+  open_ $SOCIAL; sleep 6; shot gate-first
+  press "Start LeetCode, one easy problem" 5; shot gate-timer
+  key KEYCODE_HOME 2
+  open_ $SOCIAL; sleep 6; shot gate-again
+}
+
+PARTS=" ${*:-rest gate} "
+start() { fresh --es apps $SOCIAL,com.google.android.apps.photos --es open com.google.android.dialer,com.android.settings,com.google.android.deskclock "$@"; }
+if [[ "$PARTS" == *" group "* ]]; then
+  FINDING=1; start --ei day 5400; group
+  FINDING=; start --ei day 5400; record group 90; sleep 1; group; save group
+fi
+if [[ "$PARTS" == *" rest "* ]]; then
+  FINDING=1; start --ei day 5400; rest
+  FINDING=; start --ei day 5400; record rest 120; sleep 1; rest; save rest
+fi
+if [[ "$PARTS" == *" gate "* ]]; then
+  FINDING=1; start --ez gate true; gate
+  FINDING=; start --ez gate true; record gate 60; sleep 1; gate; save gate
+fi
+if [[ "$PARTS" == *" site "* ]]; then
+  # Ten minutes an hour, with all but the last of them used up.
+  fresh --es apps $SOCIAL --es others site:$SITE --es name News --ei window 600 --ei length 3600
+  ask --es do used --es app site:$SITE --ei seconds 532 >/dev/null
+  key KEYCODE_HOME 3
+  record site 110
+  sleep 1; go https://$SITE; sleep 12; shot demo-site-warning
+  for _ in 1 2 3 4; do sh_ input swipe 540 1500 540 900 600; sleep 2; done
+  sleep 57; shot demo-site-closed
+  sleep 2; sh_ input tap 910 1944; sleep 8; shot demo-site-start
+  sleep 4
+  save site
+fi
 adb logcat -d -s Watch:I | tail -5
 adb logcat -d -s AndroidRuntime:E | head -30
 ls -la "$OUT"

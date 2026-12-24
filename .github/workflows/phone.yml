@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       parts:
-        description: "Only these parts: visits focus groups sites window split restart screens. Or demo, to record it"
+        description: "Only these parts: visits focus groups rest sites window split restart screens. Or demo, to record it"
         default: ""
 
 permissions:
