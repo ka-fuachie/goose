@@ -127,7 +127,8 @@ fi
 
 if part rest; then
 echo "everything but some"
-APPS=com.android.vending fresh --es others "*" --es open $ONE --ei window 15 --ei length 600 --ei visit 300
+APPS=com.android.vending fresh --es others "'*'" --es open $ONE --ei window 15 --ei length 600 --ei visit 300
+# The star has its own quotes, or the phone would make file names of it.
 # Starting again adds what is always open, like the phone.
 sh_ run-as $APP kill -9 "$(sh_ pidof $APP)"; sleep 5; until_ 'state | grep -q "on=true"' 10
 open_ $TWO
