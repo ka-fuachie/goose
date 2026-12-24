@@ -4,12 +4,8 @@ import dev.kwabena.focus.rules.Config
 import dev.kwabena.focus.rules.Group
 import dev.kwabena.focus.rules.MINUTE
 import dev.kwabena.focus.rules.Reason
-import dev.kwabena.focus.rules.Zone
 import java.net.HttpURLConnection
 import java.net.URL
-import java.time.LocalDateTime
-import java.time.ZoneOffset
-import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -17,30 +13,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
-private const val LOOPS = "loops"
-
-/** Tuesday 22 December 2026 unless another day is given. */
-private fun at(hour: Int, minute: Int, day: Int = 22) = LocalDateTime.of(2026, 12, day, hour, minute).toInstant(ZoneOffset.UTC).toEpochMilli()
-
 private const val KEY = "a key that is only for tests, and long enough"
 
 class DeskTest {
     private var time = at(10, 0)
 
-    private class Paper : Disk {
-        val kept = LinkedHashMap<String, Pair<Long, String>>()
-        override fun read(from: Long) = kept.filterValues { it.first == 0L || it.first >= from }.mapValues { it.value.second }
-        override fun one(key: String) = kept[key]?.second
-        override fun write(key: String, at: Long, value: String?) { if (value == null) kept -= key else kept[key] = at to value }
-    }
-
     private val paper = Paper()
-    private fun desk(paper: Disk = this.paper, vararg fixed: String = arrayOf("mac:finder")) = Desk(paper, object : Computer {
-        override fun now() = time
-        override val zone = Zone { 0 }
-        override fun newId() = UUID.randomUUID().toString()
-        override val fixed = fixed.toSet()
-    })
+    private fun desk(paper: Disk = this.paper, vararg fixed: String = arrayOf("mac:finder")) = Desk(paper, Pretend(fixed.toSet()) { time })
 
     private fun Desk.pick(vararg apps: String) = change(wanted.change(Config.SOCIAL) { it.copy(apps = apps.toSet()) }.let { it.copy(gate = it.gate.copy(on = false)) })
     private fun Desk.use(app: String, minutes: Int) {
@@ -159,7 +138,7 @@ class DeskTest {
         assertEquals(setOf(LOOPS, "mac:chess"), a.wanted.apps(Config.SOCIAL))
         assertEquals("New", a.wanted.find("new")!!.name)
 
-        a.offer(mapOf("mac:chess" to ("Chess" to "0".repeat(64)))); a.sync(); b.sync()
+        a.offer(mapOf("mac:chess" to About("Chess", "0".repeat(64)))); a.sync(); b.sync()
         assertEquals(listOf("mac:chess" to "Chess"), b.elsewhere().map { it.app to it.name })
         a.devices(post("/devices", "", a.home!!.token, "GET"))
         assertEquals(1, a.home!!.others.size)

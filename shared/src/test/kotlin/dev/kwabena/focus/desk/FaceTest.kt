@@ -1,0 +1,171 @@
+package dev.kwabena.focus.desk
+
+import dev.kwabena.focus.rules.Config
+import dev.kwabena.focus.rules.MINUTE
+import dev.kwabena.focus.watch.Seen
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private const val EDGE = "mac:com.microsoft.edgemac"
+private const val INSTA = "com.instagram.android"
+
+class FaceTest {
+    private var time = at(10, 0)
+    private val desk = Desk(Paper(), Pretend { time })
+    private val face = Face(desk).apply {
+        names = mapOf("mac:finder" to "Finder", EDGE to "Microsoft Edge", "mac:discord" to "Discord", "mac:chess" to "Chess")
+        fixed = setOf("mac:finder")
+    }
+
+    private fun use(app: String, minutes: Int) {
+        val key = desk.startUse(app, desk.now())
+        time += minutes * MINUTE
+        desk.endUse(key, desk.now())
+    }
+
+    private fun Piece.said() = when (this) { is Piece.Word -> text; is Piece.Number -> "[$text]"; is Piece.Picks -> "<$text>"; is Piece.Remove -> "x" }
+    private val Draft.says get() = lines.map { line -> line.joinToString(" ") { it.said() } }
+
+    /** Social has [apps] and there is no morning gate. */
+    private fun social(vararg apps: String) = face.draft(Config.SOCIAL, "").run {
+        pick(apps.toSet(), emptySet())
+        config.let { desk.change(it.copy(gate = it.gate.copy(on = false))) }
+    }
+
+    @Test fun `a group reads as a sentence`() {
+        val draft = face.draft(Config.SOCIAL, "")
+        assertEquals(listOf("Allow [5 min] of <Pick apps> then", "close it for [5 min] x", "No more than [45 min] a day x"), draft.says)
+        draft.pick(setOf("mac:discord"), emptySet())
+        draft.change("visit", up = true)
+        draft.change("day", up = false)
+        draft.remove("day")
+        draft.add("window")
+        assertEquals(listOf("Allow [6 min] of <Social> then", "close it for [5 min] x", "No more than [15 min] every [hour] x"), draft.says)
+        assertEquals(listOf("day"), draft.missing)
+        assertNull(draft.step("day"))
+        assertEquals(Step("Each visit", "6 min"), draft.step("visit"))
+        repeat(20) { draft.change("window", up = true) }
+        assertEquals("55 min", draft.step("window")!!.value)
+        repeat(9) { draft.change("length", up = false) }
+        assertEquals("60 min", draft.step("length")!!.value)
+        assertTrue(draft.changed)
+        assertFalse(desk.wanted == draft.config)
+        draft.save()
+        assertEquals(draft.config, desk.wanted)
+    }
+
+    @Test fun `a new group starts out sensible and can be thrown away`() {
+        val draft = face.draft(null, "new")
+        assertTrue(draft.fresh)
+        assertFalse(draft.removable)
+        assertEquals(listOf("Keep <Pick apps> to", "[15 min] every [hour] x"), draft.says)
+        draft.become(1)
+        assertEquals(listOf("Keep <everything> to", "[15 min] every [hour] x", "except <nothing>"), draft.says)
+        draft.become(2)
+        assertEquals(listOf("Never close <Pick apps>"), draft.says)
+        assertFalse(draft.inFocus)
+        draft.become(0)
+        assertNull(desk.wanted.find("new"))
+        draft.save()
+        assertEquals("Group", desk.wanted.find("new")!!.name)
+        assertTrue(face.draft("new", "").removable)
+    }
+
+    @Test fun `it says when a change starts`() {
+        social("mac:discord")
+        time = at(10, 0, day = 23)
+        val draft = face.draft(Config.SOCIAL, "")
+        draft.change("day", up = true)
+        assertTrue(draft.notes.any { "*04:00*" in it })
+        draft.change("day", up = false); draft.change("day", up = false)
+        assertTrue(draft.notes.toString(), draft.notes.any { "stricter" in it })
+        val mornings = Mornings(desk)
+        assertNull(mornings.note)
+        mornings.on = true
+        assertEquals("This is stricter, so it starts *now*.", mornings.note)
+        assertEquals("Social", mornings.closes)
+    }
+
+    @Test fun `apps, websites and groups can be picked`() {
+        social()
+        val draft = face.draft(Config.SOCIAL, "")
+        val picking = Picking(draft, face)
+        // Finder is never closed, so it is not there.
+        assertEquals(listOf("Chess", "Discord", "Microsoft Edge"), picking.shown("").map { it.name })
+        picking.toggle("mac:discord")
+        // A website that has an app is called what the phone calls it.
+        assertEquals(INSTA, picking.shown("instagram.com").first().key)
+        assertEquals("Instagram", picking.shown("instagram.com").first().name)
+        assertTrue(picking.take("instagram.com"))
+        assertFalse(picking.take("nonsense"))
+        assertEquals("2 chosen", picking.count)
+        picking.done("news.example.com")
+        assertEquals(setOf("mac:discord", INSTA, "site:news.example.com"), draft.group.apps)
+        assertEquals("instagram.com", face.siteFor(INSTA))
+        draft.save()
+        // Essentials has Finder, whatever is picked.
+        val kept = Picking(face.draft(Config.ESSENTIALS, ""), face)
+        kept.toggle("mac:finder")
+        assertTrue(kept.shown("finder").single().let { it.on && it.always })
+        // Another group can hold Social.
+        val outer = face.draft(null, "outer")
+        Picking(outer, face).apply { assertTrue(shown("").first().group); toggle("group:social"); done("") }
+        assertEquals(setOf(Config.SOCIAL), outer.group.groups)
+    }
+
+    @Test fun `a website is the browser, itself or both`() {
+        social(INSTA)
+        assertTrue(face.looksAtSites)
+        assertEquals(listOf(Seen(EDGE)), face.seen(EDGE, "https://example.com/a"))
+        assertEquals(listOf(Seen(EDGE)), face.seen(EDGE, null))
+        assertEquals(listOf(Seen(INSTA, browser = EDGE)), face.seen(EDGE, "https://www.instagram.com/reels?x=1"))
+        assertTrue(face.ruled(INSTA))
+        assertFalse(face.ruled(EDGE))
+    }
+
+    @Test fun `the wall says why, and what else there is to do`() {
+        social("mac:discord")
+        desk.addTask("LeetCode")
+        use("mac:discord", 5)
+        val wall = face.wall("mac:discord")
+        assertEquals("Discord is closed" to "until 10:10", wall.quiet to wall.loud)
+        assertEquals("05:00", wall.clock)
+        assertEquals("LeetCode", wall.title)
+        assertEquals("Use a pass, 2 left", wall.pass)
+        face.go()
+        assertTrue(face.wall("mac:discord").running)
+        assertNull(face.wall("mac:discord").pass)
+        time += 4 * MINUTE
+        val now = face.now()
+        assertEquals("06:00", now.timer.clock)
+        assertEquals(0.4, now.timer.part, 0.001)
+        assertEquals(listOf("Social"), now.closed.map { it.name })
+        desk.pauseFocus()
+        assertTrue(face.now().timer.paused)
+        assertEquals("You paused", face.wall("mac:discord").label)
+        time += MINUTE
+        face.go()
+        assertTrue(face.now().timer.running)
+        assertTrue("<title>Discord is closed until you stop</title>" in face.page("mac:discord", "discord.com"))
+    }
+
+    @Test fun `usage and the log use names`() {
+        social("mac:discord")
+        use("mac:discord", 5); use("mac:chess", 20)
+        val week = face.week(null)
+        assertEquals(25L, week.minutes)
+        assertEquals(listOf("Chess" to "20 min", "Discord" to "5 min"), week.apps.map { it.name to it.time })
+        assertEquals(listOf("Discord"), face.week(Config.SOCIAL).apps.map { it.name })
+        assertEquals(7, week.rows.size)
+        assertEquals("T", week.rows.last().day)
+        assertEquals(listOf("04", "10", "16", "22"), week.hoursAlong)
+        val log = face.log()
+        assertEquals("Tuesday 22 December", log.single().day)
+        assertTrue(log.single().entries.single().lines.contains("Social: added Discord"))
+        assertNotNull(face.now().date)
+    }
+}

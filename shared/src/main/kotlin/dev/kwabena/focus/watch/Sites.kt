@@ -59,3 +59,13 @@ fun typedSite(text: String, installed: List<String>): String? {
 }
 
 fun hasSite(app: String): Boolean = app.startsWith(SITE) || app in APP_SITES
+
+/** The website of [app], when it is one of the well known ones. */
+fun siteOf(app: String): String? = APP_SITES[app]?.first()
+
+/** Like [typedSite] on a Mac, where a website goes by the name of its Android app, so that a phone knows it too. [there] are the apps on the phone. */
+fun typedOnMac(text: String, there: Set<String>): String? {
+    val host = hostIn(text) ?: return null
+    val apps = appsOf(host)
+    return apps.firstOrNull { it in there } ?: apps.firstOrNull() ?: (SITE + host)
+}

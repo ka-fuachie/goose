@@ -51,6 +51,9 @@ data class Home(val server: String, val device: String, val token: String, val j
     val others get() = devices.filter { it.id != device }
 }
 
+/** An app on this computer: what it is called, and the hash of its icon. */
+data class About(val name: String, val icon: String?)
+
 data class Agreed(val seq: Long, val list: List<Dated>)
 
 /**
@@ -262,6 +265,12 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
     /** What [change] would make of [wanted] today. */
     fun today(wanted: Config): Config = now().let { strictest(configs.at(it), wanted, slack(wanted, it)) }
 
+    /** When [group] would open again, if [wanted] closes it on the spot because of what was used before. */
+    fun closing(group: String, wanted: Config): Long? {
+        fun closed(config: Config) = rules.group(group, config, history(), now()).closed
+        return if (closed(config) == null) closed(today(wanted))?.until else null
+    }
+
     /** Stricter parts apply now, looser ones the next day. */
     fun change(wanted: Config) {
         val now = now()
@@ -426,9 +435,9 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
     // Apps
 
     /** Apps that are on this Mac, by name and the hash of their icon. Tells the others what changed. */
-    fun offer(apps: Map<String, Pair<String, String?>>) {
+    fun offer(apps: Map<String, About>) {
         val home = home ?: return
-        val mine = apps.entries.associate { (app, about) -> "${home.device}:$app" to mapOf("name" to about.first, "icon" to about.second) }
+        val mine = apps.entries.associate { (app, about) -> "${home.device}:$app" to mapOf("name" to about.name, "icon" to about.icon) }
         val known = rows.getValue("app").filterKeys { it.startsWith(home.device) }
         for ((id, body) in mine) if (known[id]?.body != body) put("app", id, body)
         for (id in known.keys - mine.keys) put("app", id, null)
