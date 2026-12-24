@@ -1,6 +1,14 @@
+<img src="images/icon.svg" width="96" alt="">
+
 # Goose
 
 A personal focus app for Android. It closes draining apps and websites after a few minutes and makes starting a task one tap.
+
+<p>
+  <img src="images/closed.png" width="32%" alt="An app that is closed, with the time until it opens">
+  <img src="images/focus.png" width="32%" alt="The focus timer running">
+  <img src="images/limits.png" width="32%" alt="Groups of apps with their limits">
+</p>
 
 Websites are closed in browsers whose address bar it knows: Chrome is tested, and Samsung Internet, Firefox, Edge, Brave, Opera and DuckDuckGo should work.
 
