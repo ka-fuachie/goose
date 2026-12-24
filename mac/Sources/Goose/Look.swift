@@ -145,11 +145,20 @@ struct Drawn: Shape {
     }
 }
 
-/// The goose of the icon, on its own, on a grid of 80.
-struct GooseShape: Shape {
-    private static let body = Drawn("M40,112 C40,92 58,84 55,66 C53,54 50,50 52,43 C54,35 62,32 69,35 C76,38 78,45 75,50 C72,55 66,54 66,62 C66,76 74,88 74,112 Z M61.6,42 h8 v1.3 h-1 a2.9,2.9 0 0,1 -5.8,0 h-1.2 Z M70,38 L89.5,46.3 C91,48.5 88.5,50.3 85,50.3 L70,51 Z", grid: 1)
-    func path(in rect: CGRect) -> Path {
-        GooseShape.body.path(in: CGRect(x: 0, y: 0, width: 1, height: 1)).applying(CGAffineTransform(scaleX: rect.height / 80, y: rect.height / 80).translatedBy(x: -25 - (80 - 80 * rect.width / rect.height) / 2, y: -33))
+/// The goose of the icon, only its head and neck, so it can be made out in the menu bar.
+struct GooseMark: View {
+    let color: Color
+    private static let head = "M40,112 C40,92 58,84 55,66 C53,54 50,50 52,43 C54,35 62,32 69,35 C76,38 78,45 75,50 C72,55 66,54 66,62 C66,76 74,88 74,112 Z M61.6,42 h8 v1.3 h-1 a2.9,2.9 0 0,1 -5.8,0 h-1.2 Z"
+    /// Apart, because where it lies over the head the two would cancel out.
+    private static let beak = "M70,38 L89.5,46.3 C91,48.5 88.5,50.3 85,50.3 L70,51 Z"
+
+    var body: some View {
+        Canvas { canvas, size in
+            let place = CGAffineTransform(scaleX: size.width / 52, y: size.height / 52).translatedBy(x: -41, y: -32)
+            func part(_ data: String) -> Path { Drawn(data, grid: 1).path(in: CGRect(x: 0, y: 0, width: 1, height: 1)).applying(place) }
+            canvas.fill(part(GooseMark.head), with: .color(color), style: FillStyle(eoFill: true))
+            canvas.fill(part(GooseMark.beak), with: .color(color))
+        }
     }
 }
 
@@ -161,7 +170,7 @@ struct Icon: View {
 
     var body: some View {
         ZStack {
-            if glyph == .goose { GooseShape().fill(color, style: FillStyle(eoFill: true)) }
+            if glyph == .goose { GooseMark(color: color) }
             else if glyph.solid { Drawn(glyph.rawValue).fill(color) }
             else { Drawn(glyph.rawValue).stroke(color, style: StrokeStyle(lineWidth: line * size / 16, lineCap: .round, lineJoin: .round)) }
         }

@@ -64,6 +64,7 @@ enum Shots {
             desk.endUse(key: key, now: then.time)
         }
         let home = NSSize(width: 1120, height: 720)
+        shot("bar", nil, HStack(spacing: 30) { Icon(glyph: .goose, size: 18); Icon(glyph: .goose, size: 90); Icon(glyph: .target, size: 16); Ring(part: 0.3).colorInvert() }.padding(20))
         shot("first", home, HomeView())
         model.place = .limits
         shot("limits-first", home, HomeView())
