@@ -164,7 +164,7 @@ class FocusApp : Application() {
         getString("zone", null)?.let { Anchor(getInt("boot", 0), getLong("offset", 0), it) }
 
     private fun SharedPreferences.save(anchor: Anchor) = edit()
-        .putInt("boot", anchor.boot).putLong("offset", anchor.offset).putString("zone", anchor.zone).apply()
+        .putInt("boot", anchor.boot).putLong("offset", anchor.offset).putString("zone", anchor.zoneName).apply()
 }
 
 val Context.core: Core get() = (applicationContext as FocusApp).core

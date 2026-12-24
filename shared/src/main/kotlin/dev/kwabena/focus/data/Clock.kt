@@ -12,7 +12,7 @@ interface SystemTime {
     val zoneName: String
 }
 
-data class Anchor(val boot: Int, val offset: Long, val zone: String)
+data class Anchor(val boot: Int, val offset: Long, val zoneName: String)
 
 /**
  * The time, without letting a changed clock end a break or start a new day.
@@ -28,7 +28,7 @@ class Clock(private val system: SystemTime, saved: Anchor?, private val save: (A
     private fun follow() {
         if (!system.automatic) return
         val now = fresh()
-        val moved = kotlin.math.abs(now.offset - anchor.offset) > DRIFT || now.zone != anchor.zone
+        val moved = kotlin.math.abs(now.offset - anchor.offset) > DRIFT || now.zoneName != anchor.zoneName
         if (moved) {
             anchor = now
             save(now)
@@ -43,14 +43,14 @@ class Clock(private val system: SystemTime, saved: Anchor?, private val save: (A
     /** Another clock, that nobody here can change, says it is [time]. It counts for more than one that was set by hand. */
     fun agree(time: Long) {
         if (system.automatic || kotlin.math.abs(time - now()) <= FAR) return
-        anchor = Anchor(system.boot, time - system.elapsed, anchor.zone)
+        anchor = Anchor(system.boot, time - system.elapsed, anchor.zoneName)
         save(anchor)
     }
 
     val zoneName: String
         get() {
             follow()
-            return anchor.zone
+            return anchor.zoneName
         }
 
     /** Turns a time from the system's own records into this clock's time. */
