@@ -79,7 +79,7 @@ h1 span, .muted, .why { color: #a59d91 }
 .why { margin: 34px 0; font-size: 17px; line-height: 1.5 }
 em { color: #ede8de; font-style: normal }
 .dots { margin-top: 34px; height: 64px }
-.dots svg { display: block; height: 100%; fill: #ede8de }
+.dots svg { display: block; height: 100%; overflow: visible; fill: #ede8de }
 .dots .off { opacity: .12 }
 .card { display: flex; gap: 12px; align-items: center; padding: 14px 14px 14px 18px; border-radius: 20px;
   background: linear-gradient(#24211d, #1a1815); border: 1px solid #ffffff14 }
@@ -110,7 +110,7 @@ if (dots) {
       for (const letter of text) {
         const rows = font[letter].split(' ')
         rows.forEach((line, y) => [...line].forEach((dot, x) => {
-          cells += `<rect x="${'$'}{left + x + .07}" y="${'$'}{y + .07}" width=".86" height=".86" rx=".1"${'$'}{dot === '1' ? '' : ' class=off'} />`
+          if (dot === '1' || letter !== ':') cells += `<rect x="${'$'}{left + x}" y="${'$'}{y}" width=".86" height=".86" rx=".1"${'$'}{dot === '1' ? '' : ' class=off'} />`
         }))
         left += rows[0].length + 1
       }

@@ -128,12 +128,9 @@ fun Dots(text: String, height: Dp, modifier: Modifier = Modifier) {
     val step = height / DotFont.ROWS
     Canvas(modifier.semantics { contentDescription = text }.size(step * DotFont.width(text), height)) {
         val cell = step.toPx()
-        val dot = Size(cell * 0.86f, cell * 0.86f)
+        val dot = Size(cell * DotFont.FILL, cell * DotFont.FILL)
         dots.forEach {
-            drawRoundRect(
-                Ink.Text.copy(alpha = if (it.lit) 1f else 0.12f),
-                Offset((it.column + 0.07f) * cell, (it.row + 0.07f) * cell), dot, CornerRadius(cell * 0.1f),
-            )
+            drawRoundRect(Ink.Text, Offset(it.column * cell, it.row * cell), dot, CornerRadius(cell * 0.1f), alpha = if (it.lit) 1f else 0.12f)
         }
     }
 }
