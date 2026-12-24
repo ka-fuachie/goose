@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks the installed debug build on a connected phone or emulator, with limits of seconds in place of minutes.
-# Name parts to run only those: visits focus window split restart screens
+# Name parts to run only those: visits focus groups sites window split restart screens
 # It changes the app's settings and clears its data, so do not run it on a phone you use.
 set -u
 
@@ -108,6 +108,51 @@ ask --es do stop >/dev/null
 check "the break that follows a pass is still there" 'state | grep -q "closed=Break"'
 fi
 
+if part groups; then
+echo "groups"
+APPS=$ONE fresh --es others $TWO --ei visit 300 --ei window 12 --ei length 45
+open_ $TWO; START=$(date +%s)
+check "a group with a window closes by itself" 'until_ "state $TWO | grep -q closed=Window" 25'
+sleep 2; shot window-limit
+check "and is covered" blocked
+open_ $ONE; sleep 2
+check "the other group stays open" 'in_app $ONE'
+home; until_ 'state $TWO | grep -q closed=null' 50
+check "it opens when the window has passed ($(( $(date +%s) - START )) s)" 'state $TWO | grep -q closed=null'
+fi
+
+if part sites; then
+echo "websites"
+WEB=com.android.chrome
+SITE=site:example.com
+sh_ "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"
+sh_ am set-debug-app --persistent $WEB >/dev/null
+sh_ pm grant $WEB android.permission.POST_NOTIFICATIONS
+go() { sh_ am start -a android.intent.action.VIEW -d "$1" -p $WEB >/dev/null; }
+site() { local n; n=$(state $SITE | grep -o "$SITE=[0-9]*" | cut -d= -f2); echo "${n:-0}"; }
+go https://www.iana.org; sleep 15; home
+APPS=$SITE fresh --ei visit 25 --ei away 60 --ei focus 20
+go https://www.iana.org; sleep 8
+check "other websites are not counted" '[ "$(site)" = 0 ]'
+go https://example.com; until_ '[ "$(site)" -ge 3 ]' 20; shot site
+check "a chosen website is counted" '[ "$(site)" -ge 3 ]'
+go https://www.iana.org; sleep 4; BEFORE=$(site); sleep 6
+check "counting stops on another page ($BEFORE s)" '[ "$(site)" = "$BEFORE" ]'
+go https://example.com
+check "it closes when its time is up" 'until_ "said \"turn away $SITE\"" 40'
+sleep 6; shot site-closed
+check "and the browser stays open, on another page" 'in_app $WEB && ! state $SITE | grep -q "closed=null"'
+COUNT=$(adb logcat -d -s Watch:I | grep -c "turn away"); sleep 8
+check "the page is left alone after that" '[ "$(adb logcat -d -s Watch:I | grep -c "turn away")" = "$COUNT" ]'
+go https://example.com; sleep 6; shot site-again
+check "opening it again is turned away too" '[ "$(adb logcat -d -s Watch:I | grep -c "turn away")" -gt "$COUNT" ]'
+sh_ input keycombination 113 48; sleep 5; shot new-tab
+COUNT=$(adb logcat -d -s Watch:I | grep -c "turn away"); sleep 4
+check "a new tab is fine" '[ "$(adb logcat -d -s Watch:I | grep -c "turn away")" = "$COUNT" ]'
+adb logcat -d -s Watch:D | grep "bar " | uniq -f 6 | tail -25
+home
+fi
+
 if part window; then
 echo "beside another app"
 fresh --ei visit 12 --ei away 60
@@ -148,6 +193,14 @@ check "the app opens" 'in_app $APP'
 if sh_ pm list packages | grep -qx "package:$CODE"; then
   open_ $CODE; sleep 4; shot release-setup
   check "the release build opens on first run" 'in_app $CODE'
+fi
+if [ -f "${OLD:-}" ] && [ -f "${NEW:-}" ]; then
+  adb uninstall $CODE >/dev/null; adb install "$OLD" >/dev/null
+  open_ $CODE; sleep 4
+  WAS=$(sh_ dumpsys package $CODE | grep -m1 versionName)
+  check "the new version installs over the last release" 'adb install -r "$NEW" | grep -q Success'
+  open_ $CODE; sleep 4; shot updated
+  check "and opens ($WAS, now$(sh_ dumpsys package $CODE | grep -m1 versionName))" 'in_app $CODE'
 fi
 
 fi

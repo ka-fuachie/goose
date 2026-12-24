@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       parts:
-        description: "Only these parts: visits focus window split restart screens. Or demo, to record it"
+        description: "Only these parts: visits focus groups sites window split restart screens. Or demo, to record it"
         default: ""
 
 permissions:
@@ -32,7 +32,14 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/.ghcup /usr/share/swift
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Get the last release, to check that this one updates it
+        run: gh release download --pattern goose.apk --output old.apk
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          OLD: old.apk
+          NEW: app/build/outputs/apk/release/app-release.apk
         with:
           # Android 13, the same as a Galaxy Note 20.
           api-level: 33
