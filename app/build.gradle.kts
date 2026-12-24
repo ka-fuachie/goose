@@ -22,8 +22,7 @@ android {
     }
 
     signingConfigs {
-        // A debug key with the usual debug password, so every build can update the last one.
-        // Anyone with this file can sign an update, so use a real key before sharing the app or the repo.
+        // Not a secret, and only for trying things out. Releases get the owner's key on top, in scripts/sign.sh.
         getByName("debug") {
             storeFile = file("debug.keystore")
             storePassword = "android"
