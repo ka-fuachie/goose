@@ -26,6 +26,7 @@ import dev.kwabena.focus.ui.explain
 import dev.kwabena.focus.ui.fullDate
 import dev.kwabena.focus.ui.headline
 import dev.kwabena.focus.ui.minutes
+import dev.kwabena.focus.ui.minutesUp
 import dev.kwabena.focus.ui.standings
 import dev.kwabena.focus.ui.weekday
 import dev.kwabena.focus.data.Task
@@ -34,11 +35,12 @@ import dev.kwabena.focus.watch.Seen
 import dev.kwabena.focus.watch.hasSite
 import dev.kwabena.focus.watch.hostIn
 import dev.kwabena.focus.watch.siteIn
+import dev.kwabena.focus.watch.siteName
 import dev.kwabena.focus.watch.siteOf
 import kotlin.math.abs
 
 /** The focus timer. */
-data class Timer(
+data class Going(
     val running: Boolean,
     val paused: Boolean,
     /** 06:42, what is left or, after that, what was done. */
@@ -56,7 +58,7 @@ data class Timer(
 data class Now(
     val date: String,
     val time: String,
-    val timer: Timer,
+    val timer: Going,
     /** Still to do. The first is the one to start with. */
     val tasks: List<Task>,
     val done: List<Task>,
@@ -93,11 +95,11 @@ data class Wall(
 data class Used(val app: String, val name: String, val compared: String, val time: String)
 
 /** A day of the week, and how warm each part of it is, from 0 to 3. */
-data class Row(val day: String, val heat: List<Int>)
+data class WeekRow(val day: String, val heat: List<Int>)
 
 data class Week(
     val title: String, val hours: Long, val minutes: Long, val mostly: String, val stops: String?,
-    val rows: List<Row>, val hoursAlong: List<String>, val apps: List<Used>,
+    val rows: List<WeekRow>, val hoursAlong: List<String>, val apps: List<Used>,
     /** Total of the week, and of each of its days in minutes. */
     val total: String, val days: List<Long>,
 )
@@ -139,7 +141,7 @@ class Face(private val desk: Desk) {
     fun name(app: String): String = names[app] ?: when {
         app == EVERYTHING -> "Everything"
         app.startsWith(SITE) -> app.removePrefix(SITE)
-        else -> others[app]?.name ?: siteOf(app)?.substringBefore('.')?.replaceFirstChar(Char::uppercase) ?: app.removePrefix(MAC).substringAfterLast('.')
+        else -> others[app]?.name ?: siteOf(app)?.let(::siteName) ?: app.removePrefix(MAC).substringAfterLast('.')
     }
 
     fun alike(app: String): String = others.let { same[app] ?: app }
@@ -168,21 +170,27 @@ class Face(private val desk: Desk) {
     /** Whether a rule says anything about [app], so it counts beside another window too. */
     fun ruled(app: String): Boolean = desk.status(app, desk.now()) != null
 
+    /** "20 min", or null when nothing runs out. */
+    fun left(standing: Standing): String? = standing.left?.let { "${minutesUp(it)} min" }
+
+    /** 10:41 */
+    fun clock(time: Long): String = clockTime(time, desk.zone)
+
     // Screens
 
-    private fun timer(tasks: List<Task>): Timer {
+    private fun timer(tasks: List<Task>): Going {
         val session = desk.session
         val now = desk.now()
         val length = desk.config.focusLength
         val task = if (session == null) tasks.firstOrNull { it.doneAt == null } else tasks.firstOrNull { it.id == session.task }
         val done = session?.done(now) ?: 0
         val left = length - done
-        return Timer(
+        return Going(
             session?.running == true, session != null && !session.running, if (left > 0) countdown(left) else countUp(done),
             (if (left > 0) left + MINUTE - 1 else done) / MINUTE, (done.toDouble() / length).coerceAtMost(1.0),
             task?.title ?: ANYTHING, task?.next.orEmpty(),
             when {
-                session == null -> "${minutes(length / MINUTE)}, then open"
+                session == null -> minutes(length / MINUTE) + if (desk.rules.gateLeft(desk.config, desk.history(), now) > 0 && desk.config.gate.closes.isNotEmpty()) ", then open" else ""
                 session.running -> "Started ${clockTime(session.start, desk.zone)}"
                 else -> "Paused at ${clockTime(session.runs.last().end ?: now, desk.zone)}"
             },
@@ -247,7 +255,7 @@ class Face(private val desk: Desk) {
                 else -> "Spread through the day"
             },
             usage.stops.let { if (it == 0) null else "You ran into a limit ${if (it == 1) "once" else "$it times"}" },
-            usage.days.map { day -> Row(weekday(day.day).take(1), day.parts.map { if (it < MINUTE) 0 else if (it < 15 * MINUTE) 1 else if (it < 45 * MINUTE) 2 else 3 }) },
+            usage.days.map { day -> WeekRow(weekday(day.day).take(1), day.parts.map { if (it < MINUTE) 0 else if (it < 15 * MINUTE) 1 else if (it < 45 * MINUTE) 2 else 3 }) },
             List(4) { ((config.dayStartHour + it * 3 * (Usage.PART / HOUR).toInt()) % 24).toString().padStart(2, '0') },
             apps.sortedByDescending { it.time }.map { Used(it.app, name(it.app), compared(it), spoken(it.time)) }, spoken(perDay.sum()), perDay.map { it / MINUTE },
         )

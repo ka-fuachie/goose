@@ -63,6 +63,18 @@ fun hasSite(app: String): Boolean = app.startsWith(SITE) || app in APP_SITES
 /** The website of [app], when it is one of the well known ones. */
 fun siteOf(app: String): String? = APP_SITES[app]?.first()
 
+/** What people call the website at [host]. */
+fun siteName(host: String): String = when (host) {
+    "youtube.com" -> "YouTube"
+    "music.youtube.com" -> "YouTube Music"
+    "tiktok.com" -> "TikTok"
+    "linkedin.com" -> "LinkedIn"
+    "web.whatsapp.com" -> "WhatsApp"
+    "web.telegram.org" -> "Telegram"
+    "bsky.app" -> "Bluesky"
+    else -> host.substringBefore('.').replaceFirstChar(Char::uppercase)
+}
+
 /** Like [typedSite] on a Mac, where a website goes by the name of its Android app, so that a phone knows it too. [there] are the apps on the phone. */
 fun typedOnMac(text: String, there: Set<String>): String? {
     val host = hostIn(text) ?: return null

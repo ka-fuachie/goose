@@ -26,18 +26,38 @@ fun whenItStarts(now: Config, draft: Config, today: Config): String? = when {
 }
 
 /** A piece of the sentence that says what a group does. */
-sealed interface Piece {
-    data class Word(val text: String) : Piece
-    /** A number that can be changed. [part] says which. */
-    data class Number(val part: String, val text: String) : Piece
-    /** Leads to picking. */
-    data class Picks(val text: String, val apps: List<String>, val everything: Boolean) : Piece
-    /** Takes a limit out. */
-    data class Remove(val part: String, val text: String) : Piece
+data class Piece(
+    val kind: Kind,
+    val text: String,
+    /** The limit it is about. */
+    val part: String = "",
+    val apps: List<String> = emptyList(),
+) {
+    enum class Kind {
+        Word,
+        /** Can be changed. */
+        Number,
+        /** Leads to picking. */
+        Picks,
+        /** The same, and stands for every app there is. */
+        All,
+        /** Takes a limit out. */
+        Remove,
+    }
+    val isWord get() = kind == Kind.Word
+    val isNumber get() = kind == Kind.Number
+    val isRemove get() = kind == Kind.Remove
+    val isAll get() = kind == Kind.All
+
+    companion object {
+        fun word(text: String) = Piece(Kind.Word, text)
+        fun number(part: String, text: String) = Piece(Kind.Number, text, part)
+        fun remove(part: String, text: String) = Piece(Kind.Remove, text, part)
+    }
 }
 
 /** A number being changed. */
-data class Step(val label: String, val value: String)
+data class Stepped(val label: String, val value: String)
 
 /** A group while it is being edited. Nothing applies until [save]. */
 class Draft(private val desk: Desk, private val face: Face, val id: String) {
@@ -94,24 +114,24 @@ class Draft(private val desk: Desk, private val face: Face, val id: String) {
         val window = window
         val day = day
         val kind = group.kind
-        fun picks(text: String) = Piece.Picks(text, picked, false)
-        val members = if (kind == Kind.Everything) Piece.Picks("everything", emptyList(), true)
+        fun picks(text: String) = Piece(Piece.Kind.Picks, text, apps = picked)
+        val members = if (kind == Kind.Everything) Piece(Piece.Kind.All, "everything")
         else picks(if (picked.isEmpty()) "Pick apps" else group.name.trim().ifEmpty { "these" })
-        if (kind == Kind.Open) return listOf(listOf(Piece.Word("Never close"), members))
+        if (kind == Kind.Open) return listOf(listOf(Piece.word("Never close"), members))
         return buildList {
             if (visit != null) {
-                add(listOf(Piece.Word("Allow"), Piece.Number("visit", "${visit.first} min"), Piece.Word("of"), members, Piece.Word("then")))
-                add(listOf(Piece.Word("close it for"), Piece.Number("away", "${visit.second} min"), Piece.Remove("visit", "the breaks")))
-            } else add(listOf(Piece.Word("Keep"), members, Piece.Word(if (window == null && day == null) "without a limit" else "to")))
+                add(listOf(Piece.word("Allow"), Piece.number("visit", "${visit.first} min"), Piece.word("of"), members, Piece.word("then")))
+                add(listOf(Piece.word("close it for"), Piece.number("away", "${visit.second} min"), Piece.remove("visit", "the breaks")))
+            } else add(listOf(Piece.word("Keep"), members, Piece.word(if (window == null && day == null) "without a limit" else "to")))
             if (window != null) add(listOfNotNull(
-                Piece.Word("No more than").takeIf { visit != null }, Piece.Number("window", "${window.first} min"), Piece.Word("every"),
-                Piece.Number("length", every(window.second)), Piece.Remove("window", "the window"),
+                Piece.word("No more than").takeIf { visit != null }, Piece.number("window", "${window.first} min"), Piece.word("every"),
+                Piece.number("length", every(window.second)), Piece.remove("window", "the window"),
             ))
             if (day != null) add(listOfNotNull(
-                if (window != null) Piece.Word("and") else Piece.Word("No more than").takeIf { visit != null },
-                Piece.Number("day", "$day min"), Piece.Word("a day"), Piece.Remove("day", "the daily total"),
+                if (window != null) Piece.word("and") else Piece.word("No more than").takeIf { visit != null },
+                Piece.number("day", "$day min"), Piece.word("a day"), Piece.remove("day", "the daily total"),
             ))
-            if (kind == Kind.Everything) add(listOf(Piece.Word("except"), picks(when (picked.size) { 0 -> "nothing"; 1 -> face.name(picked[0]); else -> "${picked.size} apps" })))
+            if (kind == Kind.Everything) add(listOf(Piece.word("except"), picks(when (picked.size) { 0 -> "nothing"; 1 -> face.name(picked[0]); else -> "${picked.size} apps" })))
         }
     }
 
@@ -132,12 +152,12 @@ class Draft(private val desk: Desk, private val face: Face, val id: String) {
     }
 
     /** What to say while [part] is being changed. Null when it is not there any more. */
-    fun step(part: String): Step? = when (part) {
-        "visit" -> visit?.let { Step("Each visit", "${it.first} min") }
-        "away" -> visit?.let { Step("Each break", "${it.second} min") }
-        "window" -> window?.let { Step("Each time", "${it.first} min") }
-        "length" -> window?.let { Step("Starting when you open it", "${it.second} min") }
-        "day" -> day?.let { Step("Each day", "$it min") }
+    fun step(part: String): Stepped? = when (part) {
+        "visit" -> visit?.let { Stepped("Each visit", "${it.first} min") }
+        "away" -> visit?.let { Stepped("Each break", "${it.second} min") }
+        "window" -> window?.let { Stepped("Each time", "${it.first} min") }
+        "length" -> window?.let { Stepped("Starting when you open it", "${it.second} min") }
+        "day" -> day?.let { Stepped("Each day", "$it min") }
         else -> null
     }
 

@@ -27,7 +27,7 @@ class FaceTest {
         desk.endUse(key, desk.now())
     }
 
-    private fun Piece.said() = when (this) { is Piece.Word -> text; is Piece.Number -> "[$text]"; is Piece.Picks -> "<$text>"; is Piece.Remove -> "x" }
+    private fun Piece.said() = if (isWord) text else if (isNumber) "[$text]" else if (isRemove) "x" else "<$text>"
     private val Draft.says get() = lines.map { line -> line.joinToString(" ") { it.said() } }
 
     /** Social has [apps] and there is no morning gate. */
@@ -47,7 +47,7 @@ class FaceTest {
         assertEquals(listOf("Allow [6 min] of <Social> then", "close it for [5 min] x", "No more than [15 min] every [hour] x"), draft.says)
         assertEquals(listOf("day"), draft.missing)
         assertNull(draft.step("day"))
-        assertEquals(Step("Each visit", "6 min"), draft.step("visit"))
+        assertEquals(Stepped("Each visit", "6 min"), draft.step("visit"))
         repeat(20) { draft.change("window", up = true) }
         assertEquals("55 min", draft.step("window")!!.value)
         repeat(9) { draft.change("length", up = false) }

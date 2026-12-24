@@ -19,6 +19,6 @@ class Paper : Disk {
 
 class Pretend(override val fixed: Set<String> = setOf("mac:finder"), private val time: () -> Long) : Computer {
     override fun now() = time()
-    override val zone = Zone { 0 }
+    override val local = Zone { 0 }
     override fun newId() = UUID.randomUUID().toString()
 }

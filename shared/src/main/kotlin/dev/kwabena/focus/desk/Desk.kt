@@ -36,7 +36,8 @@ interface Disk {
 /** What the computer has to say for itself. */
 interface Computer {
     fun now(): Long
-    val zone: Zone
+    /** Not called zone, because everything in Objective-C already has one. */
+    val local: Zone
     fun newId(): String
     /** Apps that are never closed here. */
     val fixed: Set<String>
@@ -53,6 +54,9 @@ data class Home(val server: String, val device: String, val token: String, val j
 
 /** An app on this computer: what it is called, and the hash of its icon. */
 data class About(val name: String, val icon: String?)
+
+/** Lets one more device in, until then. */
+data class Code(val code: String, val until: Long)
 
 data class Agreed(val seq: Long, val list: List<Dated>)
 
@@ -82,9 +86,9 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
     /** Called when there is something for other devices. Use that keeps growing can wait a little. */
     var onNews: (soon: Boolean) -> Unit = {}
 
-    val rules get() = Rules(computer.zone)
+    val rules get() = Rules(computer.local)
     override fun now() = computer.now()
-    val zone get() = computer.zone
+    val zone get() = computer.local
     val config: Config get() = configs.at(now())
     val wanted: Config get() = configs.wanted()
     val waiting: Boolean get() = wanted != config
@@ -336,6 +340,20 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
         onNews(true)
     }
 
+    /** What to send to /join. [how] is "key" or "code". */
+    fun joining(name: String, how: String, secret: String): String = Json.write(mapOf("name" to name, "kind" to "mac", how to secret))
+
+    /** Takes over what /join said. Returns whether it made sense. */
+    fun joined(server: String, answer: String): Boolean = try {
+        Json.body(answer).let { join(server, it.text("device"), it.text("token")) }
+        true
+    } catch (_: IllegalArgumentException) {
+        false
+    }
+
+    /** What /code said, or null when that made no sense. */
+    fun code(answer: String): Code? = try { Json.body(answer).let { Code(it.text("code"), it.time("until")) } } catch (_: IllegalArgumentException) { null }
+
     /** Stops sharing. Time from other devices stays, because it was used. */
     fun leave() {
         home = null
@@ -356,6 +374,7 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
         version++
     }
 
+    @Throws(IllegalArgumentException::class)
     fun devices(answer: String) = home?.let { home ->
         val devices = Json.body(answer).bodies("devices").map(::deviceFrom)
         home(home.copy(devices = devices, leaving = home.leaving.filterKeys { id -> devices.any { it.id == id } }))
@@ -395,10 +414,16 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
         })))
     }
 
+    /** The server's clock, from the last [answer]. */
+    var serverTime = 0L
+        private set
+
     /** Takes over what the server said to [ask]. Returns whether to ask again right away. */
+    @Throws(IllegalArgumentException::class)
     fun answer(text: String): Boolean {
         val home = home ?: return false
         val answer = Json.body(text)
+        serverTime = answer.time("now")
         val refused = answer.bodies("refused").associate { "${it.text("kind")} ${it.text("id")}" to it.text("why") }
         for ((key, n) in asked) if (unsent[key] == n && refused[key] != "clock") {
             unsent -= key
