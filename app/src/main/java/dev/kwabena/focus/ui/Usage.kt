@@ -47,6 +47,8 @@ data class UsageState(
     val chosen: String?,
     val dayStartHour: Int,
     val zone: ZoneId,
+    /** Used on other devices too. */
+    val everywhere: Boolean = false,
 )
 
 class UsageActions(val choose: (String?) -> Unit, val today: () -> Unit, val limits: () -> Unit)
@@ -55,7 +57,7 @@ class UsageActions(val choose: (String?) -> Unit, val today: () -> Unit, val lim
 fun UsageScreen(state: UsageState, actions: UsageActions) = Page {
     val usage = state.usage
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-        Muted("Today")
+        Muted(if (state.everywhere) "Today, on all devices" else "Today")
         Total(usage.total)
         Headline(whenMostly(usage, state.zone), 22.sp, Modifier.padding(top = 8.dp), 1.25f)
         if (usage.stops > 0) Muted("You ran into a limit ${if (usage.stops == 1) "once" else "${usage.stops} times"}", Modifier.padding(top = 4.dp), 15.sp)
@@ -66,7 +68,10 @@ fun UsageScreen(state: UsageState, actions: UsageActions) = Page {
             }
         }
         Week(usage.days, state.dayStartHour)
-        Column(Modifier.padding(top = 20.dp)) { usage.apps.forEach { Used(it) } }
+        val known = LocalApps.current
+        // Time in the same app on two devices is one line.
+        val apps = usage.apps.groupBy { known.alike(it.app) }.map { (app, uses) -> AppUse(app, uses.sumOf { it.time }, uses.mapNotNull { it.usual }.takeIf { it.isNotEmpty() }?.sum()) }
+        Column(Modifier.padding(top = 20.dp)) { apps.sortedByDescending { it.time }.forEach { Used(it) } }
     }
     Nav(Tab.Usage, actions.today, actions.limits, {})
 }

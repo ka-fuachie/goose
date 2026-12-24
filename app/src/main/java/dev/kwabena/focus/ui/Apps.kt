@@ -3,6 +3,7 @@ package dev.kwabena.focus.ui
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.provider.AlarmClock
 import android.provider.Telephony
 import android.telecom.TelecomManager
@@ -11,6 +12,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
+import dev.kwabena.focus.core
+import dev.kwabena.focus.share.Elsewhere
+import dev.kwabena.focus.share.Shelf
+import dev.kwabena.focus.share.twins
 import dev.kwabena.focus.watch.SITE
 
 /** Names and icons of installed apps. */
@@ -23,6 +28,10 @@ interface Apps {
     fun fixed(): List<String>
     /** Phone, messages and clock. */
     fun essentials(): List<String>
+    /** Apps that are only on other devices, by name. */
+    fun elsewhere(): List<String> = emptyList()
+    /** The app here that [app] of another device is the same as, or [app]. */
+    fun alike(app: String): String = app
     /** Changes when an icon has arrived that was not there before. */
     val version: Int get() = 0
 }
@@ -47,13 +56,34 @@ class InstalledApps(private val context: Context) : Apps {
     private val icons = LruCache<String, ImageBitmap>(300)
 
     override fun name(app: String): String = names[app] ?: (
-        app.takeIf { it.startsWith(SITE) }?.removePrefix(SITE) ?: "Everything".takeIf { app == EVERYTHING } ?: find { packages.getApplicationLabel(packages.getApplicationInfo(app, 0)).toString() } ?: app.substringAfterLast('.')
-        ).also { names.put(app, it) }
+        app.takeIf { it.startsWith(SITE) }?.removePrefix(SITE) ?: "Everything".takeIf { app == EVERYTHING } ?: find { packages.getApplicationLabel(packages.getApplicationInfo(app, 0)).toString() }
+        )?.also { names.put(app, it) } ?: others[app]?.name ?: app.substringAfterLast('.')
+
+    /** What is known about apps on other devices. */
+    private val others: Map<String, Elsewhere>
+        get() {
+            val list = context.core.data.elsewhere
+            if (list !== seen) {
+                known = list.associateBy { it.app }
+                twins = if (list.isEmpty()) emptyMap() else twins((all() + fixed()).associateWith(::name), list)
+                seen = list
+            }
+            return known
+        }
+    private var seen = emptyList<Elsewhere>()
+    private var known = emptyMap<String, Elsewhere>()
+    private var twins = emptyMap<String, String>()
+
+    override fun elsewhere(): List<String> = others.values.filter { !here(it.app) }.sortedBy { it.name.lowercase() }.map { it.app }
+    override fun alike(app: String): String = if (others.isEmpty()) app else twins[app] ?: app
+    private fun here(app: String) = packages.getLaunchIntentForPackage(app) != null
 
     override val version get() = SiteIcons.version.intValue
 
     override fun icon(app: String): ImageBitmap? = icons[app]
-        ?: (if (app.startsWith(SITE)) SiteIcons.icon(context, app.removePrefix(SITE))?.asImageBitmap() else find { packages.getApplicationIcon(app).toBitmap(SIZE, SIZE).asImageBitmap() })?.also { icons.put(app, it) }
+        ?: (if (app.startsWith(SITE)) SiteIcons.icon(context, app.removePrefix(SITE))?.asImageBitmap() else find { packages.getApplicationIcon(app).toBitmap(SIZE, SIZE).asImageBitmap() } ?: far(app))?.also { icons.put(app, it) }
+
+    private fun far(app: String): ImageBitmap? = others[app]?.icon?.let { Shelf.file(context, it) }?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }?.asImageBitmap()
 
     override fun all(): List<String> {
         val fixed = fixed()

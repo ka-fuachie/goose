@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -142,11 +143,12 @@ fun Dots(text: String, height: Dp, modifier: Modifier = Modifier) {
 // Buttons
 
 @Composable
-fun Modifier.tap(label: String? = null, role: Role = Role.Button, enabled: Boolean = true, onTap: () -> Unit): Modifier {
+fun Modifier.tap(label: String? = null, role: Role = Role.Button, enabled: Boolean = true, onHold: (() -> Unit)? = null, onTap: () -> Unit): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val size by animateFloatAsState(if (pressed) 0.94f else 1f, label = "press")
-    return scale(size).clickable(source, indication = null, enabled = enabled, onClickLabel = label, role = role, onClick = onTap)
+    return if (onHold == null) scale(size).clickable(source, indication = null, enabled = enabled, onClickLabel = label, role = role, onClick = onTap)
+    else scale(size).combinedClickable(source, indication = null, enabled = enabled, onClickLabel = label, role = role, onLongClick = onHold, onClick = onTap)
 }
 
 @Composable
@@ -243,11 +245,15 @@ private fun SiteWindow(app: String, size: Dp, modifier: Modifier = Modifier) {
     }
 }
 
+/** An app that is on two devices is one app to look at. */
+@Composable
+private fun own(apps: List<String>): List<String> = LocalApps.current.let { known -> apps.map(known::alike).distinct() }
+
 /** A group as one tile, with a few of its apps in it. */
 @Composable
 fun GroupIcon(apps: List<String>, size: Dp) {
     Column(Modifier.size(size).background(Ink.Raised, RoundedCornerShape(size * 0.25f)).padding(size * 0.14f), Arrangement.spacedBy(size * 0.08f)) {
-        apps.take(4).chunked(2).forEach { row ->
+        own(apps).take(4).chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(size * 0.08f)) { row.forEach { AppIcon(it, size * 0.32f) } }
         }
     }
@@ -255,7 +261,8 @@ fun GroupIcon(apps: List<String>, size: Dp) {
 
 /** The first few icons of a group, tucked under each other, and how many more there are. */
 @Composable
-fun AppStack(apps: List<String>, size: Dp, modifier: Modifier = Modifier, ring: Color = Ink.Page, show: Int = 3, closed: Boolean = false) {
+fun AppStack(all: List<String>, size: Dp, modifier: Modifier = Modifier, ring: Color = Ink.Page, show: Int = 3, closed: Boolean = false) {
+    val apps = own(all)
     val more = apps.size - show
     val shape = RoundedCornerShape(size * 0.25f)
     fun Modifier.ringed() = drawBehind {

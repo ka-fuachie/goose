@@ -12,17 +12,21 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,9 +39,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kwabena.focus.rules.Group
 import dev.kwabena.focus.rules.Group.Kind
+import dev.kwabena.focus.share.MAC
 import dev.kwabena.focus.watch.SITE
 import dev.kwabena.focus.watch.hasSite
 import dev.kwabena.focus.watch.typedSite
+import kotlinx.coroutines.launch
 
 /** What the picker is about. */
 data class Picks(
@@ -60,6 +66,13 @@ fun PickerScreen(state: Picks, onDone: (apps: Set<String>, groups: Set<String>) 
     val apps = LocalApps.current
     val fixed = remember { if (state.kind == Kind.Open) apps.fixed() else emptyList() }
     val all = remember { fixed + apps.all().filter { state.kind != Kind.Everything || it !in state.open } }
+    val far = remember { apps.elsewhere().filter { state.kind != Kind.Everything || it !in state.open } }
+    // An app that is on both is one to pick, until it is held to pick just one of them.
+    val twins = remember { far.filter { apps.alike(it) in all }.groupBy(apps::alike) }
+    var split by rememberSaveable {
+        mutableStateOf(twins.filter { (app, others) -> app !in fixed && (others + app).any { it in state.apps } && !(others + app).all { it in state.apps } }.keys.toList())
+    }
+    fun both(key: String) = if (key in split) listOf(key) else listOf(key) + twins[key].orEmpty()
     val others = state.others.associateBy { GROUP + it.first.id }
     var chosen by rememberSaveable { mutableStateOf((state.apps + state.groups.map { GROUP + it }).toList()) }
     var search by rememberSaveable { mutableStateOf("") }
@@ -70,6 +83,7 @@ fun PickerScreen(state: Picks, onDone: (apps: Set<String>, groups: Set<String>) 
     val typed = typedSite(search, all)
     val shown = (listOfNotNull(typed) + chosen.filter { it.startsWith(SITE) } + order).distinct()
         .filter { it == typed || name(it).contains(search.trim(), ignoreCase = true) }
+    val away = far.filter { app -> twins.none { (here, others) -> app in others && here !in split } && name(app).contains(search.trim(), ignoreCase = true) }
 
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Headline(when (state.kind) { Kind.Picked -> "What counts"; Kind.Everything -> "What to leave out"; Kind.Open -> "What stays open" }, 32.sp, line = 1.1f)
@@ -84,14 +98,25 @@ fun PickerScreen(state: Picks, onDone: (apps: Set<String>, groups: Set<String>) 
             }
         })
     }
-    LazyVerticalGrid(GridCells.Fixed(4), Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(22.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(shown, key = { it }) { key ->
+    val grid = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
+    val theirs = if (away.all { it.startsWith(MAC) }) "Only on your Mac" else "Only on your other devices"
+    if (away.isNotEmpty() && shown.isNotEmpty()) {
+        // There can be a hundred apps before the first of theirs.
+        val below by remember(shown.size) { derivedStateOf { grid.canScrollBackward && (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) > shown.size } }
+        Row(Modifier.padding(bottom = 16.dp), Arrangement.spacedBy(8.dp)) {
+            Option("On this phone", !below) { scope.launch { grid.animateScrollToItem(0) } }
+            Option(theirs, below) { scope.launch { grid.animateScrollToItem(shown.size) } }
+        }
+    }
+    LazyVerticalGrid(GridCells.Fixed(4), Modifier.weight(1f), grid, verticalArrangement = Arrangement.spacedBy(22.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        fun entries(keys: List<String>) = items(keys, key = { it }) { key ->
             val always = key in fixed
             val on = always || key in chosen
             val group = others[key]
             Column(
-                Modifier.tap(enabled = !always) {
-                    chosen = if (on) chosen - key else chosen + key
+                Modifier.tap(enabled = !always, onHold = if (key in twins && key !in split && !always) ({ split = split + key }) else null) {
+                    chosen = if (on) chosen - both(key).toSet() else (chosen + both(key)).distinct()
                     if (key == typed) search = ""
                 }
                     .semantics { contentDescription = name(key) + if (always) ", always" else if (on) ", chosen" else "" }.padding(top = 7.dp),
@@ -108,6 +133,11 @@ fun PickerScreen(state: Picks, onDone: (apps: Set<String>, groups: Set<String>) 
                 BasicText(name(key), Modifier.padding(top = 4.dp), Type.plain(14.sp).copy(textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        entries(shown)
+        if (away.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) { Muted(theirs, Modifier.padding(top = 8.dp)) }
+            entries(away)
+        }
     }
     val picked = (chosen.filter { !it.startsWith(GROUP) } + chosen.flatMap { others[it]?.second.orEmpty() }).distinct()
     val leaving = state.held - picked.toSet()
@@ -116,7 +146,7 @@ fun PickerScreen(state: Picks, onDone: (apps: Set<String>, groups: Set<String>) 
         val stack = (fixed + picked).distinct()
         if (stack.isNotEmpty()) AppStack(stack, 30.dp, ring = Ink.CardEnd)
         Column(Modifier.weight(1f)) {
-            val count = (fixed + chosen).distinct().size
+            val count = (fixed + chosen).map { app -> twins.keys.firstOrNull { it !in split && app in twins.getValue(it) } ?: app }.distinct().size
             Strong(
                 when (state.kind) {
                     Kind.Picked -> if (count == 0) "Pick what drains you" else "$count chosen"
@@ -130,6 +160,7 @@ fun PickerScreen(state: Picks, onDone: (apps: Set<String>, groups: Set<String>) 
                 leaving.isNotEmpty() -> Muted("${leaving.size} open up at 04:00")
                 clash.size == 1 -> Muted("${apps.name(clash[0])} stays open, it is in ${state.open[clash[0]]}")
                 clash.isNotEmpty() -> Muted("${clash.size} stay open, they are in ${clash.mapNotNull { state.open[it] }.distinct().together()}")
+                chosen.any { it in twins && it !in split } -> Muted("Also on your other device. Hold an app to pick just one")
                 state.kind == Kind.Picked && picked.any { !it.startsWith(SITE) && hasSite(it) } -> Muted("A globe means its website counts too")
             }
         }
@@ -147,6 +178,8 @@ data class SetupState(
     /** Samsung has a second battery list of its own. */
     val samsung: Boolean,
     val hasApps: Boolean,
+    /** History goes to other devices. */
+    val shared: Boolean = false,
 ) {
     val left get() = listOf(usage, watching, battery).count { !it }
 }
@@ -179,7 +212,7 @@ fun SetupScreen(state: SetupState, actions: SetupActions) = Page {
         Permission("Unrestricted battery", "So Android does not close it", state.battery, actions.battery)
         if (state.samsung) Note("Samsung has its own list too. In Settings, open Battery, then Background usage limits, and add this app to *Never sleeping apps*.", Modifier.padding(top = 14.dp), 15.sp)
     }
-    Note("Everything stays on this phone.", Modifier.padding(vertical = 14.dp), 15.sp)
+    Note(if (state.shared) "Your history goes to your own server and your other devices, and nowhere else." else "Everything stays on this phone.", Modifier.padding(vertical = 14.dp), 15.sp)
     val ready = state.watching
     WideButton(if (state.hasApps) "Done" else "Pick your apps", actions.next, Modifier.fillMaxWidth(), if (ready) Ink.Text else Ink.Raised, if (ready) Ink.Page else Ink.Text)
 }

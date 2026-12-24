@@ -22,10 +22,11 @@ object FakeApps : Apps {
         "Tube" to ("#f26a5c" to "#b32a22"), "News" to ("#b9b09c" to "#8d8472"), "Bazaar" to ("#f3b75c" to "#c97a1e"),
         "Arcade" to ("#5a63d8" to "#2f3590"), "Mail" to ("#8d97a6" to "#525c6b"), "Messages" to ("#6fd08a" to "#2c8f4c"),
         "Maps" to ("#7fd1c4" to "#238a83"), "Code" to ("#4a5160" to "#23272f"), "Docs" to ("#7ea6f0" to "#3a62bd"),
+        "mac:Chess" to ("#b08a5e" to "#6b4a2c"), "mac:Terminal" to ("#5b5b5b" to "#2c2c2c"),
     )
 
-    override fun name(app: String) = app.removePrefix("site:")
-    override fun all() = colors.keys.sorted()
+    override fun name(app: String) = app.removePrefix("site:").removePrefix("mac:")
+    override fun all() = colors.keys.filter { !it.startsWith("mac:") }.sorted()
     override fun fixed() = listOf("Phone", "Clock", "Settings")
     override fun essentials() = listOf("Messages", "Maps", "Mail")
     override fun icon(app: String): ImageBitmap? {
@@ -33,7 +34,7 @@ object FakeApps : Apps {
         val bitmap = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
         Canvas(bitmap).apply {
             drawPaint(Paint().apply { shader = LinearGradient(0f, 0f, 0f, 128f, Color.parseColor(top), Color.parseColor(end), Shader.TileMode.CLAMP) })
-            drawText(app.take(1), 64f, 90f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            drawText(name(app).take(1), 64f, 90f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
                 textSize = 72f
                 textAlign = Paint.Align.CENTER
@@ -44,7 +45,13 @@ object FakeApps : Apps {
     }
 }
 
+/** The same, with a Mac that has some of them too. */
+object FakeMac : Apps by FakeApps {
+    override fun elsewhere() = listOf("mac:Chess", "mac:Code", "mac:Loops", "mac:Terminal")
+    override fun alike(app: String) = if (app == "mac:Code" || app == "mac:Loops") app.removePrefix("mac:") else app
+}
+
 /** Saves [content] as a picture in build/screens. */
-fun shot(name: String, content: @Composable () -> Unit) = captureRoboImage("build/screens/$name.png") {
-    CompositionLocalProvider(LocalApps provides FakeApps, content = content)
+fun shot(name: String, apps: Apps = FakeApps, content: @Composable () -> Unit) = captureRoboImage("build/screens/$name.png") {
+    CompositionLocalProvider(LocalApps provides apps, content = content)
 }
