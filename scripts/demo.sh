@@ -125,8 +125,8 @@ gate() {
   open_ $SOCIAL; sleep 6; shot gate-again
 }
 
-PARTS=" ${*:-rest gate} "
-start() { fresh --es apps $SOCIAL,com.google.android.apps.photos --es open com.google.android.dialer,com.android.settings,com.google.android.deskclock "$@"; }
+PARTS=" ${*:-rest gate share} "
+start() { [ "$PART" != share ] || scripts/local.sh start; fresh --es apps $SOCIAL,com.google.android.apps.photos --es open com.google.android.dialer,com.android.settings,com.google.android.deskclock "$@"; }
 # part <name> <seconds> <settings>: finds the way through it, then records it.
 part() {
   PART=$1; local seconds=$2; shift 2
@@ -136,7 +136,21 @@ part() {
 }
 part group 90 --ei day 5400
 part rest 120 --ei day 5400
+share() {
+  key KEYCODE_HOME 1
+  sh_ "am start -a android.intent.action.VIEW -d 'goose://join?server=http%3A%2F%2F127.0.0.1%3A8787&key=a%20key%20that%20is%20only%20for%20tests%2C%20and%20long%20enough' -p $APP" >/dev/null; sleep 4; shot share-asked
+  press "Share" 5
+  press "Add a device" 3; shot share-code
+  node scripts/mac.mjs join http://127.0.0.1:8787 "a key that is only for tests, and long enough"; node scripts/mac.mjs apps; sleep 4; shot share-devices
+  press "Back" 2; press "Social" 2; press "Social" 3
+  press "Only on your Mac" 2; press "Chess" 1.5; shot share-picker
+  press "Done" 2; shot share-group; press "Save" 2; shot share-limits
+  key KEYCODE_HOME 1; open_ $SOCIAL; sleep 6
+  node scripts/mac.mjs use mac:com.apple.Chess 310; sleep 5; shot share-closed-here
+  open_ $APP; sleep 2; press "Usage" 3; shot share-usage
+}
 part gate 60 --ez gate true
+[ -d server/node_modules ] && part share 120 --ei day 5400
 if [[ "$PARTS" == *" site "* ]]; then
   # Ten minutes an hour, with all but the last of them used up.
   fresh --es apps $SOCIAL --es others site:$SITE --es name News --ei window 600 --ei length 3600

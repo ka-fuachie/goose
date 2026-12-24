@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       parts:
-        description: "Only these parts: visits focus groups rest sites window split restart screens update. With demo, also record it"
+        description: "Only these parts: visits focus groups rest sites window split restart screens update share. With demo or demo-share, also record it"
         default: ""
 
 permissions:
@@ -24,6 +24,13 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+        working-directory: server
       - run: ./gradlew :app:assembleDebug :app:assembleRelease
       - name: Name, version and icon of the install file
         run: $(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/aapt2 dump badging app/build/outputs/apk/release/app-release.apk | grep -vE "density|^supports|^locales|^densities"

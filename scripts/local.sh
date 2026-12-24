@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# local.sh start|again|stop: runs the server on this computer, where the phone on the cable finds it too. "again" keeps what it knew.
+set -u
+cd "$(dirname "$0")/../server"
+KEPT=${KEPT:-/tmp/goose-server}
+export KEY="a key that is only for tests, and long enough" WRANGLER_SEND_METRICS=false
+stop() { [ -f "$KEPT.pid" ] && kill -9 -- "-$(cat "$KEPT.pid")" 2>/dev/null; rm -f "$KEPT.pid"; }
+case $1 in
+  stop) stop ;;
+  start|again)
+    stop; [ "$1" = again ] || rm -rf "$KEPT"
+    setsid bash -c "echo \$\$ > '$KEPT.pid'; exec node node_modules/wrangler/bin/wrangler.js dev --ip 127.0.0.1 --port 8787 --inspector-port 0 --persist-to '$KEPT' --var \"KEY:\$KEY\"" > "$KEPT.log" 2>&1 < /dev/null &
+    for _ in $(seq 1 60); do curl -s --noproxy '*' -o /dev/null http://127.0.0.1:8787/ && break; sleep 0.5; done
+    adb reverse tcp:8787 tcp:8787 >/dev/null ;;
+esac

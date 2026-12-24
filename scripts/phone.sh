@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks the installed debug build on a connected phone or emulator, with limits of seconds in place of minutes.
-# Name parts to run only those: visits focus groups rest sites window split restart screens update
+# Name parts to run only those: visits focus groups rest sites window split restart screens update share
 # It changes the app's settings and clears its data, so do not run it on a phone you use.
 set -u
 
@@ -253,6 +253,39 @@ if [ -f "${FORGED:-}" ]; then
   echo "$ANSWER" | tail -1 | cut -c1-200
 fi
 adb unroot >/dev/null; adb wait-for-device; sleep 2
+fi
+
+if part share && [ -d server/node_modules ]; then
+echo "sharing with a Mac"
+SERVER=http://127.0.0.1:8787 KEY="a key that is only for tests, and long enough"
+mac() { node scripts/mac.mjs "$@"; }
+scripts/local.sh start
+mac join $SERVER "$KEY"; mac apps
+fresh --ei visit 40 --ei away 30 --ei day 3000
+open_ $TWO; sleep 6; home; sleep 1
+ask --es do join --es server $SERVER --es key "'$KEY'" >/dev/null
+check "the phone joins" 'until_ "state | grep -q link=Live" 20'
+check "the Mac hears what was used before that" 'until_ "[ \$(mac saw $TWO) -ge 4 ]" 5'
+open_ $ONE; sleep 4
+check "an app is open" 'in_app $ONE'
+mac use $TWO 45
+check "time on the Mac closes it on the phone" 'until_ blocked 6'; shot share-closed
+home; until_ 'state | grep -q closed=null' 45
+open_ $ONE; sleep 3
+mac focus start
+check "focus on the Mac closes it here" 'until_ "state | grep -q closed=Focus" 5 && until_ "! in_app $ONE" 5'; sleep 2; shot share-focus
+mac focus stop
+check "and stops here too" 'until_ "state | grep -q focus=null" 5'
+home; mac pick social com.google.android.deskclock.not
+check "an app picked on the Mac is in the group here" 'until_ "state com.google.android.deskclock.not | grep -q left=[0-9]" 5'
+WAS=$(mac saw $TWO); scripts/local.sh stop; sleep 1
+until_ 'state $TWO | grep -q closed=null' 45; open_ $TWO; sleep 8; home
+check "it says that it is offline" 'until_ "state | grep -q link=Offline" 40'
+scripts/local.sh again
+check "what was used without a connection arrives later" 'until_ "[ \$(mac saw $TWO) -ge $((WAS + 6)) ]" 20'
+open_ $APP; sleep 4; shot share-today
+adb logcat -d -s Link:V | tail -12 | cut -c1-200
+scripts/local.sh stop
 fi
 
 home
