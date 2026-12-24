@@ -3,7 +3,7 @@ name: build
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "images/**", "scripts/**", "server/**", ".github/workflows/server.yml", ".github/workflows/phone.yml"]
+    paths-ignore: ["**.md", "images/**", "scripts/**", ".github/workflows/server.yml", ".github/workflows/phone.yml"]
   workflow_dispatch:
 
 permissions:
@@ -12,6 +12,10 @@ permissions:
 concurrency:
   group: build
   cancel-in-progress: true
+
+env:
+  SHARE_SERVER: ${{ github.workspace }}/server
+  WRANGLER_SEND_METRICS: "false"
 
 jobs:
   build:
@@ -31,6 +35,14 @@ jobs:
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('gradle/libs.versions.toml', 'app/src/test/resources/robolectric.properties') }}
+      # Two phones are tested with the real server.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+        working-directory: server
       - run: ./gradlew :rules:test :app:testDebugUnitTest :app:assembleRelease
       - name: Save the screenshots to the screens branch
         if: always()
