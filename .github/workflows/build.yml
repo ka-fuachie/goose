@@ -35,8 +35,3 @@ jobs:
       - name: Save the screenshots to the screens branch
         if: always()
         run: scripts/screens.sh app/build/screens build
-      - uses: actions/upload-artifact@v4
-        with:
-          name: goose
-          path: app/build/outputs/apk/release/app-release.apk
-          retention-days: 30

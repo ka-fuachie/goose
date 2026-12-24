@@ -34,8 +34,8 @@ To make a release, push a tag. GitHub tests and builds it, then puts `goose.apk`
 git tag v0.2.0 && git push origin v0.2.0
 ```
 
-Without a terminal, open [Actions, release](https://github.com/ka-fuachie/goose/actions/workflows/release.yml), press **Run workflow** and type the tag. Every push also leaves the install file under Artifacts on its [build](https://github.com/ka-fuachie/goose/actions/workflows/build.yml).
+Without a terminal, open [Actions, release](https://github.com/ka-fuachie/goose/actions/workflows/release.yml), press **Run workflow** and type the tag.
 
-`app/debug.keystore` signs every build and its password is public. Replace it before sharing the app or making this repo public.
+Releases are signed with the owner's key, which is in the repo's secrets and nowhere in the code. `scripts/key.sh` made it. `app/debug.keystore` signed everything up to v0.3.0 and is not a secret. It has to stay, because it tells phones with an old version that the new key is fine.
 
 How to work on it is in [AGENTS.md](AGENTS.md).
