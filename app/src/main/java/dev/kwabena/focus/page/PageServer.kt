@@ -121,7 +121,7 @@ class PageServer(private val context: Context, private val apps: Apps) {
         const val OLD = "<!doctype html><meta name=color-scheme content=dark><title>Closed</title><body style=\"background:#11100e\">"
         val FONTS = mapOf(
             "/fonts/geist_regular" to R.font.geist_regular, "/fonts/geist_medium" to R.font.geist_medium,
-            "/fonts/newsreader" to R.font.newsreader, "/fonts/doto" to R.font.doto,
+            "/fonts/newsreader" to R.font.newsreader,
         )
     }
 }

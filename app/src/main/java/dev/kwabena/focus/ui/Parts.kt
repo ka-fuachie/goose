@@ -118,13 +118,23 @@ fun Note(text: String, modifier: Modifier = Modifier, size: TextUnit = 17.sp) = 
     modifier, Type.plain(size, Ink.Muted, line = 1.5f),
 )
 
-/** Running time in dots, over the faint dots that are off. Keeps its size whatever the text size setting. */
+/**
+ * Running time on a dot matrix display: every dot is there, and the digits light some of them.
+ * Keeps its size whatever the text size setting.
+ */
 @Composable
 fun Dots(text: String, height: Dp, modifier: Modifier = Modifier) {
-    val size = with(LocalDensity.current) { height.toSp() }
-    Box(modifier.semantics(mergeDescendants = true) { contentDescription = text }) {
-        BasicText(text.replace(Regex("\\d"), "8"), style = Type.dots(size, Ink.Text.copy(alpha = 0.12f)), maxLines = 1, softWrap = false)
-        BasicText(text, style = Type.dots(size), maxLines = 1, softWrap = false)
+    val dots = remember(text) { DotFont.dots(text) }
+    val step = height / DotFont.ROWS
+    Canvas(modifier.semantics { contentDescription = text }.size(step * DotFont.width(text), height)) {
+        val cell = step.toPx()
+        val dot = Size(cell * 0.86f, cell * 0.86f)
+        dots.forEach {
+            drawRoundRect(
+                Ink.Text.copy(alpha = if (it.lit) 1f else 0.12f),
+                Offset((it.column + 0.07f) * cell, (it.row + 0.07f) * cell), dot, CornerRadius(cell * 0.1f),
+            )
+        }
     }
 }
 

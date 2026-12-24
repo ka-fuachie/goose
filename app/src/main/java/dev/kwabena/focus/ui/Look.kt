@@ -41,7 +41,6 @@ private val Geist = FontFamily(
     Font(R.font.geist_semibold, FontWeight.SemiBold),
 )
 private val Newsreader = FontFamily(Font(R.font.newsreader))
-private val Doto = FontFamily(Font(R.font.doto, FontWeight.Black))
 
 object Type {
     private val centred = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
@@ -54,12 +53,6 @@ object Type {
     /** One of these on each screen. */
     fun headline(size: TextUnit, color: Color = Ink.Text, line: Float = 1.07f) = TextStyle(
         fontFamily = Newsreader, fontSize = size, color = color, letterSpacing = (-0.022).em, lineHeight = line.em, lineHeightStyle = centred,
-    )
-
-    /** Only for time that is running. */
-    fun dots(size: TextUnit, color: Color = Ink.Text) = TextStyle(
-        fontFamily = Doto, fontSize = size, color = color, fontWeight = FontWeight.Black, letterSpacing = (-0.04).em, lineHeight = 1.em,
-        lineHeightStyle = centred,
     )
 }
 

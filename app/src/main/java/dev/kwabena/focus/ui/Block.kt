@@ -76,7 +76,7 @@ private fun ColumnScope.Closed(state: Blocked, actions: BlockActions) {
             Reason.Focus -> state.focused?.let { if (it < state.focusLength) countdown(state.focusLength - it) else countUp(it) }
             else -> null
         }
-        if (running != null) Dots(running, 84.dp, Modifier.padding(top = 34.dp))
+        if (running != null) Dots(running, 64.dp, Modifier.padding(top = 34.dp))
         Note(state.explain(), Modifier.padding(top = 34.dp))
     }
 

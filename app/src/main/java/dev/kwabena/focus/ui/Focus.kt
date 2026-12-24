@@ -44,7 +44,7 @@ fun FocusScreen(state: Focusing, onStop: () -> Unit, onPause: () -> Unit) = Page
     if (state.next.isNotEmpty()) Muted(state.next, Modifier.padding(top = 6.dp), 16.sp)
     Column(Modifier.weight(1f), Arrangement.spacedBy(22.dp, Alignment.CenterVertically)) {
         val time = if (past) countUp(state.done) else countdown(state.length - state.done)
-        BoxWithConstraints(Modifier.fillMaxWidth()) { Dots(time, maxWidth * 0.345f * minOf(1f, 5f / time.length)) }
+        BoxWithConstraints(Modifier.fillMaxWidth()) { Dots(time, maxWidth * DotFont.ROWS / DotFont.width(time)) }
         Ruler(if (past) 1f else state.done.toFloat() / state.length)
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
             Muted("started ${state.startedAt}")

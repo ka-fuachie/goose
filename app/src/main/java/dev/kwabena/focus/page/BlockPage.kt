@@ -3,6 +3,7 @@ package dev.kwabena.focus.page
 import dev.kwabena.focus.rules.Reason
 import dev.kwabena.focus.ui.ANYTHING
 import dev.kwabena.focus.ui.Blocked
+import dev.kwabena.focus.ui.DotFont
 import dev.kwabena.focus.ui.countUp
 import dev.kwabena.focus.ui.countdown
 import dev.kwabena.focus.ui.explain
@@ -51,13 +52,13 @@ ${clock.orEmpty()}
 </div>
 <nav>$link</nav>
 </main>
-<script>$SCRIPT</script>
+<script>const font = ${DotFont.json()}$SCRIPT</script>
 </html>
 """
 }
 
 private fun clock(text: String, millis: Long, down: Boolean) =
-    "<div class=dots data-ms=$millis data-down=$down><span>${text.replace(Regex("\\d"), "8")}</span><b>$text</b></div>"
+    "<div class=dots data-ms=$millis data-down=$down role=img aria-label=\"$text\"></div>"
 
 private fun String.safe() = replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
@@ -68,7 +69,6 @@ private const val STYLE = """
 @font-face { font-family: Geist; src: url(/fonts/geist_regular); font-weight: 400 }
 @font-face { font-family: Geist; src: url(/fonts/geist_medium); font-weight: 500 }
 @font-face { font-family: Newsreader; src: url(/fonts/newsreader) }
-@font-face { font-family: Doto; src: url(/fonts/doto); font-weight: 900 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent }
 body { margin: 0; color: #ede8de; font: 16px/1.4 Geist, sans-serif;
   background: #11100e radial-gradient(120% 340px at 50% -60px, #2b2621, #11100e) no-repeat }
@@ -78,9 +78,9 @@ h1 { margin: 0; font: 400 clamp(32px, 10.4vw, 46px)/1.07 Newsreader, serif; lett
 h1 span, .muted, .why { color: #a59d91 }
 .why { margin: 34px 0; font-size: 17px; line-height: 1.5 }
 em { color: #ede8de; font-style: normal }
-.dots { position: relative; margin-top: 34px; font: 900 84px/1 Doto, monospace; letter-spacing: -.04em; white-space: nowrap }
-.dots span { opacity: .12 }
-.dots b { position: absolute; inset: 0 }
+.dots { margin-top: 34px; height: 64px }
+.dots svg { display: block; height: 100%; fill: #ede8de }
+.dots .off { opacity: .12 }
 .card { display: flex; gap: 12px; align-items: center; padding: 14px 14px 14px 18px; border-radius: 20px;
   background: linear-gradient(#24211d, #1a1815); border: 1px solid #ffffff14 }
 .card div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px }
@@ -104,8 +104,18 @@ if (dots) {
     const left = down ? Math.ceil((start - gone) / 1000) : Math.floor((start + gone) / 1000)
     if (left <= 0) return location.reload()
     const text = [left / 60 | 0, left % 60].map(n => String(n).padStart(2, '0')).join(':')
-    dots.children[1].textContent = text
-    dots.children[0].textContent = text.replace(/\d/g, '8')
+    if (text !== dots.ariaLabel || !dots.firstChild) {
+      dots.ariaLabel = text
+      let left = 0, cells = ''
+      for (const letter of text) {
+        const rows = font[letter].split(' ')
+        rows.forEach((line, y) => [...line].forEach((dot, x) => {
+          cells += `<rect x="${'$'}{left + x + .07}" y="${'$'}{y + .07}" width=".86" height=".86" rx=".1"${'$'}{dot === '1' ? '' : ' class=off'} />`
+        }))
+        left += rows[0].length + 1
+      }
+      dots.innerHTML = `<svg viewBox="0 0 ${'$'}{left - 1} 7" aria-hidden="true">${'$'}{cells}</svg>`
+    }
     setTimeout(show, 250)
   }
   show()

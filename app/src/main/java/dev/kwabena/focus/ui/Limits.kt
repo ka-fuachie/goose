@@ -126,7 +126,7 @@ private fun GroupCard(standing: Standing, onTap: () -> Unit) {
                 Strong(standing.name, size = 21.sp)
                 Muted(standing.limits)
             }
-            if (standing.countdown != null) Dots(standing.countdown, 40.dp)
+            if (standing.countdown != null) Dots(standing.countdown, 30.dp)
         }
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             if (standing.apps.isEmpty()) Muted("No apps picked yet", size = 15.sp) else Members(standing.apps, standing.closed)
