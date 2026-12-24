@@ -1,7 +1,6 @@
 package dev.kwabena.focus.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +33,7 @@ import dev.kwabena.focus.rules.DayUse
 import dev.kwabena.focus.rules.HOUR
 import dev.kwabena.focus.rules.MINUTE
 import dev.kwabena.focus.rules.Usage
+import dev.kwabena.focus.watch.SITE
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
@@ -61,8 +61,8 @@ fun UsageScreen(state: UsageState, actions: UsageActions) = Page {
         if (usage.stops > 0) Muted("You ran into a limit ${if (usage.stops == 1) "once" else "${usage.stops} times"}", Modifier.padding(top = 4.dp), 15.sp)
         if (state.groups.isNotEmpty()) {
             Row(Modifier.padding(top = 24.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                Filter("Everything", state.chosen == null) { actions.choose(null) }
-                state.groups.forEach { (id, name) -> Filter(name, state.chosen == id) { actions.choose(id) } }
+                Option("Everything", state.chosen == null) { actions.choose(null) }
+                state.groups.forEach { (id, name) -> Option(name, state.chosen == id) { actions.choose(id) } }
             }
         }
         Week(usage.days, state.dayStartHour)
@@ -100,16 +100,6 @@ private fun whenMostly(usage: Usage, zone: ZoneId): String {
         usage.total < 10 * MINUTE -> "Hardly anything yet"
         else -> "Spread through the day"
     }
-}
-
-@Composable
-private fun Filter(name: String, on: Boolean, onTap: () -> Unit) {
-    val shape = RoundedCornerShape(13.dp)
-    Box(
-        Modifier.tap(onTap = onTap).heightIn(min = 44.dp).background(if (on) Ink.Raised else Color.Transparent, shape)
-            .border(1.dp, if (on) Color.Transparent else Ink.Line, shape).padding(horizontal = 14.dp),
-        Alignment.Center,
-    ) { Strong(name, size = 15.sp, color = if (on) Ink.Text else Ink.Muted) }
 }
 
 private val heat = listOf(Color(0xFF1B1916), Color(0xFF332D28), Color(0xFF6D4B41), Color(0xFFC0745F))
@@ -158,7 +148,7 @@ private fun compared(use: AppUse): String {
 @Composable
 private fun Used(use: AppUse) {
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-        AppIcon(use.app, 38.dp)
+        AppIcon(use.app, 38.dp, marks = use.app.startsWith(SITE))
         Strong(LocalApps.current.name(use.app), Modifier.weight(1f), lines = 1)
         Muted(compared(use))
         Plain(spoken(use.time))

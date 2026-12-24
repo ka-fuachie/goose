@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -54,6 +55,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -66,6 +68,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import dev.kwabena.focus.watch.SITE
+import dev.kwabena.focus.watch.hasSite
 
 // Page
 
@@ -192,16 +196,59 @@ private val dim = ColorFilter.colorMatrix(ColorMatrix().apply {
     timesAssign(ColorMatrix().apply { setToScale(0.75f, 0.75f, 0.75f, 1f) })
 })
 
+/** With [marks] it shows which close in the browser: a site is a small browser window, and an app that brings its site has a globe. */
 @Composable
-fun AppIcon(app: String, size: Dp, modifier: Modifier = Modifier, closed: Boolean = false) {
+fun AppIcon(app: String, size: Dp, modifier: Modifier = Modifier, closed: Boolean = false, marks: Boolean = false) {
+    val site = app.startsWith(SITE)
+    when {
+        marks && site -> SiteWindow(app, size, modifier)
+        marks && hasSite(app) -> Box(modifier) {
+            PlainIcon(app, size, closed = closed)
+            Box(
+                Modifier.align(Alignment.BottomEnd).offset(size * 0.1f, size * 0.1f).size(size * 0.4f).background(Ink.Page, CircleShape).padding(size * 0.045f).background(Ink.Text, CircleShape),
+                Alignment.Center,
+            ) { Icon(Glyph.Site, size * 0.25f, Ink.Page, 1.6f) }
+        }
+        else -> PlainIcon(app, size, modifier, closed)
+    }
+}
+
+@Composable
+private fun PlainIcon(app: String, size: Dp, modifier: Modifier = Modifier, closed: Boolean = false, corner: Float = 0.25f) {
     val apps = LocalApps.current
-    val icon = remember(app) { apps.icon(app) }
-    val shape = RoundedCornerShape(size * 0.25f)
+    val icon = remember(app, apps.version) { apps.icon(app) }
+    val shape = RoundedCornerShape(size * corner)
     if (icon != null) {
         Image(icon, apps.name(app), modifier.size(size).clip(shape), colorFilter = if (closed) dim else null)
     } else {
         Box(modifier.size(size).background(Ink.Raised, shape), contentAlignment = Alignment.Center) {
-            Strong(apps.name(app).take(1).uppercase(), size = with(LocalDensity.current) { (size * 0.42f).toSp() }, color = Ink.Muted)
+            if (app == EVERYTHING) Icon(Glyph.Everything, size * 0.5f, Ink.Muted)
+            else Strong(apps.name(app).take(1).uppercase(), size = with(LocalDensity.current) { (size * 0.42f).toSp() }, color = Ink.Muted)
+        }
+    }
+}
+
+private val frame = Color(0xFF6B645A)
+
+@Composable
+private fun SiteWindow(app: String, size: Dp, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(size * 0.19f)
+    val line = size * 0.024f
+    Column(modifier.size(size).clip(shape).background(Ink.CardTop).border(line, frame, shape)) {
+        Row(Modifier.fillMaxWidth().height(size * 0.21f).padding(start = size * 0.1f), Arrangement.spacedBy(size * 0.045f), Alignment.CenterVertically) {
+            repeat(3) { Box(Modifier.size(size * 0.062f).background(Ink.Muted, CircleShape)) }
+        }
+        Box(Modifier.fillMaxWidth().height(line).background(frame))
+        Box(Modifier.fillMaxSize(), Alignment.Center) { PlainIcon(app, size * 0.5f, corner = 0.2f) }
+    }
+}
+
+/** A group as one tile, with a few of its apps in it. */
+@Composable
+fun GroupIcon(apps: List<String>, size: Dp) {
+    Column(Modifier.size(size).background(Ink.Raised, RoundedCornerShape(size * 0.25f)).padding(size * 0.14f), Arrangement.spacedBy(size * 0.08f)) {
+        apps.take(4).chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(size * 0.08f)) { row.forEach { AppIcon(it, size * 0.32f) } }
         }
     }
 }
@@ -255,6 +302,18 @@ fun NextUp(label: String, task: String, next: String, onStart: () -> Unit, modif
         }
         RoundButton(glyph, if (glyph == Glyph.Play) "Start $task" else "Back to $task", button, onStart, fill = Ink.Text, ink = Ink.Page)
     }
+}
+
+// Choosing
+
+@Composable
+fun Option(name: String, on: Boolean, onTap: () -> Unit) {
+    val shape = RoundedCornerShape(13.dp)
+    Box(
+        Modifier.tap(onTap = onTap).semantics { selected = on }.heightIn(min = 44.dp).background(if (on) Ink.Raised else Color.Transparent, shape)
+            .border(1.dp, if (on) Color.Transparent else Ink.Line, shape).padding(horizontal = 14.dp),
+        Alignment.Center,
+    ) { Strong(name, size = 15.sp, color = if (on) Ink.Text else Ink.Muted) }
 }
 
 // Typing
