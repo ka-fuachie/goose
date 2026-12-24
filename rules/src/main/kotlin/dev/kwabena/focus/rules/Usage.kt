@@ -35,9 +35,11 @@ data class Usage(
     }
 }
 
-/** Counts only [apps], or everything when that is null. */
-fun usage(history: History, stops: List<Stop>, days: Days, now: Long, apps: Set<String>? = null): Usage {
-    val uses = history.uses.filter { apps == null || it.app in apps }
+/** Leaves out the apps that [counts] says no to. */
+fun usage(history: History, stops: List<Stop>, days: Days, now: Long, counts: (String) -> Boolean = { true }): Usage {
+    val counted = HashMap<String, Boolean>()
+    fun counts(app: String) = counted.getOrPut(app) { counts.invoke(app) }
+    val uses = history.uses.filter { counts(it.app) }
     val today = days.dateOf(now)
     val start = days.startOf(today)
     val spans = uses.map { it.span }.merged()
@@ -66,6 +68,6 @@ fun usage(history: History, stops: List<Stop>, days: Days, now: Long, apps: Set<
     return Usage(
         total, list, week,
         busiest?.takeIf { total >= 10 * MINUTE && it.value * 2 > total }?.let { start + it.index * Usage.PART },
-        stops.count { it.time in start..now && (apps == null || it.app in apps) },
+        stops.count { it.time in start..now && counts(it.app) },
     )
 }

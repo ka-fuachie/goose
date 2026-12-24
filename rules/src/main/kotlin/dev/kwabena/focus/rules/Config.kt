@@ -1,7 +1,25 @@
 package dev.kwabena.focus.rules
 
 /** Apps and sites that belong together. [apps] holds package names, and sites as "site:example.com". */
-data class Group(val id: String, val name: String, val apps: Set<String>)
+data class Group(
+    val id: String,
+    val name: String,
+    val apps: Set<String>,
+    /** Groups inside this one. */
+    val groups: Set<String> = emptySet(),
+    val kind: Kind = Kind.Picked,
+) {
+    enum class Kind {
+        /** What was picked and nothing else. */
+        Picked,
+        /** Everything, except what was picked. */
+        Everything,
+        /** What was picked is never closed, whatever other groups say. */
+        Open,
+    }
+
+    val empty get() = kind != Kind.Everything && apps.isEmpty() && groups.isEmpty()
+}
 
 /** Time spent in the group [counts] closes the group [closes]. */
 data class Limit(
@@ -44,8 +62,39 @@ data class Config(
     val focusLength: Long,
     val dayStartHour: Int,
 ) {
-    fun groupsWith(app: String): Set<String> = groups.filter { app in it.apps }.map { it.id }.toSet()
-    fun apps(group: String): Set<String> = groups.firstOrNull { it.id == group }?.apps.orEmpty()
+    fun find(group: String): Group? = groups.firstOrNull { it.id == group }
+
+    /** What was picked in [group], in the groups inside it too. */
+    fun apps(group: String): Set<String> = picks(group, mutableSetOf())
+
+    private fun picks(id: String, seen: MutableSet<String>): Set<String> {
+        val group = find(id)?.takeIf { seen.add(id) } ?: return emptySet()
+        return group.apps + group.groups.filter { find(it)?.kind == Group.Kind.Picked }.flatMap { picks(it, seen) }
+    }
+
+    /** The group that keeps [app] open, if one does. */
+    fun opener(app: String): Group? = groups.firstOrNull { it.kind == Group.Kind.Open && app in apps(it.id) }
+
+    /** Whether time in [app] counts for [group], and [app] closes with it. */
+    fun covers(group: String, app: String): Boolean = when (find(group)?.kind) {
+        Group.Kind.Picked -> app in apps(group)
+        Group.Kind.Everything -> app !in apps(group)
+        Group.Kind.Open, null -> false
+    } && opener(app) == null
+
+    fun groupsWith(app: String): Set<String> = groups.filter { covers(it.id, app) }.map { it.id }.toSet()
+
+    /** Whether time on [site] is time in [browser] too. Not when the site was let out of the group the browser is in. */
+    fun countsBrowser(browser: String, site: String): Boolean =
+        opener(site) == null && groupsWith(browser).any { find(it)?.kind == Group.Kind.Picked || covers(it, site) }
+
+    /** Groups that [group] could hold without ending up inside itself. */
+    fun canHold(group: String): List<Group> = groups.filter { it.id != group && it.kind == Group.Kind.Picked && !holds(it.id, group, mutableSetOf()) }
+
+    private fun holds(outer: String, inner: String, seen: MutableSet<String>): Boolean =
+        seen.add(outer) && find(outer)?.groups.orEmpty().any { it == inner || holds(it, inner, seen) }
+
+    fun change(group: String, change: (Group) -> Group) = copy(groups = groups.map { if (it.id == group) change(it) else it })
 
     /** The limits a group can have, one of each. Null when it has none of that kind. */
     fun visit(group: String): Limit? = limits.firstOrNull { it.closes == group && it.back is Back.Break }
@@ -90,7 +139,7 @@ data class Config(
     }
 
     fun without(group: String) = copy(
-        groups = groups.filter { it.id != group },
+        groups = groups.filter { it.id != group }.map { it.copy(groups = it.groups - group) },
         limits = limits.filter { it.closes != group && it.counts != group },
         gate = gate.copy(closes = gate.closes - group),
         focusCloses = focusCloses - group,
@@ -98,6 +147,7 @@ data class Config(
 
     companion object {
         const val SOCIAL = "social"
+        const val ESSENTIALS = "essentials"
         const val VISIT = "social-visit"
         const val DAY = "social-day"
 

@@ -60,8 +60,8 @@ class Rules(private val zone: ZoneId) {
         var dayAllow: Long? = null
 
         for (limit in config.limits.filter { it.closes in groups }) {
-            val apps = config.apps(limit.counts)
-            val use = history.uses.filter { it.app in apps }.map { it.span }.within(Long.MIN_VALUE, now)
+            val counts = HashMap<String, Boolean>()
+            val use = history.uses.filter { counts.getOrPut(it.app) { config.covers(limit.counts, it.app) } }.map { it.span }.within(Long.MIN_VALUE, now)
             fun close(reason: Reason) { reasons += reason to limit.closes }
             when (val back = limit.back) {
                 is Back.Break -> {

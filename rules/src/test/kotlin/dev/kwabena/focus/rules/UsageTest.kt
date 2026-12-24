@@ -7,7 +7,8 @@ import org.junit.Test
 
 class UsageTest {
     private val days = Days(ZoneOffset.UTC, 4)
-    private fun look(uses: List<Use>, now: Long, apps: Set<String>? = null, stops: List<Stop> = emptyList()) = usage(History(uses), stops, days, now, apps)
+    private fun look(uses: List<Use>, now: Long, apps: Set<String>? = null, stops: List<Stop> = emptyList()) =
+        usage(History(uses), stops, days, now) { apps == null || it in apps }
 
     @Test fun `adds up today, most used first`() {
         val usage = look(listOf(use(MAPS, at(3, 0), 50), use(LOOPS, at(9, 0), 5), use(CHIRP, at(9, 5), 20), use(LOOPS, at(12, 0), 5)), at(13, 0))
