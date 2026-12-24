@@ -1,0 +1,60 @@
+# Goose server
+
+Passes history and settings between one person's devices. It runs on the owner's Cloudflare account as one Durable Object, `Home`.
+
+It does not know the rules. Each device gets everything that happened everywhere and works out by itself what is open, with the same `rules` as before. Use at the same moment on two devices counts once, because the rules join overlaps.
+
+```sh
+npm ci
+npm test         # two pretend devices against the real thing, on this computer
+npm run check    # types
+```
+
+## Joining
+
+`POST /join` with `{name, kind, key}` or `{name, kind, code}`, where `kind` is `phone` or `mac`. The answer is `{device, token}`. Every other request carries `Authorization: Bearer <token>`.
+
+- `key` is the server's `KEY`. The first device uses it, from the link `goose://join?server=<address>&key=<key>`.
+- `code` comes from `POST /code` on a device that is in: `{code, until}`. It works once, for five minutes, and five wrong guesses use it up. As a link: `goose://join?server=<address>&code=<code>`.
+
+`GET /devices` answers `{you, devices}`. `DELETE /devices/<id>` takes one out. Its history stays, because losing it would give time back.
+
+## Rows
+
+Everything that is shared is a row: `{kind, id, at, body}`. `at` is when it changed. `body` is null once it is removed. What comes back also has `seq` and `device`.
+
+| kind | body | when two versions meet |
+| --- | --- | --- |
+| `used` | `app, start, stop` | it only grows |
+| `session` | `task, start, stop` | the earliest `stop` counts |
+| `run` | `session, start, stop` | the earliest `stop` counts |
+| `pass` | `start, stop` | the earliest `stop` counts |
+| `stop` | `app, start` | written once |
+| `edit` | `start, before, after, waits, closed, closed_at` | written once |
+| `task` | `title, next, minutes, goal, place, done` | the latest `at` wins |
+| `app` | `name, icon` | the latest `at` wins |
+| `config` | `list: [{from, config}]` | see below |
+
+Bodies have the columns of the same table in `Db.kt`, and `config` is written as `Codec.kt` does. Only a `task` or an `app` can be removed.
+
+**Settings** are one row with the id `config`. Send `was`, the `seq` of the version you changed, or 0 for the first. If another device was quicker the row is refused with `changed`, and the newer version is in the same answer. Make the change again on top of it, so that what is looser still waits until 04:00.
+
+**Apps** have an id that starts with the device's: `<device>:<app>`. An app is an Android package, `mac:<bundle id>`, or `site:<host>`. A website that has an Android app is always recorded as that app, on the Mac too (`Sites.kt`). `icon` is the SHA-256 of a PNG of at most 64 KB. `PUT /icons/<sha256>` keeps it and `GET /icons/<sha256>` gives it back.
+
+## Syncing
+
+`POST /sync` with `{since, rows}` sends and receives in one go.
+
+- `since` is the `seq` of the last answer, or 0. `rows` holds up to 500 changes.
+- The answer is `{now, seq, rows, more, refused}`. Keep `seq` for next time. When `more` is true, ask again.
+- Take over every row in the answer, also ones you sent. Those are there because another version won. `config` always comes back, because you need its `seq`.
+- `refused` lists `{kind, id, why}`: `bad` makes no sense, `clock` is from the future, `changed` is about settings, `theirs` is an app of another device. The other rows were kept.
+- `now` is the server's clock. Turn your times into it before sending. A minute of difference is fine.
+
+A 401 means the device was taken out.
+
+`GET /live` is the same over a websocket: send `{re, since, rows}` and get the same answer with your `re`. When another device changed something, `{seq}` arrives, and it is time to ask. Send `ping` to keep it open. It closes with 4000 when the device connected again, 4001 when it was taken out, and 4002 when it could not read a message.
+
+## What it costs
+
+It is made to stay inside Cloudflare's free plan: 100,000 requests and 100,000 written rows a day, at the end of 2026. Send a use that is still going every 10 seconds at most. Even all day long that is far below the limit.

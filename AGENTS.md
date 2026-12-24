@@ -9,6 +9,7 @@ Read the [spec](https://claude.ai/artifact/YVjooTNFmbh8RNWEi6Urge) before changi
 - `app/.../watch` sees what is on screen. `Watcher` decides, `WatchService` talks to Android.
 - `app/.../page` is the block screen as a web page, served to the phone's own browsers and nothing else.
 - `app/.../ui` holds the screens. Each one takes plain data and callbacks, so it can be drawn in a test.
+- `server` passes history and settings between devices, on Cloudflare. It does not know the rules. Its README is the contract between it, the phone and the Mac, so change that first.
 
 ## Since the spec
 
