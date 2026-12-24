@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kwabena.focus.data.Task
+import dev.kwabena.focus.rules.HOUR
+import dev.kwabena.focus.rules.MINUTE
 import dev.kwabena.focus.rules.Reason
 
 /** Everything the block screen shows. */
@@ -32,6 +34,8 @@ data class Blocked(
     val dayAllow: Long?,
     val dayLeft: Long?,
     val visit: Long?,
+    /** How much each window allows, and how long it is. */
+    val window: Pair<Long, Long>? = null,
     /** Focus time so far, while it is running, and what it is for. */
     val focused: Long?,
     val focusTask: Task?,
@@ -65,19 +69,15 @@ private fun ColumnScope.Closed(state: Blocked, actions: BlockActions) {
     Column(Modifier.weight(1f), Arrangement.Center) {
         AppIcon(state.app, 76.dp, closed = reason != null)
         Spacer(Modifier.height(26.dp))
-        when (reason) {
-            null -> Headline("$name is open", "for ${minutes(minutesUp(state.visit ?: 0))}", 46.sp)
-            is Reason.Day -> Headline("$name is closed", "until tomorrow", 46.sp)
-            Reason.Focus -> Headline("$name is closed", "until you stop", 46.sp)
-            else -> Headline("$name is closed", "until ${state.opensAt}", 46.sp)
-        }
+        val (quiet, loud) = state.headline(name)
+        Headline(quiet, loud, 46.sp)
         val running = when (reason) {
-            is Reason.Break -> countdown(reason.until - state.now)
+            is Reason.Break, is Reason.Window -> countdown(reason.until!! - state.now)
             Reason.Focus -> state.focused?.let { if (it < state.focusLength) countdown(state.focusLength - it) else countUp(it) }
             else -> null
         }
         if (running != null) Dots(running, 84.dp, Modifier.padding(top = 34.dp))
-        Note(explain(state), Modifier.padding(top = 34.dp))
+        Note(state.explain(), Modifier.padding(top = 34.dp))
     }
 
     val task = state.tasks.firstOrNull()
@@ -86,14 +86,37 @@ private fun ColumnScope.Closed(state: Blocked, actions: BlockActions) {
     Links(state, actions)
 }
 
-private fun explain(state: Blocked): String {
-    val left = minutesUp(state.dayLeft ?: 0)
-    val had = minutesUp(state.dayAllow ?: 0) - left
-    return when (state.reason) {
-        is Reason.Day -> "You have had your *${minutes(had)}* of ${state.group} today."
-        Reason.Focus -> "${state.group} opens again when you stop or pause."
-        else -> "You have had *${minutes(had)}* of ${state.group} today.\n" +
-            "There ${if (left == 1L) "is" else "are"} *$left left*, in ${minutesUp(state.visit ?: 0)} minute visits."
+/** The quiet first line and the loud second one. */
+fun Blocked.headline(name: String): Pair<String, String> = when (reason) {
+    null -> if (visit == null) "$name is" to "open" else "$name is open" to "for ${minutes(minutesUp(visit))}"
+    is Reason.Day -> "$name is closed" to "until tomorrow"
+    Reason.Focus -> "$name is closed" to "until you stop"
+    is Reason.Gate -> "$name opens after" to minutes(minutesUp(reason.left)) + if (reason.left < gateFocus) " more" else ""
+    else -> "$name is closed" to "until $opensAt"
+}
+
+/** Why, with the parts that matter between stars. */
+fun Blocked.explain(): String {
+    val left = minutesUp(dayLeft ?: 0)
+    val had = minutesUp(dayAllow ?: 0) - left
+    val today = if (dayAllow == null) "" else "There ${if (left == 1L) "is" else "are"} *$left left* today"
+    return when (reason) {
+        is Reason.Day -> "You have had your *${minutes(had)}* of $group today."
+        Reason.Focus -> "$group opens again when you stop or pause."
+        is Reason.Gate ->
+            if (focused != null) "The timer is running. Go back to it and these open by themselves."
+            else "Anything on your list counts. You only have to start."
+        is Reason.Window -> {
+            val (allow, length) = window ?: return ""
+            val every = if (length == HOUR) "for this hour" else "for these ${minutes(length / MINUTE)}"
+            "You have had your *${minutes(minutesUp(allow))}* of $group $every." + if (today.isEmpty()) "" else "\n$today."
+        }
+        else -> when {
+            dayAllow == null -> if (visit == null) "" else "$group opens for *${minutes(minutesUp(visit))}* at a time, with a break after."
+            visit == null || reason == null -> "You have had *${minutes(had)}* of $group today.\n$today."
+            else -> "You have had *${minutes(had)}* of $group today.\n" +
+                "There ${if (left == 1L) "is" else "are"} *$left left*, in ${minutesUp(visit)} minute visits."
+        }
     }
 }
 
@@ -105,11 +128,7 @@ private fun ColumnScope.Gate(state: Blocked, reason: Reason.Gate, actions: Block
         AppStack(state.apps, 50.dp, closed = true)
         val left = minutes(minutesUp(reason.left))
         Headline(if (state.apps.size > 1) "These open after" else "${LocalApps.current.name(state.app)} opens after", if (started) "$left more" else left, 46.sp, Modifier.padding(top = 26.dp))
-        Note(
-            if (state.focused != null) "The timer is running. Go back to it and these open by themselves."
-            else "Anything on your list counts. You only have to start.",
-            Modifier.padding(top = 16.dp),
-        )
+        Note(state.explain(), Modifier.padding(top = 16.dp))
         Spacer(Modifier.height(30.dp))
         if (state.focused != null) {
             NextUp("You were on", state.focusTask?.title ?: ANYTHING, state.focusTask?.next.orEmpty(), actions.backToFocus)

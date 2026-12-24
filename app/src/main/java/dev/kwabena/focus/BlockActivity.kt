@@ -11,7 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kwabena.focus.data.Data
 import dev.kwabena.focus.rules.Back
-import dev.kwabena.focus.rules.Config
 import dev.kwabena.focus.rules.at
 import dev.kwabena.focus.ui.BlockActions
 import dev.kwabena.focus.ui.BlockScreen
@@ -86,7 +85,9 @@ fun Core.blocked(app: String, data: Data, now: Long): Blocked {
     val config = data.configs.at(now)
     val status = rules.app(app, config, data.history, now)
     val groups = config.groupsWith(app)
-    val group = config.groups.firstOrNull { it.id in groups }
+    val group = config.groups.firstOrNull { it.id == status?.by } ?: config.groups.firstOrNull { it.id in groups }
+    // An app can be in two groups. The day's total is that of the one it is about.
+    val own = group?.let { rules.group(it.id, config, data.history, now) }
     val session = data.history.session?.takeIf { it.running }
     return Blocked(
         app = app,
@@ -95,9 +96,10 @@ fun Core.blocked(app: String, data: Data, now: Long): Blocked {
         reason = status?.closed,
         now = now,
         opensAt = status?.closed?.until?.let { clockTime(it, clock.zone) },
-        dayAllow = status?.dayAllow,
-        dayLeft = status?.dayLeft,
-        visit = status?.left?.takeIf { it > 0 } ?: config.visit(groups),
+        dayAllow = own?.dayAllow,
+        dayLeft = own?.dayLeft,
+        visit = if (status?.closed == null) status?.left else group?.let { config.visit(it.id)?.allow },
+        window = group?.let { config.window(it.id) }?.let { it.allow to (it.back as Back.Window).length },
         focused = session?.done(now),
         focusTask = data.tasks.firstOrNull { it.id == session?.task },
         focusLength = config.focusLength,
@@ -106,5 +108,3 @@ fun Core.blocked(app: String, data: Data, now: Long): Blocked {
         passesLeft = rules.passesLeft(config, data.history, now),
     )
 }
-
-private fun Config.visit(groups: Set<String>): Long? = limits.firstOrNull { it.closes in groups && it.back is Back.Break }?.allow
