@@ -2,9 +2,13 @@ name: mac
 
 on:
   push:
-    branches: [main, mac]
+    branches: [main]
     paths: ["mac/**", "rules/**", "shared/**", ".github/workflows/mac.yml"]
   workflow_dispatch:
+    inputs:
+      os:
+        description: "macos-26, or macos-15 for the oldest one Goose runs on"
+        default: macos-26
 
 permissions:
   contents: write
@@ -15,11 +19,7 @@ concurrency:
 
 jobs:
   mac:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26, macos-15]
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ inputs.os || 'macos-26' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
@@ -52,11 +52,11 @@ jobs:
         run: |
           mkdir -p mac/build/all
           cp mac/build/shots/* mac/build/check/* mac/build/*.log mac/build/icon.png mac/build/all/ 2>/dev/null || true
-          scripts/screens.sh mac/build/all ${{ matrix.os }}
+          scripts/screens.sh mac/build/all mac
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mac-${{ matrix.os }}
+          name: mac
           path: |
             mac/build/all
             mac/build/Goose.app

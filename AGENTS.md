@@ -62,7 +62,7 @@ mac/check.sh                           # closes a real app and site on a Mac, to
 scripts/phone.sh                       # blocking on an emulator, with limits of seconds. Clears the debug app's data.
 ```
 
-GitHub runs the first two on every push. The phone checks only run when started by hand, because they are slow.
+GitHub runs the first two on every push, and the Mac ones when `mac`, `shared` or `rules` changes. The phone checks only run when started by hand, because they are slow.
 The latest pictures are on the `screens` branch.
 
 ## Releases
