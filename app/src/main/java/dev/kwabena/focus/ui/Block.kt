@@ -39,6 +39,8 @@ data class Blocked(
     /** Focus time so far, while it is running, and what it is for. */
     val focused: Long?,
     val focusTask: Task?,
+    /** There is a timer, but it is paused. */
+    val paused: Boolean = false,
     val focusLength: Long,
     /** Focus the gate asks for. */
     val gateFocus: Long,
@@ -71,9 +73,9 @@ private fun ColumnScope.Closed(state: Blocked, actions: BlockActions) {
         Spacer(Modifier.height(26.dp))
         val (quiet, loud) = state.headline(name)
         Headline(quiet, loud, 46.sp)
-        val running = when (reason) {
-            is Reason.Break, is Reason.Window -> countdown(reason.until!! - state.now)
-            Reason.Focus -> state.focused?.let { if (it < state.focusLength) countdown(state.focusLength - it) else countUp(it) }
+        val running = when {
+            state.focused != null -> state.focused.let { if (it < state.focusLength) countdown(state.focusLength - it) else countUp(it) }
+            reason is Reason.Break || reason is Reason.Window -> countdown(reason.until!! - state.now)
             else -> null
         }
         if (running != null) Dots(running, 64.dp, Modifier.padding(top = 34.dp))
@@ -81,9 +83,19 @@ private fun ColumnScope.Closed(state: Blocked, actions: BlockActions) {
     }
 
     val task = state.tasks.firstOrNull()
-    if (reason == Reason.Focus) NextUp("You were on", state.focusTask?.title ?: ANYTHING, state.focusTask?.next.orEmpty(), actions.backToFocus)
-    else NextUp("Meanwhile", task?.title ?: ANYTHING, task?.next.orEmpty(), { actions.start(task) })
+    if (!Going(state, actions)) NextUp("Meanwhile", task?.title ?: ANYTHING, task?.next.orEmpty(), { actions.start(task) })
     Links(state, actions)
+}
+
+/** Leads back to the timer there already is, rather than starting another. False when there is none. */
+@Composable
+private fun Going(state: Blocked, actions: BlockActions): Boolean {
+    if (state.focused == null && !state.paused) return false
+    NextUp(
+        if (state.paused) "You paused" else "You are on", state.focusTask?.title ?: ANYTHING, state.focusTask?.next.orEmpty(), actions.backToFocus,
+        glyph = if (state.paused) Glyph.Play else Glyph.Right,
+    )
+    return true
 }
 
 /** The quiet first line and the loud second one. */
@@ -105,6 +117,7 @@ fun Blocked.explain(): String {
         Reason.Focus -> "$group opens again when you stop or pause."
         is Reason.Gate ->
             if (focused != null) "The timer is running. Go back to it and these open by themselves."
+            else if (paused) "Pick up where you left off and these open by themselves."
             else "Anything on your list counts. You only have to start."
         is Reason.Window -> {
             val (allow, length) = window ?: return ""
@@ -130,9 +143,7 @@ private fun ColumnScope.Gate(state: Blocked, reason: Reason.Gate, actions: Block
         Headline(if (state.apps.size > 1) "These open after" else "${LocalApps.current.name(state.app)} opens after", if (started) "$left more" else left, 46.sp, Modifier.padding(top = 26.dp))
         Note(state.explain(), Modifier.padding(top = 16.dp))
         Spacer(Modifier.height(30.dp))
-        if (state.focused != null) {
-            NextUp("You were on", state.focusTask?.title ?: ANYTHING, state.focusTask?.next.orEmpty(), actions.backToFocus)
-        } else {
+        if (!Going(state, actions)) {
             state.tasks.take(3).forEach { TaskStart(it.title, it.next, it.minutes) { actions.start(it) } }
             if (state.tasks.isEmpty()) TaskStart(ANYTHING, "You can name it later", 10) { actions.start(null) }
         }

@@ -101,8 +101,10 @@ class PageServer(private val context: Context, private val apps: Apps) {
                     Reply("200 OK", "text/html; charset=utf-8", page.toByteArray())
                 }
                 method == "POST" && parts.getOrNull(3) == "start" -> {
-                    if (core.data.history.session?.running != true) {
+                    if (core.data.history.session == null) {
                         core.store.startFocus(core.data.tasks.firstOrNull { it.doneAt == null }?.id, core.clock.now())
+                    } else {
+                        core.store.resumeFocus(core.clock.now())
                     }
                     context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     Reply("204 No Content")

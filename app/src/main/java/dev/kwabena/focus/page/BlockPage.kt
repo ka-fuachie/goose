@@ -13,17 +13,20 @@ import dev.kwabena.focus.ui.headline
 fun blockPage(state: Blocked, name: String, host: String): String {
     val (quiet, loud) = state.headline(name)
     val reason = state.reason
-    val clock = when (reason) {
-        is Reason.Break, is Reason.Window -> clock(countdown(reason.until!! - state.now), reason.until!! - state.now, down = true)
-        Reason.Focus -> state.focused?.let { done ->
+    val clock = when {
+        state.focused != null -> state.focused.let { done ->
             if (done < state.focusLength) clock(countdown(state.focusLength - done), state.focusLength - done, down = true)
             else clock(countUp(done), done, down = false)
         }
+        reason is Reason.Break || reason is Reason.Window -> clock(countdown(reason.until!! - state.now), reason.until!! - state.now, down = true)
         else -> null
     }
-    val focusing = state.focused != null
+    val focusing = state.focused != null || state.paused
     val task = if (focusing) state.focusTask else state.tasks.firstOrNull()
-    val label = if (focusing) "You were on" else "Meanwhile"
+    val label = if (state.paused) "You paused" else if (focusing) "You are on" else "Meanwhile"
+    // Running already, so the button leads to it instead of starting anything.
+    val button = if (state.focused != null) "aria-label=\"Back to the timer\"" to "<path d=\"M6 4l4 4-4 4\" fill=none stroke=currentColor stroke-width=1.6 stroke-linecap=round stroke-linejoin=round></path>"
+    else "aria-label=Start" to "<path d=\"M4.5 2.5v11l9-5.5z\" fill=currentColor></path>"
     val next = task?.next.orEmpty().let { if (it.isEmpty()) "" else "<span class=muted>${it.safe()}</span>" }
     val go = "https://$host/"
     val link = when {
@@ -48,7 +51,7 @@ ${clock.orEmpty()}
 </section>
 <div class=card>
 <div><span class=muted>$label</span><strong>${(task?.title ?: ANYTHING).safe()}</strong>$next</div>
-<button class=play data-do=start aria-label="Start"><svg viewBox="0 0 16 16" width=20 height=20 aria-hidden=true><path d="M4.5 2.5v11l9-5.5z" fill=currentColor></path></svg></button>
+<button class=play data-do=start ${button.first}><svg viewBox="0 0 16 16" width=20 height=20 aria-hidden=true>${button.second}</svg></button>
 </div>
 <nav>$link</nav>
 </main>

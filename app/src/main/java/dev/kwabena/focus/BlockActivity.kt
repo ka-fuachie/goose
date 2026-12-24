@@ -51,7 +51,10 @@ class BlockActivity : ComponentActivity() {
             core.store.startFocus(task?.id, core.clock.now())
             openFocus()
         },
-        backToFocus = ::openFocus,
+        backToFocus = {
+            core.store.resumeFocus(core.clock.now())
+            openFocus()
+        },
         pass = { if (core.usePass()) openApp() },
         open = ::openApp,
     )
@@ -75,9 +78,12 @@ class BlockActivity : ComponentActivity() {
     companion object {
         private const val APP = "app"
 
-        fun open(context: Context, app: String) = context.startActivity(
-            Intent(context, BlockActivity::class.java).putExtra(APP, app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
-        )
+        /** Shows why [app] is closed. While the timer runs that is the timer itself, with nothing to press first. */
+        fun open(context: Context, app: String) {
+            val running = context.core.data.history.session?.running == true
+            val screen = if (running) Intent(context, MainActivity::class.java) else Intent(context, BlockActivity::class.java).putExtra(APP, app)
+            context.startActivity(screen.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+        }
     }
 }
 
@@ -88,7 +94,7 @@ fun Core.blocked(app: String, data: Data, now: Long): Blocked {
     val group = config.groups.firstOrNull { it.id == status?.by } ?: config.groups.firstOrNull { it.id in groups }
     // An app can be in two groups. The day's total is that of the one it is about.
     val own = group?.let { rules.group(it.id, config, data.history, now) }
-    val session = data.history.session?.takeIf { it.running }
+    val session = data.history.session
     return Blocked(
         app = app,
         group = group?.name.orEmpty(),
@@ -100,7 +106,8 @@ fun Core.blocked(app: String, data: Data, now: Long): Blocked {
         dayLeft = own?.dayLeft,
         visit = if (status?.closed == null) status?.left else group?.let { config.visit(it.id)?.allow },
         window = group?.let { config.window(it.id) }?.let { it.allow to (it.back as Back.Window).length },
-        focused = session?.done(now),
+        focused = session?.takeIf { it.running }?.done(now),
+        paused = session != null && !session.running,
         focusTask = data.tasks.firstOrNull { it.id == session?.task },
         focusLength = config.focusLength,
         gateFocus = config.gate.focus,

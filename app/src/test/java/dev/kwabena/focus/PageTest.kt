@@ -42,6 +42,18 @@ class PageTest {
         assertTrue(page().contains("until you stop"))
     }
 
+    @Test fun `start carries on with a paused timer`() {
+        close()
+        core.store.startFocus(null, core.clock.now())
+        val session = core.data.history.session!!.id
+        assertTrue(page().contains("Back to the timer"))
+        core.store.pauseFocus(core.clock.now())
+        assertTrue(page().contains("You paused"))
+        server.reply("POST", "$path/start")
+        assertEquals(session, core.data.history.session!!.id)
+        assertTrue(core.data.history.session!!.running)
+    }
+
     @Test fun `tells nothing to anyone without the key`() {
         close()
         core.store.addTask("Secret")

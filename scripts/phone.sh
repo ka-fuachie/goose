@@ -99,8 +99,10 @@ check "the gate closes it in the morning" 'blocked && state | grep -q Gate'
 home; ask --es do pass >/dev/null; open_ $ONE; sleep 2
 check "a pass opens it" 'in_app $ONE'
 ask --es do start >/dev/null
-check "starting focus ends the pass and closes it" 'until_ blocked 3 && state | grep -qE "Gate|Focus"'
+check "starting focus ends the pass and closes it" 'until_ "in_app $APP" 3 && state | grep -qE "Gate|Focus"'
 sleep 2; shot focus
+home; sleep 1; open_ $ONE; sleep 2; shot focus-again
+check "opening it again leads straight to the timer" 'in_app $APP && ! blocked'
 until_ 'state | grep -q "closed=Focus"' 25
 check "focus opens the gate and still closes it" 'state | grep -q "closed=Focus"'
 check "it rings when the first stretch is done" 'until_ "sh_ dumpsys notification --noredact | grep -q You.did.your" 5'

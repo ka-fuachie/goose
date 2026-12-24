@@ -243,7 +243,7 @@ fun Ruler(done: Float, modifier: Modifier = Modifier, color: Color = Ink.Coral) 
 
 /** What to do now, with a button that starts it. */
 @Composable
-fun NextUp(label: String, task: String, next: String, onStart: () -> Unit, modifier: Modifier = Modifier, button: Dp = 48.dp) {
+fun NextUp(label: String, task: String, next: String, onStart: () -> Unit, modifier: Modifier = Modifier, button: Dp = 48.dp, glyph: Glyph = Glyph.Play) {
     Row(
         modifier.fillMaxWidth().card().padding(start = 18.dp, top = 14.dp, end = 14.dp, bottom = 14.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
@@ -253,7 +253,7 @@ fun NextUp(label: String, task: String, next: String, onStart: () -> Unit, modif
             Strong(task, lines = 2)
             if (next.isNotEmpty()) Muted(next)
         }
-        RoundButton(Glyph.Play, "Start $task", button, onStart, fill = Ink.Text, ink = Ink.Page)
+        RoundButton(glyph, if (glyph == Glyph.Play) "Start $task" else "Back to $task", button, onStart, fill = Ink.Text, ink = Ink.Page)
     }
 }
 
