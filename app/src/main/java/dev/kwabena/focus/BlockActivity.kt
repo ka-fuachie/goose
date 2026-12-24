@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kwabena.focus.data.Data
 import dev.kwabena.focus.rules.Back
+import dev.kwabena.focus.rules.Group
 import dev.kwabena.focus.rules.at
 import dev.kwabena.focus.ui.BlockActions
 import dev.kwabena.focus.ui.BlockScreen
@@ -98,7 +99,7 @@ fun Core.blocked(app: String, data: Data, now: Long): Blocked {
     return Blocked(
         app = app,
         group = group?.name.orEmpty(),
-        apps = listOf(app) + group?.apps.orEmpty().filter { it != app }.sorted(),
+        apps = listOf(app) + (if (group?.kind == Group.Kind.Picked) config.apps(group.id) else emptySet()).filter { it != app && config.opener(it) == null }.sorted(),
         reason = status?.closed,
         now = now,
         opensAt = status?.closed?.until?.let { clockTime(it, clock.zone) },

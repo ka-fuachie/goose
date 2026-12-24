@@ -24,8 +24,9 @@ object FakeApps : Apps {
         "Maps" to ("#7fd1c4" to "#238a83"), "Code" to ("#4a5160" to "#23272f"), "Docs" to ("#7ea6f0" to "#3a62bd"),
     )
 
-    override fun name(app: String) = app
+    override fun name(app: String) = app.removePrefix("site:")
     override fun all() = colors.keys.sorted()
+    override fun fixed() = listOf("Phone", "Clock", "Settings")
     override fun essentials() = listOf("Messages", "Maps", "Mail")
     override fun icon(app: String): ImageBitmap? {
         val (top, end) = colors[app] ?: return null

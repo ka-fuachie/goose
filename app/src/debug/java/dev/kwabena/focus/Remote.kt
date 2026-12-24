@@ -28,7 +28,10 @@ class Remote : BroadcastReceiver() {
                 fun seconds(name: String, default: Int) = intent.getIntExtra(name, default) * SECOND
                 val first = Config.first(apps)
                 val others = intent.getStringExtra("others").orEmpty().split(',').filter { it.isNotEmpty() }.toSet()
+                // "*" for everything, and what is always open.
+                val open = intent.getStringExtra("open").orEmpty().split(',').filter { it.isNotEmpty() }.toSet()
                 val limited = first.copy(
+                    groups = first.groups + if (open.isEmpty()) emptyList() else listOf(Group(Config.ESSENTIALS, "Essentials", open, kind = Group.Kind.Open)),
                     limits = listOf(
                         first.limits[0].copy(allow = seconds("visit", 300), back = Back.Break(seconds("away", 300))),
                         first.limits[1].copy(allow = seconds("day", 2700)),
@@ -38,7 +41,9 @@ class Remote : BroadcastReceiver() {
                 )
                 core.store.reset(
                     if (others.isEmpty()) limited
-                    else limited.limited(Group("others", intent.getStringExtra("name") ?: "Others", others), null, seconds("window", 900) to seconds("length", 3600), null),
+                    else limited.limited(Group(
+                        "others", intent.getStringExtra("name") ?: "Others", others - "*", kind = if ("*" in others) Group.Kind.Everything else Group.Kind.Picked,
+                    ), null, seconds("window", 900) to seconds("length", 3600), null),
                 )
             }
             "task" -> core.store.addTask(intent.getStringExtra("title").orEmpty(), 10, intent.getStringExtra("next").orEmpty())

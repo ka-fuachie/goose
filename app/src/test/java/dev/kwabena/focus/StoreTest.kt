@@ -2,6 +2,11 @@ package dev.kwabena.focus
 
 import android.database.sqlite.SQLiteDatabase
 import dev.kwabena.focus.data.configFromJson
+import dev.kwabena.focus.rules.wanted
+import dev.kwabena.focus.rules.Use
+import dev.kwabena.focus.rules.Span
+import dev.kwabena.focus.rules.Group
+import dev.kwabena.focus.data.Clock
 import dev.kwabena.focus.data.toJson
 import dev.kwabena.focus.rules.Config
 import dev.kwabena.focus.rules.MINUTE
@@ -46,6 +51,38 @@ class StoreTest {
         assertEquals(core.data, reopened())
         assertEquals(6 * MINUTE, reopened().history.session!!.done(core.clock.now()))
     }
+
+    @Test fun `every kind of group survives being saved`() {
+        val config = testConfig().let {
+            it.copy(groups = it.groups + Group("rest", "The rest", setOf(MAPS), setOf(Config.SOCIAL), Group.Kind.Everything) + Group("open", "Open", setOf("site:a.com"), kind = Group.Kind.Open))
+        }
+        assertEquals(config, configFromJson(config.toJson()))
+    }
+
+    @Test fun `what must stay open is added to every version of the settings`() {
+        val core = testCore(time, name = "test.db")
+        core.change(core.config.day(60))
+        core.store.keepOpen(setOf("phone"), setOf("phone", "messages"))
+        assertEquals(setOf("phone", "messages"), core.config.apps(Config.ESSENTIALS))
+        assertEquals(setOf("phone", "messages"), core.data.configs.wanted().apps(Config.ESSENTIALS))
+        // Messages can be taken out and stays out, the phone comes back.
+        core.change(core.data.configs.wanted().change(Config.ESSENTIALS) { it.copy(apps = emptySet()) })
+        core.store.keepOpen(setOf("phone"), setOf("phone", "messages"))
+        assertEquals(setOf("phone"), core.config.apps(Config.ESSENTIALS))
+        assertEquals(core.data, reopened())
+    }
+
+    @Test fun `an app that is new on the phone can be kept open at once, but not one that came back`() {
+        val rest = testConfig().let { it.copy(groups = it.groups + Group("rest", "The rest", emptySet(), kind = Group.Kind.Everything), focusCloses = it.focusCloses + "rest") }
+        val store = testCore(time, rest).store
+        store.keepOpen(setOf("phone"), emptySet())
+        store.addUses(listOf(Use("back", Span(at(9, 0, day = 20), at(9, 5, day = 20)))))
+        val core = Core(store, Clock(time, null) {}) { app -> if (app == "old") at(9, 0, day = 1) else at(9, 0) }
+        core.change(core.config.change(Config.ESSENTIALS) { it.copy(apps = it.apps + setOf("new", "old", "back", LOOPS)) })
+        assertEquals(setOf("phone", "new"), core.config.apps(Config.ESSENTIALS))
+    }
+
+    private fun Config.day(minutes: Int) = limited(groups[0], 5 * MINUTE to 5 * MINUTE, null, minutes * MINUTE)
 
     @Test fun `every kind of limit survives being saved`() {
         val social = testConfig().groups[0]

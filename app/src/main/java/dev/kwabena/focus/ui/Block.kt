@@ -69,7 +69,7 @@ private fun ColumnScope.Closed(state: Blocked, actions: BlockActions) {
     val name = LocalApps.current.name(state.app)
     val reason = state.reason
     Column(Modifier.weight(1f), Arrangement.Center) {
-        AppIcon(state.app, 76.dp, closed = reason != null)
+        AppIcon(state.app, 76.dp, closed = reason != null, marks = true)
         Spacer(Modifier.height(26.dp))
         val (quiet, loud) = state.headline(name)
         Headline(quiet, loud, 46.sp)

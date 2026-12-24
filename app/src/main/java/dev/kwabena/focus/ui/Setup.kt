@@ -33,27 +33,48 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.kwabena.focus.rules.Group
+import dev.kwabena.focus.rules.Group.Kind
 import dev.kwabena.focus.watch.SITE
 import dev.kwabena.focus.watch.hasSite
 import dev.kwabena.focus.watch.typedSite
 
-/** Picks the apps and sites in a group. [now] are the ones closed today, which may still include some that were taken out. */
+/** What the picker is about. */
+data class Picks(
+    val kind: Kind,
+    val apps: Set<String>,
+    val groups: Set<String> = emptySet(),
+    /** Closed today whatever is picked, because letting go of them waits. */
+    val held: Set<String> = emptySet(),
+    /** Groups that can go inside, with what is in them. */
+    val others: List<Pair<Group, List<String>>> = emptyList(),
+    /** Apps another group keeps open, and its name. */
+    val open: Map<String, String> = emptyMap(),
+)
+
+private const val GROUP = "group:"
+
+/** Picks the apps, sites and groups in a group. */
 @Composable
-fun PickerScreen(now: Set<String>, wanted: Set<String>, onDone: (Set<String>) -> Unit) = Page {
+fun PickerScreen(state: Picks, onDone: (apps: Set<String>, groups: Set<String>) -> Unit) = Page {
     val apps = LocalApps.current
-    val all = remember { apps.all() }
-    var chosen by rememberSaveable { mutableStateOf(wanted.toList()) }
+    val fixed = remember { if (state.kind == Kind.Open) apps.fixed() else emptyList() }
+    val all = remember { fixed + apps.all().filter { state.kind != Kind.Everything || it !in state.open } }
+    val others = state.others.associateBy { GROUP + it.first.id }
+    var chosen by rememberSaveable { mutableStateOf((state.apps + state.groups.map { GROUP + it }).toList()) }
     var search by rememberSaveable { mutableStateOf("") }
+    fun name(key: String) = others[key]?.first?.name ?: apps.name(key)
+    fun done(picks: Set<String>) = onDone(picks.filter { !it.startsWith(GROUP) }.toSet(), picks.filter { it.startsWith(GROUP) }.map { it.removePrefix(GROUP) }.toSet())
     // Chosen ones first when the screen opens, and they stay put after that.
-    val order = remember { wanted.filter { it.startsWith(SITE) }.sorted() + all.sortedBy { it !in wanted } }
+    val order = remember { others.keys.toList() + state.apps.filter { it.startsWith(SITE) }.sorted() + all.sortedBy { it !in state.apps } }
     val typed = typedSite(search, all)
     val shown = (listOfNotNull(typed) + chosen.filter { it.startsWith(SITE) } + order).distinct()
-        .filter { it == typed || apps.name(it).contains(search.trim(), ignoreCase = true) }
+        .filter { it == typed || name(it).contains(search.trim(), ignoreCase = true) }
 
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Headline("What counts", 32.sp, line = 1.1f)
+        Headline(when (state.kind) { Kind.Picked -> "What counts"; Kind.Everything -> "What to leave out"; Kind.Open -> "What stays open" }, 32.sp, line = 1.1f)
         // A whole address in the box is meant, even when it was not tapped.
-        TextButton("Done", { onDone(chosen.toSet() + setOfNotNull(typed)) }, align = Alignment.CenterEnd)
+        TextButton("Done", { done(chosen.toSet() + setOfNotNull(typed)) }, align = Alignment.CenterEnd)
     }
     Row(Modifier.padding(top = 16.dp, bottom = 20.dp).fillMaxWidth().card(14.dp).heightIn(min = 50.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Entry(search, { search = it }, "Search, or type a site", onDone = {
@@ -64,33 +85,52 @@ fun PickerScreen(now: Set<String>, wanted: Set<String>, onDone: (Set<String>) ->
         })
     }
     LazyVerticalGrid(GridCells.Fixed(4), Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(22.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(shown, key = { it }) { app ->
-            val on = app in chosen
+        items(shown, key = { it }) { key ->
+            val always = key in fixed
+            val on = always || key in chosen
+            val group = others[key]
             Column(
-                Modifier.tap {
-                    chosen = if (on) chosen - app else chosen + app
-                    if (app == typed) search = ""
+                Modifier.tap(enabled = !always) {
+                    chosen = if (on) chosen - key else chosen + key
+                    if (key == typed) search = ""
                 }
-                    .semantics { contentDescription = apps.name(app) + if (on) ", chosen" else "" }.padding(top = 7.dp),
+                    .semantics { contentDescription = name(key) + if (always) ", always" else if (on) ", chosen" else "" }.padding(top = 7.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box {
-                    Box(Modifier.border(2.dp, if (on) Ink.Text else Ink.Page.copy(alpha = 0f), RoundedCornerShape(19.dp)).padding(5.dp)) { AppIcon(app, 58.dp) }
-                    if (on) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(23.dp).background(Ink.Text, CircleShape), Alignment.Center) { Icon(Glyph.Check, 14.dp, Ink.Page, 2.2f) }
+                    Box(Modifier.border(2.dp, if (on) Ink.Text else Ink.Page.copy(alpha = 0f), RoundedCornerShape(19.dp)).padding(5.dp)) {
+                        if (group != null) GroupIcon(group.second, 58.dp) else AppIcon(key, 58.dp, marks = true)
+                    }
+                    if (on) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(23.dp).background(Ink.Text, CircleShape), Alignment.Center) {
+                        Icon(if (always) Glyph.Lock else Glyph.Check, 14.dp, Ink.Page, if (always) 1.6f else 2.2f)
+                    }
                 }
-                BasicText(apps.name(app), Modifier.padding(top = 4.dp), Type.plain(14.sp).copy(textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(name(key), Modifier.padding(top = 4.dp), Type.plain(14.sp).copy(textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
-    val leaving = now - chosen.toSet()
+    val picked = (chosen.filter { !it.startsWith(GROUP) } + chosen.flatMap { others[it]?.second.orEmpty() }).distinct()
+    val leaving = state.held - picked.toSet()
+    val clash = if (state.kind == Kind.Picked) picked.filter { it in state.open } else emptyList()
     Row(Modifier.padding(top = 12.dp).fillMaxWidth().card(16.dp).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        AppStack(chosen, 30.dp, ring = Ink.CardEnd)
+        val stack = (fixed + picked).distinct()
+        if (stack.isNotEmpty()) AppStack(stack, 30.dp, ring = Ink.CardEnd)
         Column(Modifier.weight(1f)) {
-            Strong(if (chosen.isEmpty()) "Pick what drains you" else "${chosen.size} chosen", size = 15.sp)
+            val count = (fixed + chosen).distinct().size
+            Strong(
+                when (state.kind) {
+                    Kind.Picked -> if (count == 0) "Pick what drains you" else "$count chosen"
+                    Kind.Everything -> if (count == 0) "Nothing left out" else "$count left out"
+                    Kind.Open -> "$count never close"
+                },
+                size = 15.sp,
+            )
             when {
                 leaving.size == 1 -> Muted("${apps.name(leaving.first())} opens up at 04:00")
                 leaving.isNotEmpty() -> Muted("${leaving.size} open up at 04:00")
-                chosen.any { !it.startsWith(SITE) && hasSite(it) } -> Muted("Their websites count too")
+                clash.size == 1 -> Muted("${apps.name(clash[0])} stays open, it is in ${state.open[clash[0]]}")
+                clash.isNotEmpty() -> Muted("${clash.size} stay open, they are in ${clash.mapNotNull { state.open[it] }.distinct().together()}")
+                state.kind == Kind.Picked && picked.any { !it.startsWith(SITE) && hasSite(it) } -> Muted("A globe means its website counts too")
             }
         }
     }

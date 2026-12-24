@@ -10,14 +10,18 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
+import dev.kwabena.focus.rules.Config
+import dev.kwabena.focus.rules.Group
 import dev.kwabena.focus.rules.MINUTE
 import dev.kwabena.focus.rules.wanted
 import dev.kwabena.focus.watch.WatchService
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -25,11 +29,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import org.robolectric.annotation.Config as Device
 
 /** Taps through the real app. */
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w412dp-h915dp-xhdpi")
+@Device(qualifiers = "w412dp-h915dp-xhdpi")
 class FlowTest {
     @get:Rule val rule = createEmptyComposeRule()
     private lateinit var app: ActivityScenario<MainActivity>
@@ -52,6 +56,11 @@ class FlowTest {
     private fun add(title: String) {
         rule.onNode(hasSetTextAction()).performTextInput(title)
         press("Add")
+    }
+
+    /** As if the apps were picked before today, so letting go of them waits. */
+    private fun settled() {
+        core.store.reset(testConfig(gate = true).copy(groups = testConfig().groups + Group(Config.ESSENTIALS, "Essentials", setOf(MAPS), kind = Group.Kind.Open)))
     }
 
     @Test fun `from an empty day to a saved next step`() {
@@ -110,6 +119,7 @@ class FlowTest {
     }
 
     @Test fun `a looser limit waits and says so`() {
+        settled()
         press("Limits")
         tap("Social")
         tap("45 min")
@@ -121,6 +131,7 @@ class FlowTest {
     }
 
     @Test fun `a stricter limit starts at once`() {
+        settled()
         press("Limits")
         tap("Social")
         tap("45 min")
@@ -131,6 +142,7 @@ class FlowTest {
     }
 
     @Test fun `the gate and passes can be changed`() {
+        settled()
         press("Limits")
         tap("Morning gate")
         press("Morning gate, on")
@@ -159,13 +171,70 @@ class FlowTest {
         assertEquals(setOf("site:example.com"), group.apps)
         assertTrue(group.id in core.config.focusCloses)
 
+        // It was made today, so it can go today.
         tap("Video")
-        tap("Delete this group")
-        see("Your looser change starts at 04:00.")
-        // It is still there today, and saving it again keeps it.
-        tap("Video")
+        rule.onNodeWithText("Delete this group").performScrollTo().performClick()
+        assertNull(core.config.find(group.id))
+        assertEquals(1, core.config.groups.count { it.kind == Group.Kind.Picked })
+    }
+
+    @Test fun `everything except what is essential`() {
+        settled()
+        press("Limits")
+        press("Add a group")
+        type("The rest")
+        tap("Everything")
+        see("What is in Essentials stays open too, and apps you install later count.")
         tap("Save")
-        rule.onNodeWithText("Your looser change starts at 04:00.").assertDoesNotExist()
+        assertNotNull(core.status("any.app"))
+        assertNull(core.status(MAPS))
+
+        // Keeping another app open waits when a group from before today closes it.
+        core.change(core.config.change(Config.ESSENTIALS) { it.copy(apps = it.apps + LOOPS + "any.app") })
+        assertNull(core.status("any.app"))
+        assertNotNull(core.status(LOOPS))
+    }
+
+    @Test fun `a group inside another`() {
+        settled()
+        press("Limits")
+        press("Add a group")
+        type("Distractions")
+        tap("Pick apps")
+        press("Social")
+        see("1 chosen")
+        tap("Done")
+        tap("Save")
+        val outer = core.config.groups.last()
+        assertEquals(setOf(Config.SOCIAL), outer.groups)
+        assertTrue(core.config.covers(outer.id, LOOPS))
+        rule.onNodeWithText("Social").performScrollTo().performClick()
+        see("Part of Distractions")
+    }
+
+    @Test fun `a group can lose its last limit`() {
+        settled()
+        press("Limits")
+        tap("Social")
+        press("Remove the daily total")
+        press("Remove the breaks")
+        see("without a limit")
+        see("This is looser, so it starts at 04:00.")
+    }
+
+    @Test fun `changes are kept, with what came before`() {
+        settled()
+        core.store.stopped(LOOPS, core.clock.now() - 3 * MINUTE)
+        press("Limits")
+        tap("Social")
+        tap("45 min")
+        press("More")
+        tap("Save")
+        rule.onNodeWithText("Changes").performScrollTo().performClick()
+        see("Social: 5 min on, 5 off, 45 a day → 5 min on, 5 off, 50 a day")
+        see("3 minutes after loops closed. Looser, so it started at 04:00")
+        press("Back")
+        see("Around it")
     }
 
     @Test fun `a typed website counts without tapping it`() {

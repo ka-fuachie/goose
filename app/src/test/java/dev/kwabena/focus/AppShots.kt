@@ -7,6 +7,12 @@ import dev.kwabena.focus.rules.Group
 import dev.kwabena.focus.rules.MINUTE
 import dev.kwabena.focus.rules.Usage
 import dev.kwabena.focus.rules.SECOND
+import dev.kwabena.focus.rules.strictest
+import dev.kwabena.focus.ui.Change
+import dev.kwabena.focus.ui.ChangesScreen
+import dev.kwabena.focus.ui.EVERYTHING
+import dev.kwabena.focus.ui.Picks
+import dev.kwabena.focus.ui.differences
 import dev.kwabena.focus.ui.FocusScreen
 import dev.kwabena.focus.ui.Focusing
 import dev.kwabena.focus.ui.LimitsActions
@@ -51,6 +57,8 @@ class AppShots {
     private val standing = Standing("social", "Social", social, true, "opens at 10:41", "03:48", "5 min on, 5 off, 45 a day", 20 * MINUTE, "left today")
     private val video = Standing("video", "Video and news", listOf("Tube", "News", "site:news.ycombinator.com"), false, "open", null, "15 min every hour", 7 * MINUTE, "left for now")
     private val shopping = Standing("shop", "Shopping", listOf("Bazaar"), false, "open", null, "30 min a day", 30 * MINUTE, "left today")
+    private val rest = Standing("rest", "Everything else", listOf(EVERYTHING), false, "open", null, "90 min a day", 64 * MINUTE, "left today")
+    private val essentials = Standing("essentials", "Essentials", listOf("Phone", "Clock", "Settings", "Messages", "Maps"), false, "open", null, "Never closed", null, "", quiet = true)
     private val config = Rules.first(social.toSet())
     private val focusing = Focusing(tasks[0].title, tasks[0].next, 3 * MINUTE + 18 * SECOND, 10 * MINUTE, "10:34", "10:44", social)
     private val todayActions = TodayActions({}, {}, {}, {}, {}, {}, {}, {})
@@ -72,19 +80,35 @@ class AppShots {
     @Test fun paused() = shot("paused") { PausedScreen(tasks[0].title, tasks[0].next, "10:41", FakeApps.essentials(), {}, {}) }
     @Test fun stopped() = shot("stopped") { StoppedScreen(23, "Write the two pointer loop, then test an empty list", {}, {}, {}) }
 
-    private val limitsActions = LimitsActions({}, {}, {}, {}, {}, {})
+    private val limitsActions = LimitsActions({}, {}, {}, {}, {}, {}, {})
     @Test fun limits() = shot("limits") { LimitsScreen(LimitsState(listOf(standing), config, false, 2), limitsActions) }
     @Test fun limitsOpen() = shot("limits-open") {
 LimitsScreen(LimitsState(listOf(standing.copy(apps = social + listOf("Tube", "News"), closed = false, line = "open", countdown = null)), config, true, 1), limitsActions)
     }
 
     @Test fun limitsGroups() = shot("limits-groups") {
-        LimitsScreen(LimitsState(listOf(standing, video, shopping), withVideo.copy(gate = withVideo.gate.copy(closes = setOf("social", "video"))), false, 2), limitsActions)
+        LimitsScreen(LimitsState(listOf(standing, video, rest, essentials), withVideo.copy(gate = withVideo.gate.copy(closes = setOf("social", "video"))), false, 2, "3 this week"), limitsActions)
     }
 
     private val withVideo = config.limited(Group("video", "Video and news", setOf("Tube", "News")), null, 15 * MINUTE to 60 * MINUTE, 90 * MINUTE)
+    private val open = Group("essentials", "Essentials", setOf("Phone", "Clock", "Settings", "Messages", "Maps"), kind = Group.Kind.Open)
+    private val withRest = withVideo.copy(groups = withVideo.groups + open).limited(Group("rest", "Everything else", setOf("Code", "Docs"), kind = Group.Kind.Everything), null, null, 90 * MINUTE)
+    @Test fun editorEverything() = editor("editor-everything", "rest", withRest, withRest, delete = true)
+    @Test fun editorOpen() = editor("editor-open", "essentials", withRest, withRest)
+    @Test fun editorClash() = editor("editor-clash", "video", withRest, withRest.change("video") { it.copy(apps = it.apps + "Maps") }, delete = true)
+    @Test fun changes() = shot("changes") {
+        ChangesScreen(
+            listOf(
+                "Thursday 24 December" to listOf(
+                    Change("10:41", differences(withVideo, withVideo.limited(withVideo.groups[0], 5 * MINUTE to 5 * MINUTE, null, 60 * MINUTE)) { it }, "3 minutes after Loops closed. Looser, so it started at 04:00"),
+                    Change("09:12", listOf("Used a pass"), ""),
+                ),
+                "Wednesday 23 December" to listOf(Change("21:30", differences(config, withRest.change("social") { it.copy(apps = it.apps + "Tube") }) { it }, "")),
+            ),
+        ) {}
+    }
     private fun editor(name: String, id: String, now: Rules, draft: Rules, delete: Boolean = false) =
-        shot(name) { GroupEditor(id, now, draft, {}, {}, {}, {}, if (delete) ({}) else null) }
+        shot(name) { GroupEditor(id, now, draft, strictest(now, draft), {}, {}, {}, {}, if (delete) ({}) else null) }
 
     private fun wanted(visit: Int, day: Int) = config.copy(limits = listOf(config.limits[0].copy(allow = visit * MINUTE), config.limits[1].copy(allow = day * MINUTE)))
     @Test fun editor() = editor("editor", "social", config, config)
@@ -98,7 +122,12 @@ LimitsScreen(LimitsState(listOf(standing.copy(apps = social + listOf("Tube", "Ne
     }
     @Test fun mornings() = shot("mornings") { MorningsEditor(config, config, {}, {}) }
 
-    @Test fun picker() = shot("picker") { PickerScreen(social.toSet() + "Tube", social.toSet() + "site:news.ycombinator.com") {} }
+    @Test fun picker() = shot("picker") { PickerScreen(Picks(Group.Kind.Picked, social.toSet() + "site:news.ycombinator.com" + "com.instagram.android", held = social.toSet() + "Tube")) { _, _ -> } }
+    @Test fun pickerGroups() = shot("picker-groups") {
+        PickerScreen(Picks(Group.Kind.Picked, setOf("Arcade", "Maps"), setOf("video"), others = listOf(withVideo.groups[0] to social, withVideo.groups[1] to listOf("Tube", "News")), open = mapOf("Maps" to "Essentials"))) { _, _ -> }
+    }
+    @Test fun pickerOpen() = shot("picker-open") { PickerScreen(Picks(Group.Kind.Open, open.apps)) { _, _ -> } }
+    @Test fun pickerExcept() = shot("picker-except") { PickerScreen(Picks(Group.Kind.Everything, setOf("Code", "Docs"), open = mapOf("Maps" to "Essentials"))) { _, _ -> } }
 
     private val week = Usage(
         192 * MINUTE,

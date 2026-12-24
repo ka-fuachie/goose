@@ -50,6 +50,8 @@ data class Standing(
     val left: Long?,
     /** "left today" */
     val leftOf: String,
+    /** Nothing closes it, so it is only there for other groups or to stay open. */
+    val quiet: Boolean = false,
 )
 
 data class TodayState(
@@ -104,7 +106,7 @@ fun TodayScreen(state: TodayState, actions: TodayActions) = Page {
             }
         }
     }
-    val used = state.standings.filter { it.apps.isNotEmpty() }
+    val used = state.standings.filter { it.apps.isNotEmpty() && !it.quiet }
     when {
         state.off != null -> Prompt("Blocking is off", state.off, "Turn on", actions.setup)
         used.isEmpty() -> Prompt("Nothing is limited yet", "Pick the apps that drain you", "Pick", actions.pick)

@@ -32,8 +32,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kwabena.focus.rules.Back
 import dev.kwabena.focus.rules.Config
+import dev.kwabena.focus.rules.Group.Kind
 import dev.kwabena.focus.rules.MINUTE
 import dev.kwabena.focus.rules.strictest
+import dev.kwabena.focus.watch.SITE
 
 private fun whole(time: Long) = minutesUp(time).coerceAtLeast(1)
 
@@ -53,10 +55,15 @@ fun Config.describe(group: String): String {
     return when {
         day != null -> (parts + if (parts.isEmpty()) "$day min a day" else "$day a day").joinToString()
         parts.isNotEmpty() -> parts.joinToString()
+        find(group)?.kind == Kind.Open -> "Never closed"
         group in focusCloses -> "Closed while you focus"
-        else -> "No limit"
+        gate.on && group in gate.closes -> "Closed until your morning focus"
+        else -> groups.filter { group in it.groups }.map { it.name }.let { if (it.isEmpty()) "No limits" else "Part of ${it.together()}" }
     }
 }
+
+/** What to show for a group: its apps, or one sign for all of them. */
+fun Config.shown(group: String): List<String> = if (find(group)?.kind == Kind.Everything) listOf(EVERYTHING) else apps(group).sorted()
 
 private fun Config.names(groups: Set<String>) = this.groups.filter { it.id in groups }.map { it.name }
 
@@ -66,6 +73,8 @@ data class LimitsState(
     /** Looser changes are waiting for the next day. */
     val waiting: Boolean,
     val passesLeft: Int,
+    /** "3 in the last week" */
+    val changes: String = "",
     /** Why nothing is being blocked, if so. */
     val off: String? = null,
 )
@@ -77,6 +86,7 @@ class LimitsActions(
     val add: () -> Unit,
     val mornings: () -> Unit,
     val setup: () -> Unit,
+    val changes: () -> Unit,
 )
 
 @Composable
@@ -87,7 +97,8 @@ fun LimitsScreen(state: LimitsState, actions: LimitsActions) = Page {
             Headline("Limits", 36.sp, line = 1.1f)
             IconButton(Glyph.Plus, "Add a group", actions.add, Modifier.offset(x = 11.dp))
         }
-        val (closed, open) = state.standings.partition { it.closed }
+        val (quiet, limited) = state.standings.partition { it.quiet }
+        val (closed, open) = limited.partition { it.closed }
         if (closed.isNotEmpty()) {
             Muted("Closed now", Modifier.padding(top = 22.dp, bottom = 10.dp))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { closed.forEach { GroupCard(it) { actions.group(it.id) } } }
@@ -95,7 +106,11 @@ fun LimitsScreen(state: LimitsState, actions: LimitsActions) = Page {
         if (open.isNotEmpty()) {
             Muted("Open", Modifier.padding(top = 22.dp, bottom = 10.dp))
             // One group has room for a card. More are easier to compare as a list.
-            if (state.standings.size == 1) GroupCard(open[0]) { actions.group(open[0].id) } else open.forEach { GroupRow(it) { actions.group(it.id) } }
+            if (limited.size == 1) GroupCard(open[0]) { actions.group(open[0].id) } else open.forEach { GroupRow(it) { actions.group(it.id) } }
+        }
+        if (quiet.isNotEmpty()) {
+            Muted("Without limits", Modifier.padding(top = 22.dp, bottom = 10.dp))
+            quiet.forEach { GroupRow(it) { actions.group(it.id) } }
         }
         Muted("Around it", Modifier.padding(top = 26.dp, bottom = 2.dp))
         val gate = config.gate
@@ -105,7 +120,7 @@ fun LimitsScreen(state: LimitsState, actions: LimitsActions) = Page {
             when {
                 !gate.on -> "Off"
                 waiting.isEmpty() -> "No group waits for it"
-                config.groups.size == 1 -> "Closed until you have done some focus"
+                limited.size == 1 -> "Closed until you have done some focus"
                 else -> "${waiting.together()}, until you have done some focus"
             },
             if (gate.on) "${gate.focus / MINUTE} min" else "", actions.mornings,
@@ -113,6 +128,7 @@ fun LimitsScreen(state: LimitsState, actions: LimitsActions) = Page {
         val passes = config.passes
         Setting("Passes", "${minutes(passes.length / MINUTE)} each, back on Monday", "${state.passesLeft} of ${passes.perWeek} left", actions.mornings)
         Setting("Blocking", state.off ?: "Watching for closed apps and sites", if (state.off == null) "on" else "off", actions.setup)
+        Setting("Changes", "What you changed here, and when", state.changes, actions.changes)
         if (state.waiting) Note("Your looser change starts at 04:00.", Modifier.padding(top = 20.dp), 15.sp)
     }
     Nav(Tab.Limits, actions.today, {}, actions.usage)
@@ -153,7 +169,7 @@ private fun Members(apps: List<String>, closed: Boolean) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         apps.forEach {
             Box {
-                AppIcon(it, 42.dp, closed = true)
+                AppIcon(it, 42.dp, closed = true, marks = it.startsWith(SITE))
                 Box(Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp).size(19.dp).background(Color(0xFF3A352F), CircleShape), Alignment.Center) { Icon(Glyph.Lock, 12.dp) }
             }
         }
@@ -204,12 +220,11 @@ private fun EditorTop(onBack: () -> Unit, onSave: () -> Unit) {
 
 /** Says when a change would start, so waiting is never a surprise. */
 @Composable
-private fun WhenItStarts(now: Config, draft: Config) {
+private fun WhenItStarts(now: Config, draft: Config, today: Config = strictest(now, draft)) {
     if (draft == now) return
-    val strict = strictest(now, draft)
     Note(
-        when (strict) {
-            draft -> "This is stricter, so it starts *now*."
+        when (today) {
+            draft -> if (strictest(now, draft) == draft) "This is stricter, so it starts *now*." else "This starts *now*."
             now -> "This is looser, so it starts at *04:00*."
             else -> "The stricter part starts *now*, the looser part at *04:00*."
         },
@@ -230,78 +245,123 @@ private fun Add(what: String, onTap: () -> Unit) =
     Box(Modifier.tap(onTap = onTap).heightIn(min = 44.dp).padding(end = 12.dp), Alignment.CenterStart) { Muted("+ $what", size = 15.sp) }
 
 /**
- * A group and its limits, as a sentence. [now] is what applies and [draft] what it would become.
- * Nothing is kept until [onSave]. [onDelete] is null when this is the only group.
+ * A group and its limits, as a sentence. [now] is what applies, [draft] what it would become, and [today] what of that starts at once.
+ * Nothing is kept until [onSave]. [onDelete] is null when it has to stay.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GroupEditor(
-    id: String, now: Config, draft: Config,
+    id: String, now: Config, draft: Config, today: Config,
     onChange: (Config) -> Unit, onBack: () -> Unit, onPick: () -> Unit, onSave: () -> Unit, onDelete: (() -> Unit)?,
 ) = Page(Modifier.imePadding()) {
     var chosen by rememberSaveable { mutableStateOf("") }
-    val group = draft.groups.first { it.id == id }
+    val names = LocalApps.current
+    val group = draft.find(id)!!
+    val kind = group.kind
     val visit = draft.visit(id)?.let { whole(it.allow) to whole((it.back as Back.Break).away) }
     val window = draft.window(id)?.let { whole(it.allow) to whole((it.back as Back.Window).length) }
     val day = draft.day(id)?.let { whole(it.allow) }
     fun millis(pair: Pair<Long, Long>?) = pair?.let { it.first * MINUTE to it.second * MINUTE }
     fun set(newVisit: Pair<Long, Long>? = visit, newWindow: Pair<Long, Long>? = window, newDay: Long? = day) =
         onChange(draft.limited(group, millis(newVisit), millis(newWindow), newDay?.let { it * MINUTE }))
-    val several = listOfNotNull(visit, window, day).size > 1
+    fun become(to: Kind) {
+        if (to == kind) return
+        chosen = ""
+        // What was picked means the opposite for everything, so start over, or from what it was.
+        val was = now.find(id)?.takeIf { it.kind == to }
+        val keeps = to != Kind.Everything && kind != Kind.Everything
+        val changed = group.copy(kind = to, apps = if (keeps) group.apps else was?.apps.orEmpty(), groups = if (keeps) group.groups else was?.groups.orEmpty())
+        if (to != Kind.Open) return onChange(draft.change(id) { changed })
+        val free = draft.limited(changed, null, null, null)
+        onChange(free.copy(focusCloses = free.focusCloses - id, gate = free.gate.copy(closes = free.gate.closes - id)))
+    }
 
     EditorTop(onBack, onSave)
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
         Entry(
-            group.name, { name -> onChange(draft.copy(groups = draft.groups.map { if (it.id == id) it.copy(name = name) else it })) },
-            "Name it", Modifier.padding(top = 8.dp, bottom = 24.dp), Type.headline(36.sp, line = 1.1f),
+            group.name, { name -> onChange(draft.change(id) { it.copy(name = name) }) },
+            "Name it", Modifier.padding(top = 8.dp, bottom = 20.dp), Type.headline(36.sp, line = 1.1f),
         )
-        Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-            val apps = group.apps.sorted()
-            @Composable
-            fun members() = Chip(
-                if (apps.isEmpty()) "Pick apps" else group.name.trim().ifEmpty { "these" }, false, onPick,
-                if (apps.isEmpty()) null else ({ AppStack(apps, 24.dp, ring = Color(0xFF2B2824)) }),
+        val holders = draft.groups.filter { id in it.groups }.map { it.name }
+        if (id != Config.ESSENTIALS && holders.isEmpty()) {
+            FlowRow(Modifier.padding(bottom = 22.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+                Option("Only some", kind == Kind.Picked) { become(Kind.Picked) }
+                Option("Everything", kind == Kind.Everything) { become(Kind.Everything) }
+                Option("Never close", kind == Kind.Open) { become(Kind.Open) }
+            }
+        } else if (holders.isNotEmpty()) Muted("Part of ${holders.together()}", Modifier.padding(bottom = 20.dp), 15.sp)
+
+        val picked = draft.apps(id).sorted()
+        val own = group.name.trim().ifEmpty { "these" }
+        @Composable
+        fun picks(text: String) = Chip(
+            text, false, onPick, if (picked.isEmpty()) null else ({ AppStack(picked, 24.dp, ring = Color(0xFF2B2824)) }),
+        )
+        @Composable
+        fun members() = when {
+            kind == Kind.Everything -> Chip("everything", false, onPick, { Icon(Glyph.Everything, 18.dp, Ink.Muted) })
+            else -> picks(if (picked.isEmpty()) "Pick apps" else own)
+        }
+        if (kind == Kind.Open) {
+            Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Line { Word("Never close"); members() }
+            }
+            Note(
+                if (id == Config.ESSENTIALS) "These stay open whatever another group says. Phone, clock and Settings are always here."
+                else "These stay open whatever another group says.",
+                Modifier.padding(top = 20.dp), 15.sp,
             )
-            if (visit != null) {
-                Line { Word("Allow"); Chip("${visit.first} min", chosen == "visit", { chosen = "visit" }); Word("of") }
-                Line { members(); Word("then") }
-                Line {
-                    Word("close it for"); Chip("${visit.second} min", chosen == "away", { chosen = "away" })
-                    if (several) Remove("the breaks") { set(newVisit = null) }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                if (visit != null) {
+                    Line { Word("Allow"); Chip("${visit.first} min", chosen == "visit", { chosen = "visit" }); Word("of") }
+                    Line { members(); Word("then") }
+                    Line {
+                        Word("close it for"); Chip("${visit.second} min", chosen == "away", { chosen = "away" })
+                        Remove("the breaks") { set(newVisit = null) }
+                    }
+                } else {
+                    Line { Word("Keep"); members(); Word(if (window == null && day == null) "without a limit" else "to") }
                 }
-            } else {
-                Line { Word("Keep"); members(); Word(if (window == null && day == null) "without a limit" else "to") }
+                if (window != null) Line {
+                    if (visit != null) Word("No more than")
+                    Chip("${window.first} min", chosen == "window", { chosen = "window" })
+                    Word("every")
+                    Chip(every(window.second), chosen == "length", { chosen = "length" })
+                    Remove("the window") { set(newWindow = null) }
+                }
+                if (day != null) Line {
+                    if (window != null) Word("and") else if (visit != null) Word("No more than")
+                    Chip("$day min", chosen == "day", { chosen = "day" })
+                    Word("a day")
+                    Remove("the daily total") { set(newDay = null) }
+                }
+                if (kind == Kind.Everything) Line { Word("except"); picks(if (picked.isEmpty()) "nothing" else if (picked.size == 1) names.name(picked[0]) else "${picked.size} apps") }
             }
-            if (window != null) Line {
-                if (visit != null) Word("No more than")
-                Chip("${window.first} min", chosen == "window", { chosen = "window" })
-                Word("every")
-                Chip(every(window.second), chosen == "length", { chosen = "length" })
-                if (several) Remove("the window") { set(newWindow = null) }
+            FlowRow(Modifier.padding(top = 8.dp)) {
+                if (visit == null) Add("breaks") { set(newVisit = 5L to 5L); chosen = "visit" }
+                if (window == null) Add("every hour") { set(newWindow = 15L to 60L); chosen = "window" }
+                if (day == null) Add("daily total") { set(newDay = 45L); chosen = "day" }
             }
-            if (day != null) Line {
-                if (window != null) Word("and") else if (visit != null) Word("No more than")
-                Chip("$day min", chosen == "day", { chosen = "day" })
-                Word("a day")
-                if (several) Remove("the daily total") { set(newDay = null) }
+            Box(Modifier.padding(vertical = 8.dp)) {
+                when {
+                    chosen == "visit" && visit != null -> Stepper("Each visit", "${visit.first} min", { if (visit.first > 1) set(step(visit.first, -1) to visit.second) }, { if (visit.first < 60) set(step(visit.first, 1) to visit.second) })
+                    chosen == "away" && visit != null -> Stepper("Each break", "${visit.second} min", { if (visit.second > 1) set(visit.first to step(visit.second, -1)) }, { if (visit.second < 240) set(visit.first to step(visit.second, 1)) })
+                    chosen == "window" && window != null -> Stepper("Each time", "${window.first} min", { if (window.first > 1) set(newWindow = step(window.first, -1) to window.second) }, { if (window.first < window.second - 5) set(newWindow = step(window.first, 1) to window.second) })
+                    chosen == "length" && window != null -> Stepper("Starting when you open it", "${window.second} min", { if (window.second - 15 > window.first) set(newWindow = window.first to window.second - 15) }, { if (window.second < 360) set(newWindow = window.first to window.second + 15) })
+                    chosen == "day" && day != null -> Stepper("Each day", "$day min", { if (day > 5) set(newDay = step(day, -1)) }, { if (day < 480) set(newDay = step(day, 1)) })
+                }
             }
+            val open = draft.groups.filter { it.kind == Kind.Open }
+            val clash = if (kind == Kind.Picked) picked.mapNotNull { app -> draft.opener(app)?.let { app to it.name } } else emptyList()
+            if (kind == Kind.Everything && open.isNotEmpty()) Note("What is in *${open.map { it.name }.together()}* stays open too, and apps you install later count.", Modifier.padding(top = 8.dp), 15.sp)
+            if (clash.isNotEmpty()) Note(
+                "*${clash.map { names.name(it.first) }.together()}* ${if (clash.size == 1) "stays" else "stay"} open, because of ${clash.map { it.second }.distinct().together()}.",
+                Modifier.padding(top = 8.dp), 15.sp,
+            )
         }
-        FlowRow(Modifier.padding(top = 8.dp)) {
-            if (visit == null) Add("breaks") { set(newVisit = 5L to 5L); chosen = "visit" }
-            if (window == null) Add("every hour") { set(newWindow = 15L to 60L); chosen = "window" }
-            if (day == null) Add("daily total") { set(newDay = 45L); chosen = "day" }
-        }
-        Box(Modifier.padding(vertical = 8.dp)) {
-            when {
-                chosen == "visit" && visit != null -> Stepper("Each visit", "${visit.first} min", { if (visit.first > 1) set(step(visit.first, -1) to visit.second) }, { if (visit.first < 60) set(step(visit.first, 1) to visit.second) })
-                chosen == "away" && visit != null -> Stepper("Each break", "${visit.second} min", { if (visit.second > 1) set(visit.first to step(visit.second, -1)) }, { if (visit.second < 240) set(visit.first to step(visit.second, 1)) })
-                chosen == "window" && window != null -> Stepper("Each time", "${window.first} min", { if (window.first > 1) set(newWindow = step(window.first, -1) to window.second) }, { if (window.first < window.second - 5) set(newWindow = step(window.first, 1) to window.second) })
-                chosen == "length" && window != null -> Stepper("Starting when you open it", "${window.second} min", { if (window.second - 15 > window.first) set(newWindow = window.first to window.second - 15) }, { if (window.second < 360) set(newWindow = window.first to window.second + 15) })
-                chosen == "day" && day != null -> Stepper("Each day", "$day min", { if (day > 5) set(newDay = step(day, -1)) }, { if (day < 480) set(newDay = step(day, 1)) })
-            }
-        }
-        WhenItStarts(now, draft)
-        Column(Modifier.padding(top = 20.dp)) {
+        WhenItStarts(now, draft, today)
+        if (kind != Kind.Open) Column(Modifier.padding(top = 20.dp)) {
             Choice("Closed while you focus", id in draft.focusCloses) { onChange(draft.copy(focusCloses = if (it) draft.focusCloses + id else draft.focusCloses - id)) }
             if (draft.gate.on) Choice("Closed until your morning focus", id in draft.gate.closes) {
                 onChange(draft.copy(gate = draft.gate.copy(closes = if (it) draft.gate.closes + id else draft.gate.closes - id)))
