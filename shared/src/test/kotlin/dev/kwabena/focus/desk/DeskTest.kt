@@ -2,13 +2,13 @@ package dev.kwabena.focus.desk
 
 import dev.kwabena.focus.rules.Config
 import dev.kwabena.focus.rules.Group
-import dev.kwabena.focus.rules.LOOPS
 import dev.kwabena.focus.rules.MINUTE
 import dev.kwabena.focus.rules.Reason
 import dev.kwabena.focus.rules.Zone
-import dev.kwabena.focus.rules.at
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,6 +16,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+
+private const val LOOPS = "loops"
+
+/** Tuesday 22 December 2026 unless another day is given. */
+private fun at(hour: Int, minute: Int, day: Int = 22) = LocalDateTime.of(2026, 12, day, hour, minute).toInstant(ZoneOffset.UTC).toEpochMilli()
 
 private const val KEY = "a key that is only for tests, and long enough"
 
