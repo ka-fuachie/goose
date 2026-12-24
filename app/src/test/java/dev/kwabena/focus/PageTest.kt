@@ -2,6 +2,7 @@ package dev.kwabena.focus
 
 import dev.kwabena.focus.page.PageServer
 import dev.kwabena.focus.rules.MINUTE
+import java.net.URI
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -14,7 +15,7 @@ import org.robolectric.RobolectricTestRunner
 class PageTest {
     private val core get() = context.core
     private val server = PageServer(context, FakeApps)
-    private val path get() = server.address("Loops", "loops.com")!!.substringAfter("46673")
+    private val path get() = URI(server.address("Loops", "loops.com")!!).rawPath
 
     private fun page() = server.reply("GET", path).body.decodeToString()
 

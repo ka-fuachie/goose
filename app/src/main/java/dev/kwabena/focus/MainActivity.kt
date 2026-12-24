@@ -18,17 +18,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kwabena.focus.data.Data
+import dev.kwabena.focus.data.configFromJson
+import dev.kwabena.focus.data.toJson
 import dev.kwabena.focus.rules.Config
+import dev.kwabena.focus.rules.Group
 import dev.kwabena.focus.rules.MINUTE
 import dev.kwabena.focus.rules.Reason
 import dev.kwabena.focus.rules.SECOND
 import dev.kwabena.focus.rules.Session
 import dev.kwabena.focus.rules.at
+import dev.kwabena.focus.rules.usage
 import dev.kwabena.focus.rules.wanted
 import dev.kwabena.focus.ui.ANYTHING
 import dev.kwabena.focus.ui.FocusScreen
@@ -43,7 +48,7 @@ import dev.kwabena.focus.ui.PickerScreen
 import dev.kwabena.focus.ui.SetupActions
 import dev.kwabena.focus.ui.SetupScreen
 import dev.kwabena.focus.ui.SetupState
-import dev.kwabena.focus.ui.SocialEditor
+import dev.kwabena.focus.ui.GroupEditor
 import dev.kwabena.focus.ui.Standing
 import dev.kwabena.focus.ui.StoppedScreen
 import dev.kwabena.focus.ui.TaskActions
@@ -51,8 +56,12 @@ import dev.kwabena.focus.ui.TasksScreen
 import dev.kwabena.focus.ui.TodayActions
 import dev.kwabena.focus.ui.TodayScreen
 import dev.kwabena.focus.ui.TodayState
+import dev.kwabena.focus.ui.UsageActions
+import dev.kwabena.focus.ui.UsageScreen
+import dev.kwabena.focus.ui.UsageState
 import dev.kwabena.focus.ui.clockTime
 import dev.kwabena.focus.ui.countdown
+import dev.kwabena.focus.ui.describe
 import dev.kwabena.focus.ui.fullDate
 import dev.kwabena.focus.ui.minutes
 import dev.kwabena.focus.ui.minutesUp
@@ -60,9 +69,12 @@ import dev.kwabena.focus.ui.rememberNow
 import dev.kwabena.focus.ui.show
 import dev.kwabena.focus.watch.WatchService
 import dev.kwabena.focus.watch.canReadUsage
+import java.util.UUID
 import kotlinx.coroutines.delay
 
-private enum class Place { Today, Tasks, Limits, Social, Mornings, Picker, Setup }
+private enum class Place { Today, Tasks, Limits, Usage, Group, Mornings, Picker, Setup }
+
+private val ConfigSaver = Saver<Config?, String>(save = { it?.toJson() }, restore = ::configFromJson)
 
 class MainActivity : ComponentActivity() {
     /** So the ten minutes can ring. The timer works without it. */
@@ -99,20 +111,45 @@ class MainActivity : ComponentActivity() {
             !connected && waited -> "Turn accessibility off and on again"
             else -> null
         }
-        val standing = core.standing(data, now).copy(off = off)
+        val standings = core.standings(data, now)
 
         var place by rememberSaveable { mutableStateOf(if (!setup.watching && data.watchedAt == null) Place.Setup else Place.Today) }
         var before by rememberSaveable { mutableStateOf(Place.Today) }
         /** The session that was just stopped, until it has been dealt with. */
         var stopped by rememberSaveable { mutableStateOf<String?>(null) }
+        /** The group being edited and what the settings would become. Nothing applies until it is saved. */
+        var editing by rememberSaveable { mutableStateOf("") }
+        var draft by rememberSaveable(stateSaver = ConfigSaver) { mutableStateOf(null) }
+        var typing by rememberSaveable { mutableStateOf(false) }
+        var usageOf by rememberSaveable { mutableStateOf<String?>(null) }
 
         fun go(to: Place) {
             before = if (to == Place.Picker || to == Place.Setup) place else Place.Limits
             place = to
         }
         fun back() {
-            place = if (place == Place.Tasks || place == Place.Limits) Place.Today else before
+            if (place == Place.Group) draft = null
+            place = if (place == Place.Tasks || place == Place.Limits || place == Place.Usage) Place.Today else before
             before = Place.Limits
+        }
+        fun openTasks(another: Boolean) {
+            typing = another
+            go(Place.Tasks)
+        }
+        fun edit(group: String) {
+            editing = group
+            draft = data.configs.wanted().let { wanted ->
+                // Deleted, but still here until tomorrow. Saving it now keeps it.
+                if (wanted.groups.any { it.id == group }) wanted else wanted.with(group, config)
+            }
+            go(Place.Group)
+        }
+        fun create() {
+            val group = Group(UUID.randomUUID().toString().take(8), "", emptySet())
+            editing = group.id
+            val wanted = data.configs.wanted()
+            go(Place.Group)
+            draft = wanted.limited(group, null, 15 * MINUTE to 60 * MINUTE, null).copy(focusCloses = wanted.focusCloses + group.id)
         }
 
         fun start(task: String?) {
@@ -161,8 +198,12 @@ class MainActivity : ComponentActivity() {
         }
         when (place) {
             Place.Today -> TodayScreen(
-                TodayState(fullDate(now, core.clock.zone), clockTime(now, core.clock.zone), tasks.filter { it.doneAt == null }, config.focusLength, standing),
-                TodayActions({ start(it.id) }, ::add, { go(Place.Tasks) }, { go(Place.Limits) }, { go(Place.Setup) }, { go(Place.Picker) }),
+                TodayState(
+                    fullDate(now, core.clock.zone), clockTime(now, core.clock.zone), tasks.filter { it.doneAt == null }, config.focusLength, standings, off,
+                ),
+                TodayActions(
+                    { start(it.id) }, ::add, { openTasks(false) }, { openTasks(true) }, { go(Place.Limits) }, { go(Place.Usage) }, { go(Place.Setup) }, { go(Place.Picker) },
+                ),
             )
             Place.Tasks -> TasksScreen(tasks, TaskActions(
                 back = ::back,
@@ -171,17 +212,44 @@ class MainActivity : ComponentActivity() {
                 first = { core.store.doFirst(it.id) },
                 change = { task -> core.store.changeTask(task.id) { it.copy(title = task.title, next = task.next, minutes = task.minutes) } },
                 remove = { core.store.removeTask(it.id) },
-            ))
+            ), typing)
             Place.Limits -> LimitsScreen(
-                LimitsState(standing, config, data.configs.wanted() != config, core.rules.passesLeft(config, data.history, now)),
-                LimitsActions({ place = Place.Today }, { go(Place.Social) }, { go(Place.Mornings) }, { go(Place.Setup) }),
+                LimitsState(standings, config, data.configs.wanted() != config, core.rules.passesLeft(config, data.history, now), off),
+                LimitsActions({ place = Place.Today }, { go(Place.Usage) }, ::edit, ::create, { go(Place.Mornings) }, { go(Place.Setup) }),
             )
-            Place.Social -> SocialEditor(config, data.configs.wanted(), ::back, { go(Place.Picker) }) { core.change(it); back() }
+            Place.Usage -> {
+                val groups = config.groups.filter { it.apps.isNotEmpty() }
+                val chosen = groups.firstOrNull { it.id == usageOf }
+                val week = remember(data, now / MINUTE, chosen) { usage(data.history, data.stops, core.rules.days(config), now, chosen?.apps) }
+                UsageScreen(
+                    UsageState(week, groups.map { it.id to it.name }, chosen?.id, config.dayStartHour, core.clock.zone),
+                    UsageActions({ usageOf = it }, { place = Place.Today }, { go(Place.Limits) }),
+                )
+            }
+            Place.Group -> {
+                val current = draft ?: data.configs.wanted()
+                GroupEditor(
+                    editing, config, current, onChange = { draft = it }, onBack = ::back, onPick = { go(Place.Picker) },
+                    onSave = {
+                        core.change(current.copy(groups = current.groups.map { it.copy(name = it.name.trim().ifEmpty { "Group" }) }))
+                        back()
+                    },
+                    onDelete = {
+                        core.change(data.configs.wanted().without(editing))
+                        back()
+                    }.takeIf { data.configs.wanted().groups.any { it.id != editing } && data.configs.wanted().groups.any { it.id == editing } },
+                )
+            }
             Place.Mornings -> MorningsEditor(config, data.configs.wanted(), ::back) { core.change(it); back() }
-            Place.Picker -> PickerScreen(config.apps(Config.SOCIAL), data.configs.wanted().apps(Config.SOCIAL)) { apps ->
-                val wanted = core.data.configs.wanted()
-                core.change(wanted.copy(groups = wanted.groups.map { if (it.id == Config.SOCIAL) it.copy(apps = apps) else it }))
-                back()
+            Place.Picker -> {
+                val current = draft ?: data.configs.wanted()
+                // Straight from Today or the first run, it is about the first group and applies at once.
+                val group = if (draft == null) current.groups.first().id else editing
+                PickerScreen(config.apps(group), current.apps(group)) { apps ->
+                    val changed = current.copy(groups = current.groups.map { if (it.id == group) it.copy(apps = apps) else it })
+                    if (draft == null) core.change(changed) else draft = changed
+                    back()
+                }
             }
             Place.Setup -> SetupScreen(setup.copy(stuck = setup.watching && off != null), SetupActions(
                 usage = { open(Settings.ACTION_USAGE_ACCESS_SETTINGS) },
@@ -209,7 +277,7 @@ class MainActivity : ComponentActivity() {
         }
         return Focusing(
             task ?: ANYTHING, next.orEmpty(), done, config.focusLength, clockTime(session.start, core.clock.zone), clockTime(reached, core.clock.zone),
-            config.apps(Config.SOCIAL).sorted(),
+            config.focusCloses.flatMap { config.apps(it) }.distinct().sorted(),
         )
     }
 
@@ -219,7 +287,7 @@ class MainActivity : ComponentActivity() {
         battery = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName),
         canBeGreyedOut = Build.VERSION.SDK_INT >= 33,
         samsung = Build.MANUFACTURER.equals("samsung", ignoreCase = true),
-        hasApps = config.apps(Config.SOCIAL).isNotEmpty(),
+        hasApps = config.groups.any { it.apps.isNotEmpty() },
     )
 
     private fun open(settings: String) = startActivity(Intent(settings))
@@ -229,23 +297,31 @@ class MainActivity : ComponentActivity() {
     private fun askForBattery() = startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", packageName, null)))
 }
 
-fun Core.standing(data: Data, now: Long): Standing {
+fun Core.standings(data: Data, now: Long): List<Standing> {
     val config = data.configs.at(now)
-    val group = config.groups.first { it.id == Config.SOCIAL }
-    val status = rules.group(group.id, config, data.history, now)
     val zone = clock.zone
-    return Standing(
-        name = group.name,
-        apps = group.apps.sorted(),
-        closed = status.closed != null,
-        line = when (val reason = status.closed) {
-            null -> if (status.passUntil != null) "open on a pass until ${clockTime(status.passUntil!!, zone)}" else "open"
-            is Reason.Break -> "opens at ${clockTime(reason.until, zone)}"
-            is Reason.Day -> "opens tomorrow"
-            is Reason.Gate -> "opens after ${minutes(minutesUp(reason.left))}"
-            Reason.Focus -> "closed until you stop"
-        },
-        countdown = (status.closed as? Reason.Break)?.let { countdown(it.until - now) },
-        dayLeft = status.dayLeft ?: 0,
-    )
+    return config.groups.map { group ->
+        val status = rules.group(group.id, config, data.history, now)
+        val reason = status.closed
+        // What is left today says most. Without a daily total, it is what is left before the next break.
+        val allow = (config.window(group.id) ?: config.visit(group.id))?.allow
+        Standing(
+            id = group.id,
+            name = group.name,
+            apps = group.apps.sorted(),
+            closed = reason != null,
+            line = when (reason) {
+                null -> if (status.passUntil != null) "open on a pass until ${clockTime(status.passUntil!!, zone)}" else "open"
+                is Reason.Break -> "opens at ${clockTime(reason.until, zone)}"
+                is Reason.Window -> "opens at ${clockTime(reason.until, zone)}"
+                is Reason.Day -> "opens tomorrow"
+                is Reason.Gate -> "opens after ${minutes(minutesUp(reason.left))}"
+                Reason.Focus -> "closed until you stop"
+            },
+            countdown = reason?.takeIf { it is Reason.Break || it is Reason.Window }?.until?.let { countdown(it - now) },
+            limits = config.describe(group.id),
+            left = status.dayLeft ?: allow?.let { minOf(it, status.left ?: it) },
+            leftOf = if (status.dayLeft != null) "left today" else "left for now",
+        )
+    }
 }

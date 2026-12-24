@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -12,6 +13,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
+import dev.kwabena.focus.rules.MINUTE
+import dev.kwabena.focus.rules.wanted
 import dev.kwabena.focus.watch.WatchService
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -43,6 +46,8 @@ class FlowTest {
     private fun see(text: String) = rule.onNodeWithText(text).assertIsDisplayed()
     private fun tap(text: String) = rule.onNodeWithText(text).performClick()
     private fun press(label: String) = rule.onNodeWithContentDescription(label).performClick()
+
+    private fun type(text: String) = rule.onNode(hasSetTextAction()).performTextInput(text)
 
     private fun add(title: String) {
         rule.onNode(hasSetTextAction()).performTextInput(title)
@@ -132,6 +137,65 @@ class FlowTest {
         see("Social opens as soon as the day does.")
         tap("Save")
         see("Your looser change starts at 04:00.")
+    }
+
+    @Test fun `a second group with a website in it`() {
+        press("Limits")
+        press("Add a group")
+        type("Video")
+        tap("15 min")
+        press("Less")
+        tap("+ daily total")
+        tap("Pick apps")
+        type("example.com")
+        press("example.com")
+        see("1 chosen")
+        tap("Done")
+        see("This is stricter, so it starts now.")
+        tap("Save")
+        see("Video")
+        see("10 min every hour, 45 a day")
+        val group = core.config.groups.last()
+        assertEquals(setOf("site:example.com"), group.apps)
+        assertTrue(group.id in core.config.focusCloses)
+
+        tap("Video")
+        tap("Delete this group")
+        see("Your looser change starts at 04:00.")
+        // It is still there today, and saving it again keeps it.
+        tap("Video")
+        tap("Save")
+        rule.onNodeWithText("Your looser change starts at 04:00.").assertDoesNotExist()
+    }
+
+    @Test fun `leaving the editor changes nothing`() {
+        val before = core.config
+        press("Limits")
+        press("Add a group")
+        type("Video")
+        press("Back")
+        assertEquals(before, core.data.configs.wanted())
+    }
+
+    @Test fun `plus on today is ready to type`() {
+        add("Kitchen")
+        press("Add a task")
+        rule.onNode(hasSetTextAction()).assertIsFocused()
+        add("Laundry")
+        see("Laundry")
+    }
+
+    @Test fun `usage follows the group that is picked`() {
+        val config = core.config
+        core.store.reset(config.copy(groups = listOf(config.groups[0].copy(apps = setOf(LOOPS)))))
+        val now = core.clock.now()
+        for ((app, long) in listOf(LOOPS to 12L, MAPS to 5L)) core.store.endUse(core.store.startUse(app, now - long * MINUTE), now)
+        press("Usage")
+        see("5 min")
+        tap("Social")
+        rule.onNodeWithText("5 min").assertDoesNotExist()
+        press("Today")
+        see("What is one\nsmall thing?")
     }
 
     @Test fun `back always ends up at today`() {

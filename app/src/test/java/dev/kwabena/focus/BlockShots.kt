@@ -38,6 +38,7 @@ class BlockShots {
     private fun take(name: String, state: Blocked) = shot(name) { BlockScreen(state, actions) }
 
     @Test fun limit() = take("block-limit", blocked)
+    @Test fun window() = take("block-window", blocked.copy(app = "Tube", group = "Video", reason = Reason.Window(at(11, 14)), opensAt = "11:14", visit = null, window = 15 * MINUTE to 60 * MINUTE))
     @Test fun day() = take("block-day", blocked.copy(reason = Reason.Day(at(4, 0, day = 23)), dayLeft = 0, passesLeft = 0))
     @Test fun focus() = take("block-focus", blocked.copy(reason = Reason.Focus, focused = 3 * MINUTE + 18 * SECOND, focusTask = tasks[0]))
     @Test fun open() = take("block-open", blocked.copy(reason = null, opensAt = null))

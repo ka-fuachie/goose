@@ -34,8 +34,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kwabena.focus.data.Task
 
-/** Where Social stands, for the card on Today and on Limits. */
+/** Where a group stands, for the cards on Today and on Limits. */
 data class Standing(
+    val id: String,
     val name: String,
     val apps: List<String>,
     val closed: Boolean,
@@ -43,18 +44,32 @@ data class Standing(
     val line: String,
     /** Time until it opens, while it is counting down. */
     val countdown: String?,
-    val dayLeft: Long,
+    /** "5 min on, 5 off, 45 a day" */
+    val limits: String,
+    /** Null when nothing runs out. */
+    val left: Long?,
+    /** "left today" */
+    val leftOf: String,
+)
+
+data class TodayState(
+    val date: String,
+    val time: String,
+    val tasks: List<Task>,
+    val length: Long,
+    val standings: List<Standing>,
     /** Set when nothing is being blocked: why, in a few words. */
     val off: String? = null,
 )
-
-data class TodayState(val date: String, val time: String, val tasks: List<Task>, val length: Long, val standing: Standing)
 
 class TodayActions(
     val start: (Task) -> Unit,
     val add: (String) -> Unit,
     val tasks: () -> Unit,
+    /** Opens the list, ready to type another. */
+    val another: () -> Unit,
     val limits: () -> Unit,
+    val usage: () -> Unit,
     val setup: () -> Unit,
     val pick: () -> Unit,
 )
@@ -72,7 +87,10 @@ fun TodayScreen(state: TodayState, actions: TodayActions) = Page {
         if (first != null) {
             Row(Modifier.fillMaxWidth().padding(top = 22.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Muted(if (later.isEmpty()) "Nothing after this" else "Later")
-                Box(Modifier.tap(onTap = actions.tasks).heightIn(min = 44.dp).padding(start = 20.dp), Alignment.Center) { Muted("Edit") }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.tap(onTap = actions.tasks).heightIn(min = 44.dp).padding(horizontal = 12.dp), Alignment.Center) { Muted("Edit") }
+                    if (state.tasks.size < MOST_TASKS) IconButton(Glyph.Plus, "Add a task", actions.another, Modifier.offset(x = 12.dp), size = 20.dp)
+                }
             }
         }
         later.take(3).forEach { task ->
@@ -85,13 +103,13 @@ fun TodayScreen(state: TodayState, actions: TodayActions) = Page {
             }
         }
     }
-    val standing = state.standing
+    val used = state.standings.filter { it.apps.isNotEmpty() }
     when {
-        standing.off != null -> Prompt("Blocking is off", standing.off, "Turn on", actions.setup)
-        standing.apps.isEmpty() -> Prompt("Nothing is limited yet", "Pick the apps that drain you", "Pick", actions.pick)
-        else -> StandingCard(standing, actions.limits)
+        state.off != null -> Prompt("Blocking is off", state.off, "Turn on", actions.setup)
+        used.isEmpty() -> Prompt("Nothing is limited yet", "Pick the apps that drain you", "Pick", actions.pick)
+        else -> StandingCard(used.sortedByDescending { it.closed }.take(3), actions.limits)
     }
-    Nav(today = true, onToday = {}, onLimits = actions.limits)
+    Nav(Tab.Today, {}, actions.limits, actions.usage)
 }
 
 @Composable
@@ -114,20 +132,27 @@ private fun Empty(onAdd: (String) -> Unit) {
 }
 
 @Composable
-private fun StandingCard(standing: Standing, onTap: () -> Unit) {
-    Row(
-        Modifier.tap(onTap = onTap).fillMaxWidth().card().padding(horizontal = 16.dp, vertical = 15.dp),
-        Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
-    ) {
-        AppStack(standing.apps, 32.dp, ring = Ink.CardEnd)
-        Column(Modifier.weight(1f)) {
-            Strong(standing.name)
-            Muted(standing.line)
+private fun StandingCard(standings: List<Standing>, onTap: () -> Unit) {
+    Column(Modifier.tap(onTap = onTap).fillMaxWidth().card().padding(horizontal = 16.dp, vertical = 3.dp)) {
+        standings.forEachIndexed { index, standing ->
+            if (index > 0) Rule()
+            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                AppStack(standing.apps, 32.dp, ring = Ink.CardEnd)
+                Column(Modifier.weight(1f)) {
+                    Strong(standing.name, lines = 1)
+                    Muted(standing.line)
+                }
+                Left(standing)
+            }
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Strong("${minutesUp(standing.dayLeft)} min")
-            Muted("left today")
-        }
+    }
+}
+
+@Composable
+fun Left(standing: Standing) {
+    if (standing.left != null) Column(horizontalAlignment = Alignment.End) {
+        Strong("${minutesUp(standing.left)} min")
+        Muted(standing.leftOf)
     }
 }
 
@@ -142,11 +167,16 @@ private fun Prompt(title: String, line: String, button: String, onTap: () -> Uni
     }
 }
 
+enum class Tab { Today, Limits, Usage }
+
 @Composable
-fun Nav(today: Boolean, onToday: () -> Unit, onLimits: () -> Unit) {
+fun Nav(on: Tab, onToday: () -> Unit, onLimits: () -> Unit, onUsage: () -> Unit) {
+    @Composable
+    fun one(tab: Tab, glyph: Glyph, onTap: () -> Unit) = IconButton(glyph, tab.name, onTap, color = if (tab == on) Ink.Text else Ink.Muted)
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.SpaceEvenly) {
-        IconButton(Glyph.Today, "Today", onToday, color = if (today) Ink.Text else Ink.Muted)
-        IconButton(Glyph.Lock, "Limits", onLimits, color = if (today) Ink.Muted else Ink.Text)
+        one(Tab.Today, Glyph.Today, onToday)
+        one(Tab.Limits, Glyph.Lock, onLimits)
+        one(Tab.Usage, Glyph.Usage, onUsage)
     }
 }
 
@@ -164,7 +194,7 @@ class TaskActions(
 const val MOST_TASKS = 3
 
 @Composable
-fun TasksScreen(tasks: List<Task>, actions: TaskActions) = Page(Modifier.imePadding()) {
+fun TasksScreen(tasks: List<Task>, actions: TaskActions, typing: Boolean = false) = Page(Modifier.imePadding()) {
     val open = tasks.filter { it.doneAt == null }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     IconButton(Glyph.Back, "Back", actions.back, Modifier.offset(x = (-12).dp), Ink.Muted)
@@ -178,7 +208,7 @@ fun TasksScreen(tasks: List<Task>, actions: TaskActions) = Page(Modifier.imePadd
         if (tasks.isNotEmpty()) Rule()
         if (open.size >= MOST_TASKS) Note("Three is plenty. Finish one to add another.", Modifier.padding(top = 18.dp))
     }
-    if (open.size < MOST_TASKS) AddBox("Add a task", actions.add, Modifier.padding(top = 12.dp))
+    if (open.size < MOST_TASKS) AddBox("Add a task", actions.add, Modifier.padding(top = 12.dp), typing)
 }
 
 @Composable

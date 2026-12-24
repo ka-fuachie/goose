@@ -30,6 +30,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -263,9 +266,11 @@ fun Entry(value: String, onChange: (String) -> Unit, hint: String, modifier: Mod
     }
 }
 
-/** A one line box that adds something. */
+/** A one line box that adds something. With [typing] the keyboard is up from the start. */
 @Composable
-fun AddBox(hint: String, onAdd: (String) -> Unit, modifier: Modifier = Modifier) {
+fun AddBox(hint: String, onAdd: (String) -> Unit, modifier: Modifier = Modifier, typing: Boolean = false) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (typing) focus.requestFocus() }
     var text by rememberSaveable { mutableStateOf("") }
     fun add() {
         if (text.isBlank()) return
@@ -273,7 +278,7 @@ fun AddBox(hint: String, onAdd: (String) -> Unit, modifier: Modifier = Modifier)
         text = ""
     }
     Row(modifier.fillMaxWidth().card(14.dp).padding(start = 16.dp, end = 4.dp).heightIn(min = 50.dp), verticalAlignment = Alignment.CenterVertically) {
-        Entry(text, { text = it }, hint, Modifier.weight(1f), onDone = ::add)
+        Entry(text, { text = it }, hint, Modifier.weight(1f).focusRequester(focus), onDone = ::add)
         IconButton(Glyph.Plus, "Add", ::add, color = if (text.isBlank()) Ink.Muted else Ink.Text, size = 20.dp)
     }
 }
