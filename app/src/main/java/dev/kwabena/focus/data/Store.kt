@@ -85,7 +85,7 @@ class Store(context: Context, now: Long, name: String? = "focus.db", private val
                 Task(getString(0), getString(1), getString(2), getInt(3), stringOrNull(4), getInt(5), longOrNull(6))
             },
             stops = db.all("SELECT app, start FROM stop WHERE start > ? ORDER BY start", from) { Stop(getString(0), getLong(1)) },
-            edits = db.all("SELECT start, before, after, waits, closed, closed_at FROM edit ORDER BY start DESC LIMIT $EDITS") {
+            edits = db.all("SELECT start, before, after, waits, closed, closed_at FROM edit ORDER BY start DESC, rowid DESC LIMIT $EDITS") {
                 Edit(
                     getLong(0), configFromJson(getString(1)), configFromJson(getString(2)), getInt(3) == 1,
                     longOrNull(5)?.let { Stop(getString(4), it) },
