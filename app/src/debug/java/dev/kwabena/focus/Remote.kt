@@ -67,6 +67,6 @@ class Remote : BroadcastReceiver() {
         }
         val app = intent.getStringExtra("app").orEmpty()
         val used = core.data.history.uses.groupBy { it.app }.mapValues { (_, uses) -> uses.sumOf { it.span.length } / SECOND }
-        resultData = "on=${WatchService.isOn(context)} closed=${core.status(app)?.closed} left=${core.status(app)?.left?.div(SECOND)} used=$used stops=${core.data.stops.size}"
+        resultData = "on=${WatchService.isOn(context)} closed=${core.status(app)?.closed} left=${core.status(app)?.left?.div(SECOND)} open=${core.config.opener(app)?.id} used=$used stops=${core.data.stops.size}"
     }
 }

@@ -128,9 +128,11 @@ fi
 if part rest; then
 echo "everything but some"
 APPS=com.android.vending fresh --es others "'*'" --es open $ONE --ei window 15 --ei length 600 --ei visit 300
-# The star has its own quotes, or the phone would make file names of it.
-# Starting again adds what is always open, like the phone.
-sh_ run-as $APP kill -9 "$(sh_ pidof $APP)"; sleep 5; until_ 'state | grep -q "on=true"' 10
+# (The star has its own quotes, or the phone would make file names of it.)
+# Starting again adds what is always open, and installing it over itself is how an update does that.
+adb install -r "${DEBUG:-app/build/outputs/apk/debug/app-debug.apk}" >/dev/null
+check "Settings is kept open after an update" 'until_ "state com.android.settings | grep -q open=essentials" 20'
+until_ 'sh_ dumpsys accessibility | grep -q "Bound services:{Service"' 20
 open_ $TWO
 check "an app nobody picked closes" 'until_ "state $TWO | grep -q closed=Window" 30 && until_ blocked 5'
 open_ $ONE; sleep 3
