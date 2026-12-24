@@ -3,7 +3,7 @@ name: build
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "images/**", "scripts/**", ".github/workflows/phone.yml"]
+    paths-ignore: ["**.md", "images/**", "scripts/**", "server/**", ".github/workflows/server.yml", ".github/workflows/phone.yml"]
   workflow_dispatch:
 
 permissions:
