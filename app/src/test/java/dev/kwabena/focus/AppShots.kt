@@ -100,7 +100,7 @@ LimitsScreen(LimitsState(listOf(standing.copy(apps = social + listOf("Tube", "Ne
         ChangesScreen(
             listOf(
                 "Thursday 24 December" to listOf(
-                    Change("10:41", differences(withVideo, withVideo.limited(withVideo.groups[0], 5 * MINUTE to 5 * MINUTE, null, 60 * MINUTE)) { it }, "3 minutes after Loops closed. Looser, so it started at 04:00"),
+                    Change("10:41", differences(withVideo, withVideo.limited(withVideo.groups[0], 5 * MINUTE to 5 * MINUTE, null, 60 * MINUTE)) { it }, "3 minutes after Loops closed. The looser part starts at 04:00"),
                     Change("09:12", listOf("Used a pass"), ""),
                 ),
                 "Wednesday 23 December" to listOf(Change("21:30", differences(config, withRest.change("social") { it.copy(apps = it.apps + "Tube") }) { it }, "")),

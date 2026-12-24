@@ -259,7 +259,7 @@ class MainActivity : ComponentActivity() {
                 )
             }
             Place.Mornings -> MorningsEditor(config, data.configs.wanted(), ::back) { core.change(it); back() }
-            Place.Changes -> ChangesScreen(core.changes(data, LocalApps.current::name), ::back)
+            Place.Changes -> ChangesScreen(core.changes(data, now, LocalApps.current::name), ::back)
             Place.Picker -> {
                 val current = draft ?: data.configs.wanted()
                 // Straight from Today or the first run, it is about the first group and applies at once.
@@ -365,14 +365,14 @@ private fun Core.changesNote(data: Data, now: Long): String {
 }
 
 /** Changes and passes, by day, the latest first. */
-private fun Core.changes(data: Data, name: (String) -> String): List<Pair<String, List<Change>>> {
+private fun Core.changes(data: Data, now: Long, name: (String) -> String): List<Pair<String, List<Change>>> {
     val zone = clock.zone
     val edits = data.edits.map { edit ->
         val after = edit.stop?.let {
             val ago = (edit.time - it.time) / MINUTE
             "${if (ago == 0L) "Right" else minutes(ago)} after ${name(it.app)} closed"
         }
-        val start = if (edit.waits) "Looser, so it started at 04:00" else null
+        val start = if (!edit.waits) null else if (rules.days(edit.after).next(edit.time) > now) "The looser part starts at 04:00" else "The looser part started at 04:00"
         edit.time to Change(clockTime(edit.time, zone), differences(edit.before, edit.after, name), listOfNotNull(after, start).joinToString(". "))
     }.filter { it.second.lines.isNotEmpty() }
     val passes = data.history.passes.map { it.start to Change(clockTime(it.start, zone), listOf("Used a pass"), "") }

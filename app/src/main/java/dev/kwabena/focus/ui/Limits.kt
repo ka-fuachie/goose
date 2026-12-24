@@ -45,12 +45,16 @@ private fun every(length: Long) = when {
     else -> "$length min"
 }
 
+/** Each kind of limit in words, or null. */
+fun Config.limitWords(group: String): List<String?> = listOf(
+    visit(group)?.let { "${whole(it.allow)} min on, ${whole((it.back as Back.Break).away)} off" },
+    window(group)?.let { "${whole(it.allow)} min every ${every(whole((it.back as Back.Window).length))}" },
+    day(group)?.let { "${whole(it.allow)} min a day" },
+)
+
 /** 5 min on, 5 off, 45 a day */
 fun Config.describe(group: String): String {
-    val parts = listOfNotNull(
-        visit(group)?.let { "${whole(it.allow)} min on, ${whole((it.back as Back.Break).away)} off" },
-        window(group)?.let { "${whole(it.allow)} min every ${every(whole((it.back as Back.Window).length))}" },
-    )
+    val parts = limitWords(group).dropLast(1).filterNotNull()
     val day = day(group)?.let { whole(it.allow) }
     return when {
         day != null -> (parts + if (parts.isEmpty()) "$day min a day" else "$day a day").joinToString()

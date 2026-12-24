@@ -35,8 +35,14 @@ fun differences(before: Config, after: Config, name: (String) -> String): List<S
             if (more.isNotEmpty()) add("${group.name}: $plus $more")
             if (less.isNotEmpty()) add("${group.name}: $minus $less")
         }
-        fun limits(config: Config) = config.limits.filter { it.closes == id }.map { it.allow to it.back }
-        if (limits(before) != limits(after) && group.kind != Kind.Open) add("${group.name}: ${before.describe(id)} → ${after.describe(id)}")
+        val then = before.limitWords(id)
+        val now = after.limitWords(id)
+        for ((old, new) in then.zip(now)) when {
+            old == new -> Unit
+            old == null -> add("${group.name}: added $new")
+            new == null -> add("${group.name}: no more $old")
+            else -> add("${group.name}: $old → $new")
+        }
         if ((id in before.focusCloses) != (id in after.focusCloses)) add("${group.name}: ${if (id in after.focusCloses) "closes" else "stays open"} while you focus")
         if ((id in before.gate.closes) != (id in after.gate.closes)) add("${group.name}: ${if (id in after.gate.closes) "waits" else "no longer waits"} for the morning focus")
     }

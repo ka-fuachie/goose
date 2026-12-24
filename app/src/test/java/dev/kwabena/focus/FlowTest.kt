@@ -231,8 +231,8 @@ class FlowTest {
         press("More")
         tap("Save")
         rule.onNodeWithText("Changes").performScrollTo().performClick()
-        see("Social: 5 min on, 5 off, 45 a day → 5 min on, 5 off, 50 a day")
-        see("3 minutes after loops closed. Looser, so it started at 04:00")
+        see("Social: 45 min a day → 50 min a day")
+        see("3 minutes after loops closed. The looser part starts at 04:00")
         press("Back")
         see("Around it")
     }
