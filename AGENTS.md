@@ -52,6 +52,8 @@ The latest pictures are on the `screens` branch.
 
 Only when the owner asks. Push a tag like `v0.2.0`, or start the `release` workflow with the tag if you cannot push tags.
 
+They are signed with the owner's key from the repo's secrets (`scripts/sign.sh`). Do not remove `app/debug.keystore`: it is what lets phones with v0.3.0 or older update.
+
 ## Commits
 
 Small ones, one change each, in the form `:sparkles: add the app picker`. Emoji from [gitmoji](https://gitmoji.dev).
