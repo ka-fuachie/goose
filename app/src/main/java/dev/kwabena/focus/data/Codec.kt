@@ -2,6 +2,7 @@ package dev.kwabena.focus.data
 
 import dev.kwabena.focus.rules.Back
 import dev.kwabena.focus.rules.Config
+import dev.kwabena.focus.rules.Dated
 import dev.kwabena.focus.rules.Gate
 import dev.kwabena.focus.rules.Group
 import dev.kwabena.focus.rules.Limit
@@ -10,7 +11,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Settings are saved whole, as one JSON document for each moment they changed. */
-fun Config.toJson(): String = JSONObject()
+fun Config.toJson(): String = json().toString()
+
+private fun Config.json(): JSONObject = JSONObject()
     .put("groups", JSONArray(groups.map { group ->
         JSONObject().put("id", group.id).put("name", group.name).put("apps", JSONArray(group.apps.sorted())).apply {
             if (group.groups.isNotEmpty()) put("groups", JSONArray(group.groups.sorted()))
@@ -37,7 +40,11 @@ fun Config.toJson(): String = JSONObject()
     .put("focusCloses", JSONArray(focusCloses.sorted()))
     .put("focusLength", focusLength)
     .put("dayStartHour", dayStartHour)
-    .toString()
+
+/** The settings now and later, the way devices send them to each other. */
+fun List<Dated>.toBody(): JSONObject = JSONObject().put("list", JSONArray(map { JSONObject().put("from", it.from).put("config", it.config.json()) }))
+
+fun datedFrom(body: JSONObject): List<Dated> = body.getJSONArray("list").objects { Dated(getLong("from"), configFromJson(getJSONObject("config").toString())) }
 
 fun configFromJson(text: String): Config = JSONObject(text).run {
     Config(

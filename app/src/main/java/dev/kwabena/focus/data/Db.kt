@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /** Every row has a random id and the device it came from, so two devices can later join their histories. */
-class Db(context: Context, name: String?) : SQLiteOpenHelper(context, name, null, 3) {
+class Db(context: Context, name: String?) : SQLiteOpenHelper(context, name, null, 4) {
     override fun onConfigure(db: SQLiteDatabase) {
         db.enableWriteAheadLogging()
     }
@@ -16,6 +16,7 @@ class Db(context: Context, name: String?) : SQLiteOpenHelper(context, name, null
     override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) {
         if (from < 2) db.execSQL(STOP)
         if (from < 3) db.execSQL(EDIT)
+        if (from < 4) SHARED.forEach(db::execSQL)
     }
 
     private companion object {
@@ -25,6 +26,13 @@ class Db(context: Context, name: String?) : SQLiteOpenHelper(context, name, null
         /** Each time the settings were changed: what was asked for before and after, and what had just been closed. */
         const val EDIT = "CREATE TABLE edit (id TEXT PRIMARY KEY, device TEXT NOT NULL, start INTEGER NOT NULL, before TEXT NOT NULL, after TEXT NOT NULL, " +
             "waits INTEGER NOT NULL, closed TEXT, closed_at INTEGER)"
+
+        val SHARED = listOf(
+            // What other devices do not know yet. A row that changes again gets another number.
+            "CREATE TABLE unsent (n INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, UNIQUE (kind, id) ON CONFLICT REPLACE)",
+            // Apps on each device, and the icon by its hash. The id starts with the device's.
+            "CREATE TABLE app (id TEXT PRIMARY KEY, device TEXT NOT NULL, name TEXT NOT NULL, icon TEXT)",
+        )
 
         val SCHEMA = listOf(
             "CREATE TABLE used (id TEXT PRIMARY KEY, device TEXT NOT NULL, app TEXT NOT NULL, start INTEGER NOT NULL, stop INTEGER NOT NULL)",
@@ -38,7 +46,7 @@ class Db(context: Context, name: String?) : SQLiteOpenHelper(context, name, null
             "CREATE TABLE note (name TEXT PRIMARY KEY, value TEXT NOT NULL)",
             STOP,
             EDIT,
-        )
+        ) + SHARED
     }
 }
 

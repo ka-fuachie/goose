@@ -41,6 +41,13 @@ class Clock(private val phone: PhoneTime, saved: Anchor?, private val save: (Anc
         return anchor.offset + phone.elapsed
     }
 
+    /** Another clock, that nobody here can change, says it is [time]. It counts for more than one that was set by hand. */
+    fun agree(time: Long) {
+        if (phone.automatic || kotlin.math.abs(time - now()) <= FAR) return
+        anchor = Anchor(phone.boot, time - phone.elapsed, anchor.zone)
+        save(anchor)
+    }
+
     val zone: ZoneId
         get() {
             follow()
@@ -55,5 +62,6 @@ class Clock(private val phone: PhoneTime, saved: Anchor?, private val save: (Anc
 
     private companion object {
         const val DRIFT = 2_000L
+        const val FAR = 5_000L
     }
 }

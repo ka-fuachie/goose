@@ -39,7 +39,7 @@ fun testConfig(gate: Boolean = false) = Config.first(setOf(LOOPS, CHIRP)).let { 
 /** Writes at once and to memory, unless [name] is given. */
 fun testCore(time: FakeTime, config: Config? = testConfig(), name: String? = null): Core {
     val clock = Clock(time, null) {}
-    val store = Store(context, clock.now(), name) { it.run() }
+    val store = Store(context, clock.now(), name, { it.run() }, { it.run() })
     if (config != null) store.reset(config)
     return Core(store, clock)
 }
