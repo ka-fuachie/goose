@@ -1,6 +1,8 @@
 name: mac
 
 on:
+  push:
+    branches: [mac]
   workflow_dispatch:
 
 permissions:
