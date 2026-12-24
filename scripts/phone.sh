@@ -136,6 +136,8 @@ go https://www.iana.org; sleep 8
 check "other websites are not counted" '[ "$(site)" = 0 ]'
 go https://example.com; until_ '[ "$(site)" -ge 3 ]' 20; shot site
 check "a chosen website is counted" '[ "$(site)" -ge 3 ]'
+sh_ input swipe 540 1700 540 700 200; sleep 1; BEFORE=$(site); sleep 4; shot site-scrolled
+check "also with the address bar scrolled away" '[ "$(site)" -gt "$BEFORE" ]'
 go https://www.iana.org; sleep 4; BEFORE=$(site); sleep 6
 check "counting stops on another page ($BEFORE s)" '[ "$(site)" = "$BEFORE" ]'
 go https://example.com
@@ -146,10 +148,13 @@ COUNT=$(adb logcat -d -s Watch:I | grep -c "turn away"); sleep 8
 check "the page is left alone after that" '[ "$(adb logcat -d -s Watch:I | grep -c "turn away")" = "$COUNT" ]'
 go https://example.com; sleep 6; shot site-again
 check "opening it again is turned away too" '[ "$(adb logcat -d -s Watch:I | grep -c "turn away")" -gt "$COUNT" ]'
+sh_ input tap 910 1944; sleep 5; shot site-start
+check "start on the page starts focus" 'state $SITE | grep -q closed=Focus && in_app $APP'
+ask --es do stop >/dev/null; go https://www.iana.org; sleep 4
 sh_ input keycombination 113 48; sleep 5; shot new-tab
 COUNT=$(adb logcat -d -s Watch:I | grep -c "turn away"); sleep 4
 check "a new tab is fine" '[ "$(adb logcat -d -s Watch:I | grep -c "turn away")" = "$COUNT" ]'
-adb logcat -d -s Watch:D | grep "bar " | uniq -f 6 | tail -25
+adb logcat -d -s Watch:D | grep "bar " | uniq -f 7 | tail -25
 home
 fi
 
