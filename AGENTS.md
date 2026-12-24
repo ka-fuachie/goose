@@ -4,21 +4,24 @@ Read the [spec](https://claude.ai/artifact/YVjooTNFmbh8RNWEi6Urge) before changi
 
 ## Where things go
 
-- `rules` answers one question: is this app open, until when, and why. It must not know about Android. Every rule has a test there.
+- `rules` answers one question: is this app open, until when, and why. It must not know about Android. Every rule has a test there. `Usage.kt` adds the same history up for the Usage screen.
 - `app/.../data` keeps what happened. Time left is always worked out from that, never stored.
 - `app/.../watch` sees what is on screen. `Watcher` decides, `WatchService` talks to Android.
+- `app/.../page` is the block screen as a web page, served to the phone's own browsers and nothing else.
 - `app/.../ui` holds the screens. Each one takes plain data and callbacks, so it can be drawn in a test.
 
 ## Things that are easy to break
 
 - Get the time from `core.clock`, not from the system. It ignores a clock changed by hand.
 - Change settings through `core.change`. It makes looser changes wait until 04:00.
+- A website is recorded as its app when it has one (`Sites.kt`), and otherwise as `site:example.com`.
+- Android keeps an old copy of the address bar. `Browsers.kt` has to ask for a fresh one.
 - The block screen is a normal activity and not something drawn over everything. Anything drawn by an accessibility service sits above incoming calls and alarms.
 - Do not change `applicationId`. Android would treat it as a new app and the history would be gone.
 
 ## Look
 
-- One serif headline on each screen, Geist for the rest, dots only for time that is running.
+- One serif headline on each screen, Geist for the rest, dots only for time that is running. They are a full 5 by 7 grid (`DotFont.kt`), not a font.
 - Coral only for what is running now. App icons bring the colour.
 - The ruler belongs to focus and nowhere else.
 - Icon buttons where the meaning is clear.

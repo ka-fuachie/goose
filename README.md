@@ -1,6 +1,8 @@
 # Goose
 
-A personal focus app for Android. It closes draining apps after a few minutes and makes starting a task one tap.
+A personal focus app for Android. It closes draining apps and websites after a few minutes and makes starting a task one tap.
+
+Websites are closed in browsers whose address bar it knows: Chrome is tested, and Samsung Internet, Firefox, Edge, Brave, Opera and DuckDuckGo should work.
 
 The name is a placeholder. It lives in `app/src/main/res/values/strings.xml` and nowhere else.
 
