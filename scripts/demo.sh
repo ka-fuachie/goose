@@ -30,11 +30,11 @@ press() {
     adb exec-out cat /sdcard/view.xml | python3 -c '
 import re, sys, xml.etree.ElementTree as tree
 want = sys.argv[1]
-for node in tree.fromstring(sys.stdin.read()).iter("node"):
-    if (want == "@" and "EditText" in node.get("class")) or want in (node.get("text"), node.get("content-desc")):
-        a, b, c, d = map(int, re.findall(r"\d+", node.get("bounds")))
-        print((a + c) // 2, (b + d) // 2)
-        break
+nodes = list(tree.fromstring(sys.stdin.read()).iter("node"))
+found = [n for n in nodes if want == "@" and "EditText" in n.get("class")] + [n for n in nodes if n.get("content-desc") == want] + [n for n in nodes if n.get("text") == want]
+if found:
+    a, b, c, d = map(int, re.findall(r"\d+", found[0].get("bounds")))
+    print((a + c) // 2, (b + d) // 2)
 ' "$1" > "$place"
     [ -s "$place" ] || { echo "cannot find $1"; adb exec-out screencap -p > "$OUT/lost.png"; }
   fi
@@ -81,7 +81,7 @@ group() {
   press "Add a group"
   press "@"; type_ "News"
   press "Pick apps" 3
-  press "@"; type_ $SITE; press $SITE; shot demo-picker
+  press "@"; type_ $SITE; press $SITE 2; shot demo-picker
   press "Done"
   press "15 min"; press "Less"; shot demo-group
   press "Save" 2; shot demo-limits
@@ -100,8 +100,8 @@ key KEYCODE_HOME 3
 record site 110
 sleep 1; go https://$SITE; sleep 12; shot demo-site-warning
 for _ in 1 2 3 4; do sh_ input swipe 540 1500 540 900 600; sleep 2; done
-sleep 52; shot demo-site-closed
-sleep 5; sh_ input tap 910 1944; sleep 8; shot demo-site-start
+sleep 57; shot demo-site-closed
+sleep 2; sh_ input tap 910 1944; sleep 8; shot demo-site-start
 sleep 4
 save site
 adb logcat -d -s Watch:I | tail -5
