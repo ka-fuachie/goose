@@ -10,10 +10,21 @@ Read the [spec](https://claude.ai/artifact/YVjooTNFmbh8RNWEi6Urge) before changi
 - `app/.../page` is the block screen as a web page, served to the phone's own browsers and nothing else.
 - `app/.../ui` holds the screens. Each one takes plain data and callbacks, so it can be drawn in a test.
 
+## Since the spec
+
+The spec is about the first version. After it came groups of any number, and these rules about them:
+
+- A group is `Picked`, `Everything` (its picks are the exceptions) or `Open` (never closed, and it wins over every other group). It can hold other groups.
+- The phone, the clock and Settings are always in Essentials.
+- A group made today can be changed freely until 04:00. An app can be kept open at once if it is new on the phone, or if nothing closed it this morning. Everything else that is looser waits.
+- `edit` keeps every change, with what had been closed just before it.
+
 ## Things that are easy to break
 
 - Get the time from `core.clock`, not from the system. It ignores a clock changed by hand.
 - Change settings through `core.change`. It makes looser changes wait until 04:00.
+- A group that is left out of another works the other way round: adding to it is looser. `Changes.kt` works that out app by app.
+- Only apps with an icon to open them count. Without that, a group with everything in it would close the screen of a phone call.
 - A website is recorded as its app when it has one (`Sites.kt`), and otherwise as `site:example.com`.
 - Android keeps an old copy of the address bar. `Browsers.kt` has to ask for a fresh one.
 - The block screen is a normal activity and not something drawn over everything. Anything drawn by an accessibility service sits above incoming calls and alarms.
