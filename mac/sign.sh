@@ -55,7 +55,7 @@ security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k here $CHAI
 BEFORE=$(security list-keychains -d user | tr -d '"')
 security list-keychains -d user -s $CHAIN $BEFORE
 # Another certificate would make macOS forget what Goose may do.
-[ ! -f cert.txt ] || [ "$(cat cert.txt)" = "$CERT" ] || { echo "The certificate came out as $CERT, and not as before"; exit 1; }
+[ -n "${TEST_KEY:-}" ] || [ "$(cat cert.txt)" = "$CERT" ] || { echo "The certificate came out as $CERT, and not as before"; exit 1; }
 RULE="identifier \"$ID\" and certificate leaf = H\"$CERT\""
 codesign --force --timestamp=none --sign "$CERT" --identifier $ID -r="designated => $RULE" $APP
 security list-keychains -d user -s $BEFORE

@@ -43,7 +43,7 @@ jobs:
         run: |
           openssl req -x509 -newkey rsa:4096 -sha256 -nodes -days 100 -subj "/CN=Goose" -keyout /tmp/key.pem -out /tmp/cert.pem 2>/dev/null
           openssl pkcs12 -export -name goose -inkey /tmp/key.pem -in /tmp/cert.pem -out /tmp/goose.p12 -passout pass:test
-          SIGNING_KEY=$(base64 -i /tmp/goose.p12) SIGNING_PASSWORD=test bash -x mac/sign.sh 2> mac/build/sign.log || { grep -v SIGNING_KEY mac/build/sign.log | cut -c1-300; exit 1; }
+          SIGNING_KEY=$(base64 -i /tmp/goose.p12) SIGNING_PASSWORD=test TEST_KEY=1 bash -x mac/sign.sh 2> mac/build/sign.log || { grep -v SIGNING_KEY mac/build/sign.log | cut -c1-300; exit 1; }
       - run: mac/check.sh 2> mac/build/check.log
         if: success() || failure()
         timeout-minutes: 10
