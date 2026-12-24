@@ -196,6 +196,7 @@ echo "screens"
 sleep 5; open_ $APP
 check "the app opens" 'until_ "in_app $APP" 20'
 sleep 5; check "and stays open" 'in_app $APP'; shot today
+adb logcat -d -v time | grep -E "Watch  |ActivityTaskManager: (START|Displayed|Force|moveTask)|am_proc_died|has died|Killing|wm_task_moved|NexusLauncher.*(crash|died)" | tail -45 | cut -c1-230
 if sh_ pm list packages | grep -qx "package:$CODE"; then
   open_ $CODE; sleep 4; shot release-setup
   check "the release build opens on first run" 'in_app $CODE'
