@@ -10,6 +10,7 @@ final class Goose: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var home: NSWindow?
     private var wall: NSWindow?
     private var shownAt = Date.distantPast
+    private var elsewhere: Any?
 
     static func main() {
         let words = CommandLine.arguments
@@ -82,7 +83,11 @@ final class Goose: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func show(wall app: String?) {
         wall?.close()
         wall = nil
+        if let elsewhere { NSEvent.removeMonitor(elsewhere) }
+        elsewhere = nil
         guard let app else { return }
+        // The app behind it can be in front already as far as macOS is concerned, so a click there is all there is to go by.
+        elsewhere = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] _ in MainActor.assumeIsolated { self?.show(wall: nil) } }
         let window = window(WallView(app: app) { [weak self] in self?.show(wall: nil) }, NSSize(width: 860, height: 640))
         window.styleMask.remove([.resizable, .miniaturizable])
         for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { window.standardWindowButton(button)?.isHidden = true }
