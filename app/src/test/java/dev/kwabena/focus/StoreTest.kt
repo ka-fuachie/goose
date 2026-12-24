@@ -7,6 +7,9 @@ import dev.kwabena.focus.rules.Use
 import dev.kwabena.focus.rules.Span
 import dev.kwabena.focus.rules.Group
 import dev.kwabena.focus.data.Clock
+import dev.kwabena.focus.desk.Json
+import dev.kwabena.focus.desk.configFrom
+import dev.kwabena.focus.desk.toBody
 import dev.kwabena.focus.data.toJson
 import dev.kwabena.focus.rules.Config
 import dev.kwabena.focus.rules.MINUTE
@@ -50,6 +53,16 @@ class StoreTest {
 
         assertEquals(core.data, reopened())
         assertEquals(6 * MINUTE, reopened().history.session!!.done(core.clock.now()))
+    }
+
+    @Test fun `the Mac reads and writes the same settings`() {
+        val social = testConfig().groups[0]
+        val config = testConfig(gate = true).limited(social, 5 * MINUTE to 5 * MINUTE, 15 * MINUTE to 60 * MINUTE, 45 * MINUTE).let {
+            it.copy(groups = it.groups + Group("rest", "\"The\" rest", setOf(MAPS), setOf(Config.SOCIAL), Group.Kind.Everything))
+        }
+        assertEquals(config, configFrom(Json.body(config.toJson())))
+        assertEquals(config, configFromJson(Json.write(config.toBody())))
+        assertEquals(testConfig(gate = true), configFrom(Json.body(FIRST_VERSION)))
     }
 
     @Test fun `every kind of group survives being saved`() {

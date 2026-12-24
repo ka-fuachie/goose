@@ -42,7 +42,7 @@ jobs:
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('gradle/libs.versions.toml', 'app/src/test/resources/robolectric.properties') }}
-      - run: ./gradlew :rules:test :app:testDebugUnitTest :app:assembleRelease
+      - run: ./gradlew :rules:jvmTest :shared:jvmTest :app:testDebugUnitTest :app:assembleRelease
       - name: Sign it
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}

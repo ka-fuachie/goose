@@ -15,6 +15,7 @@ concurrency:
 
 env:
   SHARE_SERVER: ${{ github.workspace }}/server
+  SHARE_AT: http://127.0.0.1:8787
   WRANGLER_SEND_METRICS: "false"
 
 jobs:
@@ -43,7 +44,8 @@ jobs:
           cache-dependency-path: server/package-lock.json
       - run: npm ci
         working-directory: server
-      - run: ./gradlew :rules:test :app:testDebugUnitTest :app:assembleRelease
+      - run: scripts/local.sh start
+      - run: ./gradlew :rules:jvmTest :shared:jvmTest :app:testDebugUnitTest :app:assembleRelease
       - name: Save the screenshots to the screens branch
         if: always()
         run: scripts/screens.sh app/build/screens build

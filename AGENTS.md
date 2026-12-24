@@ -48,7 +48,7 @@ The spec is about the first version. After it came groups of any number, and the
 ## Checks
 
 ```sh
-./gradlew :rules:test                  # rules
+./gradlew :rules:jvmTest :shared:jvmTest   # rules, wording and what a Mac knows
 ./gradlew :app:testDebugUnitTest       # storage, watcher, and a picture of every screen in app/build/screens
 (cd server && npm ci && npm test)      # the server
 SHARE_SERVER=$PWD/server ./gradlew :app:testDebugUnitTest --tests "*LinkTest"   # two phones with the real server
