@@ -81,6 +81,9 @@ data class LimitsState(
     val changes: String = "",
     /** Why nothing is being blocked, if so. */
     val off: String? = null,
+    /** Names of the other devices that share these limits, or null when nothing is shared, and whether they are up to date. */
+    val devices: List<String>? = null,
+    val live: Boolean = true,
 )
 
 class LimitsActions(
@@ -91,6 +94,7 @@ class LimitsActions(
     val mornings: () -> Unit,
     val setup: () -> Unit,
     val changes: () -> Unit,
+    val devices: () -> Unit,
 )
 
 @Composable
@@ -132,6 +136,14 @@ fun LimitsScreen(state: LimitsState, actions: LimitsActions) = Page {
         val passes = config.passes
         Setting("Passes", "${minutes(passes.length / MINUTE)} each, back on Monday", "${state.passesLeft} of ${passes.perWeek} left", actions.mornings)
         Setting("Blocking", state.off ?: "Watching for closed apps and sites", if (state.off == null) "on" else "off", actions.setup)
+        Setting(
+            "Devices", when {
+                state.devices == null -> "Share these limits with a Mac"
+                state.devices.isEmpty() -> "No other device yet"
+                else -> "Shared with ${state.devices.together()}"
+            },
+            if (state.devices == null) "" else if (state.live) "on" else "offline", actions.devices,
+        )
         Setting("Changes", "What you changed here, and when", state.changes, actions.changes)
         if (state.waiting) Note("Your looser change starts at 04:00.", Modifier.padding(top = 20.dp), 15.sp)
     }

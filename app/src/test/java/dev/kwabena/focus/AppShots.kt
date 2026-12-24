@@ -10,6 +10,10 @@ import dev.kwabena.focus.rules.SECOND
 import dev.kwabena.focus.rules.strictest
 import dev.kwabena.focus.ui.Change
 import dev.kwabena.focus.ui.ChangesScreen
+import dev.kwabena.focus.ui.DeviceLine
+import dev.kwabena.focus.ui.DevicesActions
+import dev.kwabena.focus.ui.DevicesScreen
+import dev.kwabena.focus.ui.DevicesState
 import dev.kwabena.focus.ui.EVERYTHING
 import dev.kwabena.focus.ui.Picks
 import dev.kwabena.focus.ui.differences
@@ -80,7 +84,7 @@ class AppShots {
     @Test fun paused() = shot("paused") { PausedScreen(tasks[0].title, tasks[0].next, "10:41", FakeApps.essentials(), {}, {}) }
     @Test fun stopped() = shot("stopped") { StoppedScreen(23, "Write the two pointer loop, then test an empty list", {}, {}, {}) }
 
-    private val limitsActions = LimitsActions({}, {}, {}, {}, {}, {}, {})
+    private val limitsActions = LimitsActions({}, {}, {}, {}, {}, {}, {}, {})
     @Test fun limits() = shot("limits") { LimitsScreen(LimitsState(listOf(standing), config, false, 2), limitsActions) }
     @Test fun limitsOpen() = shot("limits-open") {
 LimitsScreen(LimitsState(listOf(standing.copy(apps = social + listOf("Tube", "News"), closed = false, line = "open", countdown = null)), config, true, 1), limitsActions)
@@ -127,6 +131,7 @@ LimitsScreen(LimitsState(listOf(standing.copy(apps = social + listOf("Tube", "Ne
     @Test fun pickerGroups() = shot("picker-groups") {
         PickerScreen(Picks(Group.Kind.Picked, setOf("Arcade", "Maps"), setOf("video"), others = listOf(withVideo.groups[0] to social, withVideo.groups[1] to listOf("Tube", "News")), open = mapOf("Maps" to "Essentials"))) { _, _ -> }
     }
+    @Test fun pickerMac() = shot("picker-mac", FakeMac) { PickerScreen(Picks(Group.Kind.Picked, social.toSet() + setOf("mac:Loops", "mac:Chess", "Code"))) { _, _ -> } }
     @Test fun pickerOpen() = shot("picker-open") { PickerScreen(Picks(Group.Kind.Open, open.apps)) { _, _ -> } }
     @Test fun pickerExcept() = shot("picker-except") { PickerScreen(Picks(Group.Kind.Everything, setOf("Code", "Docs"), open = mapOf("Maps" to "Essentials"))) { _, _ -> } }
 
@@ -141,6 +146,17 @@ LimitsScreen(LimitsState(listOf(standing.copy(apps = social + listOf("Tube", "Ne
     @Test fun usage() = usage("usage", week, null)
     @Test fun usageGroup() = usage("usage-group", week.copy(total = 42 * MINUTE, stops = 1, busiest = null, apps = week.apps.take(1)), "social")
     @Test fun usageEmpty() = usage("usage-empty", Usage(0, emptyList(), week.days.map { it.copy(parts = List(12) { 0L }) }, null, 0), null)
+
+    private val alone = DevicesState()
+    private val devicesActions = DevicesActions({}, {}, {}, {}, {}, {}, {})
+    private val together = DevicesState(listOf(DeviceLine("a", "Galaxy Note20", false, "This phone"), DeviceLine("b", "MacBook Air", true, "Up to date")), "goose-share.someone.workers.dev")
+    @Test fun devices() = shot("devices") { DevicesScreen(alone, devicesActions) }
+    @Test fun devicesAsked() = shot("devices-asked") { DevicesScreen(alone.copy(invited = together.host), devicesActions) }
+    @Test fun devicesTogether() = shot("devices-together") { DevicesScreen(together, devicesActions) }
+    @Test fun devicesCode() = shot("devices-code") { DevicesScreen(together.copy(devices = together.devices.take(1), code = "K7QM2FXB", codeLeft = "04:41"), devicesActions) }
+    @Test fun devicesLeaving() = shot("devices-leaving") {
+        DevicesScreen(together.copy(devices = listOf(together.devices[0], together.devices[1].copy(leaving = "Goes at 04:00")), behind = "Offline. What the others used comes in later."), devicesActions)
+    }
 
     private val setupActions = SetupActions({}, {}, {}, {}, {})
     private val setup = SetupState(usage = true, watching = false, battery = false, canBeGreyedOut = true, samsung = true, hasApps = false)

@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -37,7 +38,13 @@ import dev.kwabena.focus.rules.HOUR
 import dev.kwabena.focus.rules.closes
 import dev.kwabena.focus.rules.usage
 import dev.kwabena.focus.rules.wanted
+import dev.kwabena.focus.share.Invite
+import dev.kwabena.focus.share.Link
 import dev.kwabena.focus.ui.ANYTHING
+import dev.kwabena.focus.ui.DeviceLine
+import dev.kwabena.focus.ui.DevicesActions
+import dev.kwabena.focus.ui.DevicesScreen
+import dev.kwabena.focus.ui.DevicesState
 import dev.kwabena.focus.ui.FocusScreen
 import dev.kwabena.focus.ui.Focusing
 import dev.kwabena.focus.ui.LimitsActions
@@ -81,8 +88,9 @@ import dev.kwabena.focus.watch.WatchService
 import dev.kwabena.focus.watch.canReadUsage
 import java.util.UUID
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
-private enum class Place { Today, Tasks, Limits, Usage, Group, Mornings, Changes, Picker, Setup }
+private enum class Place { Today, Tasks, Limits, Usage, Group, Mornings, Changes, Devices, Picker, Setup }
 
 private val ConfigSaver = Saver<Config?, String>(save = { it?.toJson() }, restore = ::configFromJson)
 
@@ -92,8 +100,23 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) invited(intent)
         show { Main() }
     }
+
+    /** The server a link asked to share with. Nothing is shared until that is confirmed. */
+    private var invite by mutableStateOf<Invite?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        invited(intent)
+    }
+
+    private fun invited(intent: Intent) {
+        if (core.data.home == null) invite = intent.dataString?.let { Invite.from(it, secure = !BuildConfig.DEBUG) } ?: return
+    }
+
+    private fun phoneName() = (Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL).trim().take(60).ifEmpty { "Phone" }
 
     @Composable
     private fun Main() {
@@ -132,6 +155,13 @@ class MainActivity : ComponentActivity() {
         var draft by rememberSaveable(stateSaver = ConfigSaver) { mutableStateOf(null) }
         var typing by rememberSaveable { mutableStateOf(false) }
         var usageOf by rememberSaveable { mutableStateOf<String?>(null) }
+
+        LaunchedEffect(invite) {
+            if (invite != null) {
+                before = Place.Limits
+                place = Place.Devices
+            }
+        }
 
         fun go(to: Place) {
             before = if (to == Place.Picker || to == Place.Setup) place else Place.Limits
@@ -229,8 +259,8 @@ class MainActivity : ComponentActivity() {
                 remove = { core.store.removeTask(it.id) },
             ), typing)
             Place.Limits -> LimitsScreen(
-                LimitsState(standings, config, data.configs.wanted() != config, core.rules.passesLeft(config, data.history, now), core.changesNote(data, now), off),
-                LimitsActions({ place = Place.Today }, { go(Place.Usage) }, ::edit, ::create, { go(Place.Mornings) }, { go(Place.Setup) }, { go(Place.Changes) }),
+                LimitsState(standings, config, data.configs.wanted() != config, core.rules.passesLeft(config, data.history, now), core.changesNote(data, now), off, data.home?.others?.map { it.name }, link.status.collectAsStateWithLifecycle().value != Link.Status.Offline),
+                LimitsActions({ place = Place.Today }, { go(Place.Usage) }, ::edit, ::create, { go(Place.Mornings) }, { go(Place.Setup) }, { go(Place.Changes) }, { go(Place.Devices) }),
             )
             Place.Usage -> {
                 val groups = config.groups.filter { it.kind != Group.Kind.Open && !it.empty }
@@ -239,7 +269,7 @@ class MainActivity : ComponentActivity() {
                     usage(data.history, data.stops, core.rules.days(config), now) { chosen == null || config.covers(chosen.id, it) }
                 }
                 UsageScreen(
-                    UsageState(week, groups.map { it.id to it.name }, chosen?.id, config.dayStartHour, core.clock.zone),
+                    UsageState(week, groups.map { it.id to it.name }, chosen?.id, config.dayStartHour, core.clock.zone, data.home?.others?.isNotEmpty() == true),
                     UsageActions({ usageOf = it }, { place = Place.Today }, { go(Place.Limits) }),
                 )
             }
@@ -260,6 +290,7 @@ class MainActivity : ComponentActivity() {
             }
             Place.Mornings -> MorningsEditor(config, data.configs.wanted(), ::back) { core.change(it); back() }
             Place.Changes -> ChangesScreen(core.changes(data, now, LocalApps.current::name), ::back)
+            Place.Devices -> Devices(data, now, ::back)
             Place.Picker -> {
                 val current = draft ?: data.configs.wanted()
                 // Straight from Today or the first run, it is about the first group and applies at once.
@@ -279,6 +310,69 @@ class MainActivity : ComponentActivity() {
                 next = { if (setup.hasApps) back() else { place = Place.Picker; before = Place.Today } },
             ))
         }
+    }
+
+    @Composable
+    private fun Devices(data: Data, now: Long, back: () -> Unit) {
+        val scope = rememberCoroutineScope()
+        val status by link.status.collectAsStateWithLifecycle()
+        var busy by remember { mutableStateOf(false) }
+        var problem by remember { mutableStateOf<String?>(null) }
+        var code by remember { mutableStateOf<Pair<String, Long>?>(null) }
+        val home = data.home
+        LaunchedEffect(home?.token, status) { if (home != null) link.lookAgain() }
+        // The other device used it, so it is in the list now.
+        LaunchedEffect(home?.devices?.size) { code = null }
+        // While there is a code, somebody is about to use it.
+        LaunchedEffect(code) {
+            while (code != null) {
+                delay(2 * SECOND)
+                link.lookAgain()
+            }
+        }
+        fun attempt(work: suspend () -> Unit) {
+            busy = true
+            problem = null
+            scope.launch {
+                work()
+                busy = false
+            }
+        }
+        val left = code?.let { it.second - now }?.takeIf { it > 0 }
+        DevicesScreen(
+            DevicesState(
+                devices = home?.devices.orEmpty().sortedBy { it.id != home?.device }.map { device ->
+                    val ago = (now - device.seen) / MINUTE
+                    DeviceLine(
+                        device.id, device.name, device.kind == "mac",
+                        when {
+                            device.id == home?.device -> "This phone"
+                            ago < 3 -> "Up to date"
+                            ago < 60 -> "Last seen ${minutes(ago)} ago"
+                            ago < 24 * 60 -> "Last seen at ${clockTime(device.seen, core.clock.zone)}"
+                            else -> "Last seen on ${fullDate(device.seen, core.clock.zone)}"
+                        },
+                        home?.leaving?.get(device.id)?.let { if (device.id == home.device) "Stops sharing at 04:00" else "Goes at 04:00" },
+                    )
+                },
+                host = home?.host.orEmpty(),
+                behind = if (status == Link.Status.Offline) "Offline. What the others used comes in later." else null,
+                invited = invite?.host, busy = busy, problem = problem,
+                code = code?.first.takeIf { left != null }, codeLeft = left?.let(::countdown).orEmpty(),
+            ),
+            DevicesActions(
+                back = { invite = null; back() },
+                link = { text ->
+                    invite = Invite.from(text, secure = !BuildConfig.DEBUG)
+                    problem = if (invite == null) "That is not a link from your server." else null
+                },
+                join = { invite?.let { wanted -> attempt { problem = link.join(wanted, phoneName()); if (problem == null) invite = null } } },
+                cancel = { invite = null; problem = null },
+                code = { attempt { code = link.code(); if (code == null) problem = "Your server did not answer." } },
+                remove = link::remove,
+                keep = link::keep,
+            ),
+        )
     }
 
     private fun focusing(session: Session, task: String?, next: String?, config: Config, now: Long): Focusing {
@@ -308,6 +402,7 @@ class MainActivity : ComponentActivity() {
         canBeGreyedOut = Build.VERSION.SDK_INT >= 33,
         samsung = Build.MANUFACTURER.equals("samsung", ignoreCase = true),
         hasApps = config.groups.any { it.kind != Group.Kind.Open && !it.empty },
+        shared = core.data.home != null,
     )
 
     private fun open(settings: String) = startActivity(Intent(settings))
