@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Plays a Mac that shares its limits, to check the phone with. It keeps its token in build/mac.json.
+// Plays a Mac that shares its limits, to check the phone with. With KIND=phone it plays a phone, to check a Mac with. It keeps its token in build/mac.json.
 //   mac.mjs join <server> <key>      use <app> <seconds>      focus start|stop
 //   apps                             pick <group> <app>       saw <app>      seconds the phone used it
 import { createHash, randomUUID } from "node:crypto";
@@ -51,7 +51,7 @@ function png([r, g, b]) {
 const now = Date.now();
 switch (what) {
   case "join":
-    Object.assign(mac, await call("POST", "/join", { name: "MacBook Air", kind: "mac", key: args[1] }));
+    Object.assign(mac, await call("POST", "/join", { name: process.env.KIND === "phone" ? "Galaxy Note20" : "MacBook Air", kind: process.env.KIND ?? "mac", key: args[1] }));
     mkdirSync("build", { recursive: true });
     writeFileSync(FILE, JSON.stringify(mac));
     break;

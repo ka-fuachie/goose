@@ -2,30 +2,62 @@ name: mac
 
 on:
   push:
-    branches: [mac]
-    paths: ["mac/**", "shared/**", ".github/workflows/mac.yml"]
+    branches: [main, mac]
+    paths: ["mac/**", "rules/**", "shared/**", ".github/workflows/mac.yml"]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   mac:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15, macos-14]
+        os: [macos-26, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
-      - run: sw_vers; csrutil status; xcodebuild -version; swift --version; ls /Applications | grep -iE "edge|chrome|firefox|safari"; sqlite3 "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "select service, client, auth_value from access" | head -40 || true
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v5
-      - run: ./gradlew :shared:assembleSharedReleaseXCFramework
-      - run: |
-          cd mac && swift build -c release
-          ls -la .build/release/Goose; strip -o /tmp/g .build/release/Goose; ls -la /tmp/g; .build/release/Goose
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ hashFiles('gradle/libs.versions.toml') }}
+      - run: mac/build.sh
+      - run: mac/build/Goose.app/Contents/MacOS/Goose --shots mac/build/shots || { sleep 6; mac/crash.sh; exit 1; }
+        timeout-minutes: 3
+      - name: Sign it, with a key for this once
+        if: success() || failure()
+        timeout-minutes: 3
+        run: |
+          openssl req -x509 -newkey rsa:4096 -sha256 -nodes -days 100 -subj "/CN=Goose" -keyout /tmp/key.pem -out /tmp/cert.pem 2>/dev/null
+          openssl pkcs12 -export -name goose -inkey /tmp/key.pem -in /tmp/cert.pem -out /tmp/goose.p12 -passout pass:test
+          SIGNING_KEY=$(base64 -i /tmp/goose.p12) SIGNING_PASSWORD=test bash -x mac/sign.sh 2> mac/build/sign.log || { grep -v SIGNING_KEY mac/build/sign.log | cut -c1-300; exit 1; }
+      - run: mac/check.sh 2> mac/build/check.log
+        if: success() || failure()
+        timeout-minutes: 10
+      - name: Keep the pictures
+        if: always()
+        run: |
+          mkdir -p mac/build/all
+          cp mac/build/shots/* mac/build/check/* mac/build/*.log mac/build/icon.png mac/build/all/ 2>/dev/null || true
+          scripts/screens.sh mac/build/all ${{ matrix.os }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-${{ matrix.os }}
+          path: |
+            mac/build/all
+            mac/build/Goose.app
+          if-no-files-found: ignore

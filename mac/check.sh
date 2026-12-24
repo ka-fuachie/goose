@@ -1,0 +1,121 @@
+#!/bin/bash
+# mac/check.sh: runs the app that mac/build.sh made and sees whether it closes what it should. Only for a Mac on GitHub: it gives
+# Goose permissions behind the back of macOS, which a normal Mac does not allow. Films it, and leaves pictures in mac/build/check.
+cd "$(dirname "$0")/.."
+[ -n "${CI:-}" ] || { echo "Only for GitHub"; exit 1; }
+OUT=$PWD/mac/build/check DATA=/tmp/goose-check LOG=/tmp/goose-check.log APP=$PWD/mac/build/Goose.app ID=dev.kwabena.goose
+EDGE=com.microsoft.edgemac EDIT=com.apple.TextEdit
+mkdir -p "$OUT"; rm -rf "$DATA" "$LOG"; mkdir -p "$DATA"; touch "$LOG"
+failed=0
+PS4='+ $SECONDS '; set -x
+ok() { echo "ok   $1"; }
+no() { echo "FAIL $1"; failed=1; picture "fail-$failed-${1// /-}"; tail -5 "$LOG"; }
+# Without waiting for ever when macOS asks whether it may.
+osascript() { perl -e 'alarm 8; exec @ARGV' /usr/bin/osascript "$@"; }
+# Presses a button of Goose by its name, wherever it is.
+press() { /usr/bin/swift - "$1" <<'S'
+import AppKit
+import ApplicationServices
+func look(_ at: AXUIElement, _ name: String, _ deep: Int = 0) -> Bool {
+    var value: CFTypeRef?
+    func text(_ what: String) -> String { AXUIElementCopyAttributeValue(at, what as CFString, &value) == .success ? (value as? String ?? "") : "" }
+    let role = text("AXRole"), said = [text("AXTitle"), text("AXDescription")]
+    if role == "AXButton", said.contains(name) { return AXUIElementPerformAction(at, "AXPress" as CFString) == .success }
+    guard deep < 40, AXUIElementCopyAttributeValue(at, "AXChildren" as CFString, &value) == .success, let inner = value as? [AXUIElement] else { return false }
+    return inner.contains { look($0, name, deep + 1) }
+}
+for app in NSRunningApplication.runningApplications(withBundleIdentifier: "dev.kwabena.goose") { if look(AXUIElementCreateApplication(app.processIdentifier), CommandLine.arguments[1]) { print("pressed"); exit(0) } }
+print("no button called \(CommandLine.arguments[1]), trusted: \(AXIsProcessTrusted())")
+S
+}
+picture() { screencapture -x "$OUT/$1.png"; }
+# until <seconds> <command...>
+until_() { { set +x; } 2>/dev/null; local n=$(($1 * 5)); shift; for _ in $(seq $n); do "$@" >/dev/null 2>&1 && { set -x; return 0; }; sleep 0.2; done; set -x; return 1; }
+said() { tail -n +"${FROM:-1}" "$LOG" | grep -q "$1"; }
+mark() { FROM=$(($(wc -l < "$LOG") + 1)); }
+hidden() { [ "$(osascript -e "tell application \"System Events\" to get visible of (first process whose bundle identifier is \"$1\")")" = false ]; }
+
+allow() { # allow <database> <service> <who> <type> [about]
+  $1 "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('$2', '$3', $4, 2, 3, 1, 0, '${5:-UNUSED}', 0)"
+}
+mine() { sqlite3 "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "$1"; }
+all() { sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "$1"; }
+allow mine kTCCServiceAppleEvents $ID 0 $EDGE
+for who in /bin/bash /usr/bin/osascript; do allow mine kTCCServiceAppleEvents $who 1 $EDGE; allow mine kTCCServiceAppleEvents $who 1 com.apple.systemevents; allow all kTCCServiceAccessibility $who 1; allow all kTCCServiceScreenCapture $who 1; done
+sudo killall tccd 2>/dev/null; killall tccd 2>/dev/null
+
+# Eight seconds of use, ten seconds closed.
+settings() { cat <<J
+{"list":[{"from":0,"config":{"groups":[{"id":"social","name":"Social","apps":["mac:$EDIT","site:example.com"]}],
+"limits":[{"id":"social-visit","counts":"social","closes":"social","allow":8000,"away":10000},{"id":"social-day","counts":"social","closes":"social","allow":2700000}],
+"gate":{"on":false,"closes":[],"focus":600000,"early":7200000},"passes":{"perWeek":2,"length":8000},"focusCloses":["social"],"focusLength":60000,"dayStartHour":4}}]}
+J
+}
+sqlite3 "$DATA/goose.db" "CREATE TABLE kept (name TEXT PRIMARY KEY, at INTEGER NOT NULL, value TEXT NOT NULL) WITHOUT ROWID; INSERT INTO kept VALUES ('note settings', 0, '$(settings | tr -d '\n')'); INSERT INTO kept VALUES ('task t1', 0, '{\"at\":1,\"body\":{\"title\":\"LeetCode, one easy problem\",\"next\":\"Try problem 167 without hints\",\"minutes\":10,\"goal\":null,\"place\":1,\"done\":null}}')"
+defaults write dev.kwabena.goose.test met -bool true
+goose() { open -n --env GOOSE_DATA="$DATA" --env GOOSE_LOG=1 --stderr "$LOG" "$APP" "$@"; }
+
+echo "hello" > /tmp/note.txt
+open -g -b $EDIT /tmp/note.txt; sleep 3
+osascript -e "tell application \"System Events\" to set visible of (first process whose bundle identifier is \"$EDIT\") to false"
+# The first start of Edge can keep "open" waiting.
+xattr -dr com.apple.quarantine "/Applications/Microsoft Edge.app" 2>/dev/null || sudo xattr -dr com.apple.quarantine "/Applications/Microsoft Edge.app"
+open -g -b $EDGE --args --no-first-run --no-default-browser-check about:blank & sleep 9
+screencapture -x -v -V 110 "$OUT/check.mov" & FILM=$!
+sleep 1
+goose; until_ 15 said "pages ready" && ok "starts and serves its page" || no "starts"
+sleep 1; mark
+
+# An app
+open -b $EDIT; until_ 5 said "seen.*$EDIT" && ok "sees an app" || no "sees an app"
+until_ 6 said "warn mac:$EDIT" && ok "says it closes soon" || no "says it closes soon"; picture warning
+until_ 14 said "block mac:$EDIT" && ok "closes an app" || no "closes an app"
+sleep 1.5; hidden $EDIT && ok "the app is out of sight" || no "the app is out of sight"; picture wall
+mark; open -b $EDIT; until_ 5 said "block mac:$EDIT" && ok "closes it again" || no "closes it again"
+sleep 13; mark; picture wall-open
+
+# A website
+# Goose is asked where the browser is, because it is the one that may know.
+go() { open -b $EDGE "$1"; }
+go https://example.com/
+until_ 8 said "seen.*site:example.com" && ok "sees a website" || no "sees a website"
+until_ 16 said "turn away site:example.com" && ok "closes a website" || no "closes a website"
+until_ 6 said "at http://127.0.0.1:46673" && ok "the browser shows the page" || no "the browser shows the page"; sleep 2; picture page
+mark; go https://example.com/again
+until_ 6 said "turn away" && ok "closes it again" || no "closes it again"
+mark; go https://example.org/; until_ 5 said "at https://example.org"; sleep 3; ! said "turn away" && ok "other sites stay open" || no "other sites stay open"; picture other
+
+# Together with a phone, through the server
+KEY="a key that is only for tests, and long enough"
+phone() { KIND=phone node scripts/mac.mjs "$@"; }
+if (cd server && npm ci --silent >/dev/null 2>&1) && scripts/local.sh start; then
+  phone join http://127.0.0.1:8787 "$KEY"
+  open -a "$APP" "goose://join?server=http%3A%2F%2F127.0.0.1%3A8787&key=${KEY// /%20}"; sleep 3; picture join
+  press Share
+  until_ 15 said "joined" && ok "joins" || no "joins"; sleep 3; picture devices
+  sleep 8; mark; phone use "mac:$EDIT" 8
+  open -b $EDIT; until_ 8 said "block mac:$EDIT" && ok "time on the phone closes it here" || no "time on the phone closes it here"; picture wall-phone
+  sleep 12; open -b $EDIT; sleep 3; mark; phone focus start
+  until_ 6 said "block mac:$EDIT" && ok "focus on the phone closes it here" || no "focus on the phone closes it here"; sleep 1; picture wall-focus
+  phone focus stop
+  seconds=$(phone saw "mac:$EDIT"); [ "${seconds:-0}" -ge 8 ] && ok "the phone hears what was used here ($seconds s)" || no "the phone hears what was used here"
+  cp /tmp/goose-server.log "$OUT/server.log" 2>/dev/null; scripts/local.sh stop
+else no "the server starts"; fi
+
+# What it takes while nothing happens, with a browser in front
+PID=$(pgrep -f "$APP/Contents/MacOS/Goose"); go https://example.org/quiet; sleep 6
+busy() { ps -o time= -p "$PID" | awk -F: '{print $1 * 60 + $2}'; }
+was=$(busy); sleep 30; echo "uses $(echo "($(busy) - $was) / 30 * 100" | bc -l | cut -c1-5)% of a processor at rest"
+ps -o rss=,time=,%cpu= -p "$PID" | awk '{print "uses " $1/1024 " MB, " $2 " of processor time"}'; footprint "$PID" 2>/dev/null | grep -i "footprint" | head -2
+kill "$PID"
+wait $FILM; cat "$LOG" > "$OUT/log.txt"
+avconvert -s "$OUT/check.mov" -o "$OUT/check.mp4" -p Preset1920x1080 >/dev/null 2>&1 && rm "$OUT/check.mov"
+# Installed, it stays
+AGENT=~/Library/LaunchAgents/$ID.plist
+ditto "$APP" /Applications/Goose.app; open /Applications/Goose.app; sleep 6
+one() { [ "$(pgrep -f /Applications/Goose.app/Contents/MacOS/Goose | wc -l)" -eq 1 ]; }
+one && launchctl print "gui/$(id -u)/$ID" | grep -q "state = running" && ok "macOS keeps it running" || no "macOS keeps it running"; picture first-run
+pkill -9 -f /Applications/Goose.app/Contents/MacOS/Goose; sleep 1; until_ 20 one && ok "comes back after it was stopped" || no "comes back after it was stopped"
+launchctl bootout "gui/$(id -u)/$ID"; sleep 1; one && no "can be taken away" || ok "can be taken away"; rm -rf "$AGENT" /Applications/Goose.app
+[ $failed = 0 ] || mac/crash.sh
+exit $failed
