@@ -94,6 +94,7 @@ LimitsScreen(LimitsState(listOf(standing.copy(apps = social + listOf("Tube", "Ne
     private val open = Group("essentials", "Essentials", setOf("Phone", "Clock", "Settings", "Messages", "Maps"), kind = Group.Kind.Open)
     private val withRest = withVideo.copy(groups = withVideo.groups + open).limited(Group("rest", "Everything else", setOf("Code", "Docs"), kind = Group.Kind.Everything), null, null, 90 * MINUTE)
     @Test fun editorEverything() = editor("editor-everything", "rest", withRest, withRest, delete = true)
+    @Test fun editorUsedUp() = editor("editor-used-up", "rest", config, withRest, closing = "04:00")
     @Test fun editorOpen() = editor("editor-open", "essentials", withRest, withRest)
     @Test fun editorClash() = editor("editor-clash", "video", withRest, withRest.change("video") { it.copy(apps = it.apps + "Maps") }, delete = true)
     @Test fun changes() = shot("changes") {
@@ -107,8 +108,8 @@ LimitsScreen(LimitsState(listOf(standing.copy(apps = social + listOf("Tube", "Ne
             ),
         ) {}
     }
-    private fun editor(name: String, id: String, now: Rules, draft: Rules, delete: Boolean = false) =
-        shot(name) { GroupEditor(id, now, draft, strictest(now, draft), {}, {}, {}, {}, if (delete) ({}) else null) }
+    private fun editor(name: String, id: String, now: Rules, draft: Rules, delete: Boolean = false, closing: String? = null) =
+        shot(name) { GroupEditor(id, now, draft, strictest(now, draft), closing, {}, {}, {}, {}, if (delete) ({}) else null) }
 
     private fun wanted(visit: Int, day: Int) = config.copy(limits = listOf(config.limits[0].copy(allow = visit * MINUTE), config.limits[1].copy(allow = day * MINUTE)))
     @Test fun editor() = editor("editor", "social", config, config)

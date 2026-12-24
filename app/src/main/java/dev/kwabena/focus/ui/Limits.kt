@@ -250,12 +250,12 @@ private fun Add(what: String, onTap: () -> Unit) =
 
 /**
  * A group and its limits, as a sentence. [now] is what applies, [draft] what it would become, and [today] what of that starts at once.
- * Nothing is kept until [onSave]. [onDelete] is null when it has to stay.
+ * [closing] is when it would open again, if saving closes it right away. Nothing is kept until [onSave]. [onDelete] is null when it has to stay.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GroupEditor(
-    id: String, now: Config, draft: Config, today: Config,
+    id: String, now: Config, draft: Config, today: Config, closing: String?,
     onChange: (Config) -> Unit, onBack: () -> Unit, onPick: () -> Unit, onSave: () -> Unit, onDelete: (() -> Unit)?,
 ) = Page(Modifier.imePadding()) {
     var chosen by rememberSaveable { mutableStateOf("") }
@@ -365,6 +365,7 @@ fun GroupEditor(
             )
         }
         WhenItStarts(now, draft, today)
+        if (closing != null) Note("You have used that up already, so it closes right away, until *$closing*.", Modifier.padding(top = 16.dp), 15.sp)
         if (kind != Kind.Open) Column(Modifier.padding(top = 20.dp)) {
             Choice("Closed while you focus", id in draft.focusCloses) { onChange(draft.copy(focusCloses = if (it) draft.focusCloses + id else draft.focusCloses - id)) }
             if (draft.gate.on) Choice("Closed until your morning focus", id in draft.gate.closes) {

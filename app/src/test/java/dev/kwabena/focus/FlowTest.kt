@@ -17,6 +17,8 @@ import androidx.test.core.app.ActivityScenario
 import dev.kwabena.focus.rules.Config
 import dev.kwabena.focus.rules.Group
 import dev.kwabena.focus.rules.MINUTE
+import dev.kwabena.focus.rules.Span
+import dev.kwabena.focus.rules.Use
 import dev.kwabena.focus.rules.wanted
 import dev.kwabena.focus.watch.WatchService
 import org.junit.After
@@ -193,6 +195,23 @@ class FlowTest {
         core.change(core.config.change(Config.ESSENTIALS) { it.copy(apps = it.apps + LOOPS + "any.app") })
         assertNull(core.status("any.app"))
         assertNotNull(core.status(LOOPS))
+    }
+
+    @Test fun `it says so when a new limit is used up already`() {
+        settled()
+        val now = core.clock.now()
+        core.store.addUses(listOf(Use("any.app", Span(now - 30 * MINUTE, now - 10 * MINUTE))))
+        press("Limits")
+        press("Add a group")
+        type("The rest")
+        rule.onNodeWithText("You have used that up already", substring = true).assertDoesNotExist()
+        tap("Everything")
+        rule.onNodeWithText("You have used that up already", substring = true).assertIsDisplayed()
+        // It was made today, so it can be made looser right after.
+        tap("Save")
+        assertNotNull(core.status("any.app")!!.closed)
+        core.change(core.config.without(core.config.groups.last().id))
+        assertNull(core.status("any.app"))
     }
 
     @Test fun `a group inside another`() {

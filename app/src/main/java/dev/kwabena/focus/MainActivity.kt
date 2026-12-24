@@ -247,7 +247,7 @@ class MainActivity : ComponentActivity() {
                 val current = draft ?: data.configs.wanted()
                 val today = remember(current, config) { core.today(current) }
                 GroupEditor(
-                    editing, config, current, today, onChange = { draft = it }, onBack = ::back, onPick = { go(Place.Picker) },
+                    editing, config, current, today, core.closing(editing, current)?.let { clockTime(it, core.clock.zone) }, onChange = { draft = it }, onBack = ::back, onPick = { go(Place.Picker) },
                     onSave = {
                         core.change(current.copy(groups = current.groups.map { it.copy(name = it.name.trim().ifEmpty { "Group" }) }))
                         back()

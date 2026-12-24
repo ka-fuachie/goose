@@ -48,6 +48,13 @@ class Core(
     /** What [change] would make of [wanted] today. */
     fun today(wanted: Config): Config = clock.now().let { strictest(data.configs.at(it), wanted, slack(wanted, it)) }
 
+    /** When [group] would open again, if [wanted] closes it on the spot because of what was used before. */
+    fun closing(group: String, wanted: Config): Long? {
+        val now = clock.now()
+        fun closed(config: Config) = rules.group(group, config, data.history, now).closed
+        return if (closed(config) == null) closed(today(wanted))?.until else null
+    }
+
     private fun slack(wanted: Config, now: Long): Slack {
         val picked = wanted.groups.filter { it.kind != Group.Kind.Picked }.flatMap { wanted.apps(it.id) } - data.configs.at(now).groups.flatMap { it.apps }.toSet()
         return Slack(data.configs.at(rules.days(config).start(now)), picked.filter { isNew(it, now) }.toSet())
