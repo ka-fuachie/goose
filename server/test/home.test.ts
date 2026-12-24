@@ -70,6 +70,7 @@ test("a scanned link opens a page that keeps the key to itself", async () => {
   expect(response.headers.get("content-type")).toContain("text/html");
   expect(response.headers.get("content-security-policy")).toContain("default-src 'none'");
   expect(await response.text()).toContain("location.hash");
+  expect(await (await call("/qr.js")).text()).toContain("qrcode");
 });
 
 test("a code lets in one device, once", async () => {

@@ -1,6 +1,6 @@
 import type { Ask } from "./home";
 import { deviceOf, same, tokenFor } from "./keys";
-import { page } from "./page";
+import { drawing, page } from "./page";
 
 export { Home } from "./home";
 
@@ -31,6 +31,7 @@ export default {
     const home = env.HOME.getByName("home");
 
     if (doing === "GET /" || doing === "GET /join") return page();
+    if (doing === "GET /qr.js") return drawing();
     if (doing === "POST /join") {
       const ask = await read(request);
       const { name, kind, key, code } = ask ?? {};
