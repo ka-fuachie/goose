@@ -1,0 +1,58 @@
+package dev.kwabena.focus.rules
+
+/**
+ * Two devices changed the same settings at the same time. [mine] and [theirs] were both made from [base], and this is what
+ * both of them wanted together. Where they changed the very same thing, [mine] counts.
+ *
+ * It says nothing about when that applies. Pass it to [change], so that what is looser still waits.
+ */
+fun rebase(base: Config, mine: Config, theirs: Config): Config {
+    val groups = (theirs.groups + mine.groups).map { it.id }.distinct().mapNotNull { rebase(base.find(it), mine.find(it), theirs.find(it)) }
+    val ids = groups.map { it.id }.toSet()
+    return Config(
+        groups = groups.map { it.copy(groups = it.groups intersect ids - it.id) },
+        limits = (theirs.limits + mine.limits).map { it.id }.distinct()
+            .mapNotNull { id -> pick(base.limits.with(id), mine.limits.with(id), theirs.limits.with(id)) }
+            .filter { it.closes in ids && it.counts in ids },
+        gate = Gate(
+            on = pick(base.gate.on, mine.gate.on, theirs.gate.on),
+            closes = pick(base.gate.closes, mine.gate.closes, theirs.gate.closes) intersect ids,
+            focus = pick(base.gate.focus, mine.gate.focus, theirs.gate.focus),
+            early = pick(base.gate.early, mine.gate.early, theirs.gate.early),
+        ),
+        passes = Passes(
+            perWeek = pick(base.passes.perWeek, mine.passes.perWeek, theirs.passes.perWeek),
+            length = pick(base.passes.length, mine.passes.length, theirs.passes.length),
+        ),
+        focusCloses = pick(base.focusCloses, mine.focusCloses, theirs.focusCloses) intersect ids,
+        focusLength = pick(base.focusLength, mine.focusLength, theirs.focusLength),
+        dayStartHour = pick(base.dayStartHour, mine.dayStartHour, theirs.dayStartHour),
+    ).tidy()
+}
+
+private fun rebase(base: Group?, mine: Group?, theirs: Group?): Group? = when {
+    base == null -> if (mine == null || theirs == null) mine ?: theirs else rebase(theirs.copy(apps = emptySet(), groups = emptySet()), mine, theirs)
+    mine == null -> null
+    theirs == null -> mine.takeIf { it != base }
+    // The picks mean something else in another kind of group, so they cannot be put together.
+    mine.kind != base.kind -> mine
+    theirs.kind != base.kind -> theirs
+    else -> mine.copy(
+        name = pick(base.name, mine.name, theirs.name),
+        apps = pick(base.apps, mine.apps, theirs.apps),
+        groups = pick(base.groups, mine.groups, theirs.groups),
+    )
+}
+
+private fun List<Limit>.with(id: String) = firstOrNull { it.id == id }
+
+private fun <T> pick(base: T, mine: T, theirs: T): T = if (mine == base) theirs else mine
+
+/** What either of them added is in, and what either of them took out is not. */
+private fun pick(base: Set<String>, mine: Set<String>, theirs: Set<String>): Set<String> = theirs + (mine - base) - (base - mine)
+
+/** What the rules can still look at: from two days back on. This is what devices send each other. */
+fun List<Dated>.recent(now: Long): List<Dated> {
+    val from = now - 48 * HOUR
+    return sortedBy { it.from }.let { all -> all.filterIndexed { index, _ -> index == all.lastIndex || all[index + 1].from > from } }
+}
