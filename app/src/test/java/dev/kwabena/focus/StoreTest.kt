@@ -1,5 +1,6 @@
 package dev.kwabena.focus
 
+import android.database.sqlite.SQLiteDatabase
 import dev.kwabena.focus.data.configFromJson
 import dev.kwabena.focus.data.toJson
 import dev.kwabena.focus.rules.Config
@@ -39,10 +40,40 @@ class StoreTest {
         core.store.extendUse(use, core.clock.now())
         core.store.usePass(5 * MINUTE, core.clock.now())
         core.store.watched(core.clock.now())
+        core.store.stopped(LOOPS, core.clock.now())
         core.change(core.config.copy(focusLength = 15 * MINUTE))
 
         assertEquals(core.data, reopened())
         assertEquals(6 * MINUTE, reopened().history.session!!.done(core.clock.now()))
+    }
+
+    @Test fun `every kind of limit survives being saved`() {
+        val social = testConfig().groups[0]
+        val config = testConfig().limited(social, 5 * MINUTE to 5 * MINUTE, 15 * MINUTE to 60 * MINUTE, 45 * MINUTE)
+        assertEquals(config, configFromJson(config.toJson()))
+    }
+
+    @Test fun `the first version's file still opens, with nothing lost`() {
+        val path = context.getDatabasePath("old.db").apply { parentFile!!.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(path, null).use { db ->
+            db.execSQL("CREATE TABLE used (id TEXT PRIMARY KEY, device TEXT NOT NULL, app TEXT NOT NULL, start INTEGER NOT NULL, stop INTEGER NOT NULL)")
+            db.execSQL("CREATE TABLE session (id TEXT PRIMARY KEY, device TEXT NOT NULL, task TEXT, start INTEGER NOT NULL, stop INTEGER)")
+            db.execSQL("CREATE TABLE run (id TEXT PRIMARY KEY, device TEXT NOT NULL, session TEXT NOT NULL, start INTEGER NOT NULL, stop INTEGER)")
+            db.execSQL("CREATE TABLE pass (id TEXT PRIMARY KEY, device TEXT NOT NULL, start INTEGER NOT NULL, stop INTEGER NOT NULL)")
+            db.execSQL("CREATE TABLE task (id TEXT PRIMARY KEY, device TEXT NOT NULL, title TEXT NOT NULL, next TEXT NOT NULL, minutes INTEGER NOT NULL, goal TEXT, place INTEGER NOT NULL, done INTEGER)")
+            db.execSQL("CREATE TABLE config (id TEXT PRIMARY KEY, device TEXT NOT NULL, start INTEGER NOT NULL, body TEXT NOT NULL)")
+            db.execSQL("CREATE TABLE note (name TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            db.execSQL("INSERT INTO used VALUES ('u', 'd', '$LOOPS', ${at(9, 0)}, ${at(9, 5)})")
+            db.execSQL("INSERT INTO task VALUES ('t', 'd', 'LeetCode', 'Problem 167', 10, NULL, 1, NULL)")
+            db.execSQL("INSERT INTO config VALUES ('c', 'd', 0, ?)", arrayOf(FIRST_VERSION))
+            db.version = 1
+        }
+        val core = testCore(time, config = null, name = "old.db")
+        assertEquals(testConfig(gate = true), core.config)
+        assertEquals(5 * MINUTE, core.data.history.uses.single().span.length)
+        assertEquals("LeetCode", core.data.tasks.single().title)
+        core.store.stopped(LOOPS, core.clock.now())
+        assertEquals(1, testCore(time, config = null, name = "old.db").data.stops.size)
     }
 
     @Test fun `a use that was cut off keeps what was saved`() {
@@ -91,3 +122,10 @@ class StoreTest {
         assertNull(core.data.watchedAt)
     }
 }
+
+/** Settings exactly as v0.1.0 wrote them. */
+private const val FIRST_VERSION = """{"groups":[{"id":"social","name":"Social","apps":["app.chirp","app.loops"]}],""" +
+    """"limits":[{"id":"social-visit","counts":"social","closes":"social","allow":300000,"away":300000},""" +
+    """{"id":"social-day","counts":"social","closes":"social","allow":2700000}],""" +
+    """"gate":{"on":true,"closes":"social","focus":600000,"early":7200000},"passes":{"perWeek":2,"length":300000},""" +
+    """"focusCloses":["social"],"focusLength":600000,"dayStartHour":4}"""

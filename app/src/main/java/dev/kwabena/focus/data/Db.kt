@@ -6,16 +6,21 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /** Every row has a random id and the device it came from, so two devices can later join their histories. */
-class Db(context: Context, name: String?) : SQLiteOpenHelper(context, name, null, 1) {
+class Db(context: Context, name: String?) : SQLiteOpenHelper(context, name, null, 2) {
     override fun onConfigure(db: SQLiteDatabase) {
         db.enableWriteAheadLogging()
     }
 
     override fun onCreate(db: SQLiteDatabase) = SCHEMA.forEach(db::execSQL)
 
-    override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) {
+        if (from < 2) db.execSQL(STOP)
+    }
 
     private companion object {
+        /** Each time something was closed. */
+        const val STOP = "CREATE TABLE stop (id TEXT PRIMARY KEY, device TEXT NOT NULL, app TEXT NOT NULL, start INTEGER NOT NULL)"
+
         val SCHEMA = listOf(
             "CREATE TABLE used (id TEXT PRIMARY KEY, device TEXT NOT NULL, app TEXT NOT NULL, start INTEGER NOT NULL, stop INTEGER NOT NULL)",
             "CREATE INDEX used_stop ON used (stop)",
@@ -26,6 +31,7 @@ class Db(context: Context, name: String?) : SQLiteOpenHelper(context, name, null
                 "minutes INTEGER NOT NULL, goal TEXT, place INTEGER NOT NULL, done INTEGER)",
             "CREATE TABLE config (id TEXT PRIMARY KEY, device TEXT NOT NULL, start INTEGER NOT NULL, body TEXT NOT NULL)",
             "CREATE TABLE note (name TEXT PRIMARY KEY, value TEXT NOT NULL)",
+            STOP,
         )
     }
 }

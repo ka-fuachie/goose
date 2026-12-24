@@ -65,6 +65,7 @@ class WatcherTest {
         assertEquals("block $LOOPS", phone.did.last())
         assertEquals(before, used(LOOPS))
         assertEquals(Reason.Break(at(10, 10)), core.status(LOOPS)!!.closed)
+        assertEquals(listOf(at(10, 5), at(10, 6)), core.data.stops.map { it.time })
     }
 
     @Test fun `goes home when the app stays beside another one`() {

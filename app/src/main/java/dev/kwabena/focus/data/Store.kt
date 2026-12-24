@@ -10,6 +10,7 @@ import dev.kwabena.focus.rules.History
 import dev.kwabena.focus.rules.Pass
 import dev.kwabena.focus.rules.Session
 import dev.kwabena.focus.rules.Span
+import dev.kwabena.focus.rules.Stop
 import dev.kwabena.focus.rules.Use
 import dev.kwabena.focus.rules.change
 import java.util.UUID
@@ -25,6 +26,7 @@ data class Data(
     val configs: List<Dated>,
     val history: History = History(),
     val tasks: List<Task> = emptyList(),
+    val stops: List<Stop> = emptyList(),
     /** Last moment the service was known to be watching. Null if it never was. */
     val watchedAt: Long? = null,
 )
@@ -66,6 +68,7 @@ class Store(context: Context, now: Long, name: String? = "focus.db", private val
             tasks = db.all("SELECT id, title, next, minutes, goal, place, done FROM task WHERE done IS NULL OR done > ? ORDER BY place", from) {
                 Task(getString(0), getString(1), getString(2), getInt(3), stringOrNull(4), getInt(5), longOrNull(6))
             },
+            stops = db.all("SELECT app, start FROM stop WHERE start > ? ORDER BY start", from) { Stop(getString(0), getLong(1)) },
             watchedAt = watched,
         )
     }
@@ -106,6 +109,12 @@ class Store(context: Context, now: Long, name: String? = "focus.db", private val
         if (uses.isEmpty()) return
         history { copy(uses = (this.uses + uses).sortedBy { it.span.start }) }
         uses.forEach { insert("used", "id" to newId(), "app" to it.app, "start" to it.span.start, "stop" to it.span.end) }
+    }
+
+    /** [app] was closed, or would not open. */
+    fun stopped(app: String, now: Long) {
+        state.update { data -> data.copy(stops = data.stops.filter { it.time > now - LOOK_BACK } + Stop(app, now)) }
+        insert("stop", "id" to newId(), "app" to app, "start" to now)
     }
 
     fun watched(now: Long) {

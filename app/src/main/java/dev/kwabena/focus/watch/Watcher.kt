@@ -81,7 +81,10 @@ class Watcher(private val core: Core, private val hands: Hands) {
     }
 
     private fun close(one: Seen, now: Long) {
-        val first = blockedAt.getOrPut(one.app) { now }
+        val first = blockedAt.getOrPut(one.app) {
+            core.store.stopped(one.app, now)
+            now
+        }
         when {
             one.floating -> hands.dismiss(one.app)
             first == now -> hands.block(one.app)
