@@ -18,10 +18,11 @@ The name is a placeholder. It lives in `app/src/main/res/values/strings.xml` and
 
 - `rules` decides whether an app is open or closed, until when, and why. Plain Kotlin, no Android.
 - `app` has the accessibility service that sees and covers apps, the stored history, and the screens.
+- `server` will let the phone and a Mac share their limits. The apps do not use it yet.
 
 ## Install
 
-1. On the phone, signed in to GitHub in the browser, open the latest [release](https://github.com/ka-fuachie/goose/releases/latest) and download `goose.apk`.
+1. On the phone, open the latest [release](https://github.com/ka-fuachie/goose/releases/latest) and download `goose.apk`.
 2. Open it and allow the browser to install apps.
 3. Follow the first run screen. If the accessibility switch is greyed out, that screen shows how to allow it.
 
