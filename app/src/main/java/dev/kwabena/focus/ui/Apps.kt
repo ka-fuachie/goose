@@ -10,6 +10,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
+import dev.kwabena.focus.watch.SITE
 
 /** Names and icons of installed apps. */
 interface Apps {
@@ -29,7 +30,7 @@ class InstalledApps(private val context: Context) : Apps {
     private val icons = LruCache<String, ImageBitmap>(300)
 
     override fun name(app: String): String = names[app] ?: (
-        find { packages.getApplicationLabel(packages.getApplicationInfo(app, 0)).toString() } ?: app.substringAfterLast('.')
+        app.takeIf { it.startsWith(SITE) }?.removePrefix(SITE) ?: find { packages.getApplicationLabel(packages.getApplicationInfo(app, 0)).toString() } ?: app.substringAfterLast('.')
         ).also { names.put(app, it) }
 
     override fun icon(app: String): ImageBitmap? = icons[app]

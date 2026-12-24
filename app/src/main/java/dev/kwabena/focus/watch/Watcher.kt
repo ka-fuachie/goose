@@ -4,13 +4,18 @@ import dev.kwabena.focus.Core
 import dev.kwabena.focus.rules.MINUTE
 import dev.kwabena.focus.rules.SECOND
 
-/** An app on screen. [floating] is a small video window that stays when you leave the app. */
-data class Seen(val app: String, val floating: Boolean = false)
+/**
+ * An app on screen. [floating] is a small video window that stays when you leave the app.
+ * [browser] is set when it is really a website, open in that browser.
+ */
+data class Seen(val app: String, val floating: Boolean = false, val browser: String? = null)
 
 /** What the watcher can do to the phone. */
 interface Hands {
     /** Opens the block screen over [app]. */
     fun block(app: String)
+    /** Opens a page in [browser] that says [app] is closed. */
+    fun turnAway(browser: String, app: String)
     fun home()
     /** Closes the floating window of [app]. */
     fun dismiss(app: String)
@@ -87,9 +92,10 @@ class Watcher(private val core: Core, private val hands: Hands) {
         }
         when {
             one.floating -> hands.dismiss(one.app)
-            first == now -> hands.block(one.app)
+            first == now -> if (one.browser != null) hands.turnAway(one.browser, one.app) else hands.block(one.app)
             // Still there after the block screen opened, for example beside another app in split screen.
-            now - first >= SECOND -> {
+            // A browser needs longer to open a page.
+            now - first >= (if (one.browser != null) PAGE else SECOND) -> {
                 hands.home()
                 blockedAt -= one.app
             }
@@ -112,6 +118,7 @@ class Watcher(private val core: Core, private val hands: Hands) {
         const val BUSY = 5 * SECOND
         const val CALM = 30 * SECOND
         private const val SAVE = 25 * SECOND
+        private const val PAGE = 5 * SECOND
         private const val MIN_WAIT = 100L
     }
 }

@@ -1,13 +1,16 @@
 package dev.kwabena.focus.watch
 
 import android.accessibilityservice.AccessibilityService
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.provider.Browser
 import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
@@ -16,6 +19,8 @@ import android.view.accessibility.AccessibilityWindowInfo
 import dev.kwabena.focus.BlockActivity
 import dev.kwabena.focus.BuildConfig
 import dev.kwabena.focus.core
+import dev.kwabena.focus.page.PageServer
+import dev.kwabena.focus.ui.InstalledApps
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,13 +34,19 @@ import kotlinx.coroutines.launch
 /** Tells the watcher which apps are on screen, and does what it asks. */
 class WatchService : AccessibilityService(), Hands {
     private val handler = Handler(Looper.getMainLooper())
-    private val look = Runnable { look() }
+    private val look = Runnable { look(glance = true) }
     private val tick = Runnable { watcher?.tick() }
     private var watcher: Watcher? = null
     private var scope: CoroutineScope? = null
     private var hidden = emptySet<String>()
     private var last = emptyList<Seen>()
     private val warning by lazy { Warning(this) }
+    private val browsers by lazy { Browsers(this) }
+    private val pages by lazy { PageServer(this, InstalledApps(this)) }
+    /** Whether a browser is on screen, with a website to look out for. */
+    private var browsing = false
+    /** The website last seen in each browser, for while its address bar is out of sight. */
+    private val hosts = mutableMapOf<String, String?>()
 
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -90,6 +101,7 @@ class WatchService : AccessibilityService(), Hands {
         handler.removeCallbacksAndMessages(null)
         unregisterReceiver(screen)
         scope?.cancel()
+        pages.close()
     }
 
     /** Events come in bursts while a screen opens, so look now and once more when it has settled. */
@@ -99,19 +111,43 @@ class WatchService : AccessibilityService(), Hands {
         handler.postDelayed(look, SETTLE)
     }
 
-    private fun look() {
+    private fun look(glance: Boolean = false) {
         var asking = false
-        var apps = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.mapNotNull { window ->
+        browsing = false
+        var apps = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.flatMap { window ->
             val app = window.root?.packageName?.toString()
             val question = app != null && app.endsWith(".permissioncontroller")
             if (question) asking = true
-            if (app == null || question || app in hidden) null else Seen(app, window.isInPictureInPictureMode)
+            when {
+                app == null || question || app in hidden -> emptyList()
+                window.isInPictureInPictureMode || !browsers.has(app) -> listOf(Seen(app, window.isInPictureInPictureMode))
+                else -> websites(app, window.root ?: return@flatMap emptyList())
+            }
         }.distinct()
         // Android leaves out an app that is behind a permission question, but it is still the one in use.
         if (asking) apps = (apps + last).distinct()
+        // Moving to another page in a browser tells nobody, so keep looking while one is open.
+        if (browsing) {
+            handler.removeCallbacks(look)
+            handler.postDelayed(look, GLANCE)
+        }
+        if (glance && apps == last) return
         last = apps
         if (BuildConfig.DEBUG) Log.d(TAG, "seen $apps")
         watcher?.see(apps)
+    }
+
+    /** The browser, and the website in it if that is in a group. */
+    private fun websites(browser: String, root: AccessibilityNodeInfo): List<Seen> {
+        val config = core.config
+        val chosen = config.groups.flatMap { it.apps }.toSet()
+        if (chosen.none(::hasSite)) return listOf(Seen(browser))
+        browsing = true
+        val bar = browsers.read(root)
+        if (bar is Bar.At || browser !in hosts) hosts[browser] = (bar as? Bar.At)?.host
+        val site = hosts[browser]?.let { siteIn(it, chosen) } ?: return listOf(Seen(browser))
+        // Time on the site is not also time in the browser, unless the browser is in a group itself.
+        return listOfNotNull(Seen(site, browser = browser), Seen(browser).takeIf { browser in chosen })
     }
 
     /** The launcher, the system and this app are never counted. */
@@ -128,6 +164,22 @@ class WatchService : AccessibilityService(), Hands {
     override fun block(app: String) {
         Log.i(TAG, "block $app")
         BlockActivity.open(this, app)
+    }
+
+    override fun turnAway(browser: String, app: String) {
+        Log.i(TAG, "turn away $app")
+        val address = pages.address(app, hosts[browser].orEmpty()) ?: return block(app)
+        // Not seen again until its address bar is, or a browser with its bar hidden would be sent here for ever.
+        hosts[browser] = null
+        try {
+            startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(address)).setPackage(browser).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    // Asks for the same tab each time, so these do not pile up.
+                    .putExtra(Browser.EXTRA_APPLICATION_ID, packageName),
+            )
+        } catch (_: ActivityNotFoundException) {
+            block(app)
+        }
     }
 
     override fun home() {
@@ -151,6 +203,7 @@ class WatchService : AccessibilityService(), Hands {
         /** Whether it is really running. Android can list a service as on after it has stopped. */
         val connected = MutableStateFlow(false)
         private const val SETTLE = 400L
+        private const val GLANCE = 1_000L
 
         fun isOn(context: Context): Boolean {
             val on = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()

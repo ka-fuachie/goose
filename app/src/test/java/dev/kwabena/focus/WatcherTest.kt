@@ -22,6 +22,7 @@ class WatcherTest {
         val did = mutableListOf<String>()
         var due = 0L
         override fun block(app: String) { did += "block $app" }
+        override fun turnAway(browser: String, app: String) { did += "turn away $app in $browser" }
         override fun home() { did += "home" }
         override fun dismiss(app: String) { did += "dismiss $app" }
         override fun warn(app: String) { did += "warn $app" }
@@ -82,6 +83,24 @@ class WatcherTest {
         run(5 * MINUTE)
         assertEquals("dismiss $LOOPS", phone.did.last())
         assertEquals(5 * MINUTE, used(LOOPS))
+    }
+
+    @Test fun `a website shares the time of its app`() {
+        val site = listOf(Seen(LOOPS, browser = "browser"))
+        see(LOOPS)
+        run(3 * MINUTE)
+        watcher.see(site)
+        run(2 * MINUTE)
+        assertEquals("turn away $LOOPS in browser", phone.did.last())
+        assertEquals(5 * MINUTE, used(LOOPS))
+        // The browser shows its own page now, and then someone goes back to the first tab.
+        see()
+        time.pass(MINUTE)
+        watcher.see(site)
+        assertEquals(2, phone.did.count { it.startsWith("turn away") })
+        // It would not open the page, so leave the browser.
+        run(5 * SECOND)
+        assertEquals("home", phone.did.last())
     }
 
     @Test fun `warns once and again on the next visit`() {

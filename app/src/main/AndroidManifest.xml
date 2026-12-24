@@ -17,6 +17,9 @@
         android:name="android.permission.SCHEDULE_EXACT_ALARM"
         android:maxSdkVersion="32" />
 
+    <!-- Only to show a page to the phone's own browser when a website is closed. Nothing is sent anywhere. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- To list the apps you can open, and find the launcher. -->
     <queries>
         <intent>
@@ -26,6 +29,12 @@
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />
+        </intent>
+        <!-- To tell which apps are browsers. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
         </intent>
     </queries>
 
