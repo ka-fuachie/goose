@@ -174,7 +174,7 @@ open_ $TWO; sleep 2; open_ $ONE; sleep 1
 TASK=$(sh_ am stack list | grep "$ONE" | grep -oE 'taskId=[0-9]+' | head -1 | cut -d= -f2)
 sh_ dumpsys activity service SystemUIService WMShell splitscreen moveToSideStage "$TASK" 1 >/dev/null
 sleep 2; open_ $TWO; sleep 3; shot split
-until_ 'said "block $ONE"' 25; sleep 4; shot split-closed
+until_ 'said "block $ONE"' 25; sleep 7; shot split-closed
 check "an app in split screen closes too" 'blocked || ! sh_ dumpsys window windows | grep -A30 "$ONE/" | grep -q "isOnScreen=true"'
 fi
 
