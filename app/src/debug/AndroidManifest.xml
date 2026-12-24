@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application>
+    <!-- So the checks can use a server on the same computer. -->
+    <application android:usesCleartextTraffic="true">
         <receiver
             android:name=".Remote"
             android:exported="true"

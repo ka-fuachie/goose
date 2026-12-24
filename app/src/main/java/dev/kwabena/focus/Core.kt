@@ -1,9 +1,13 @@
 package dev.kwabena.focus
 
 import android.app.Application
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.os.PowerManager
 import dev.kwabena.focus.data.Anchor
 import dev.kwabena.focus.data.AndroidTime
 import dev.kwabena.focus.data.Clock
@@ -16,7 +20,15 @@ import dev.kwabena.focus.rules.Rules
 import dev.kwabena.focus.rules.Slack
 import dev.kwabena.focus.rules.Status
 import dev.kwabena.focus.rules.at
+import dev.kwabena.focus.rules.change
+import dev.kwabena.focus.rules.rebase
+import dev.kwabena.focus.rules.recent
 import dev.kwabena.focus.rules.strictest
+import dev.kwabena.focus.rules.wanted
+import dev.kwabena.focus.share.Agreed
+import dev.kwabena.focus.share.Link
+import dev.kwabena.focus.share.Shelf
+import dev.kwabena.focus.share.Wire
 import dev.kwabena.focus.ui.essentials
 import dev.kwabena.focus.ui.fixed
 import kotlinx.coroutines.CoroutineScope
@@ -30,9 +42,18 @@ import kotlinx.coroutines.launch
 class Core(
     val store: Store,
     val clock: Clock,
+    /** Apps that are never closed on this phone, and what Essentials starts with. */
+    private val essentials: (() -> Pair<Set<String>, Set<String>>)? = null,
     /** When an app came onto the phone. Null when that is not known. */
     private val installed: (String) -> Long? = { null },
 ) {
+    init {
+        store.time = clock::now
+        keepOpen()
+        // It may have stopped right after they came in.
+        settle()
+    }
+
     val data: Data get() = store.data.value
     val config: Config get() = data.configs.at(clock.now())
     val rules: Rules get() = Rules(clock.zone)
@@ -67,6 +88,37 @@ class Core(
             data.configs.none { dated -> dated.from < since && dated.config.groups.any { app in it.apps } }
     }
 
+    private fun keepOpen() = essentials?.invoke()?.let { (fixed, first) -> store.keepOpen(fixed, first) }
+
+    /** The settings, if other devices do not have them yet, and the version they were made from. */
+    fun unshared(): Agreed? {
+        val now = clock.now()
+        val mine = data.configs.recent(now)
+        val agreed = store.agreed
+        return if (data.home == null || store.arrived != null || agreed?.list?.recent(now) == mine) null else Agreed(agreed?.seq ?: 0, mine)
+    }
+
+    /**
+     * Takes over settings from another device. If they were changed here in the meantime, both changes are made. What is
+     * looser about that waits for the next day, like any change.
+     */
+    fun settle() {
+        val theirs = store.arrived ?: return
+        val now = clock.now()
+        val mine = data.configs.recent(now)
+        val agreed = store.agreed
+        val changed = when {
+            theirs.list.recent(now) == mine -> false
+            agreed != null -> agreed.list.recent(now) != mine
+            // Joining. Settings nobody made here have nothing to add.
+            else -> data.edits.isNotEmpty() || mine.wanted().groups.any { it.kind != Group.Kind.Open && !it.empty }
+        }
+        val both = if (changed) rebase(agreed?.list?.wanted() ?: Config.first(), mine.wanted(), theirs.list.wanted()) else theirs.list.wanted()
+        val configs = if (both == theirs.list.wanted()) theirs.list else theirs.list.change(both, now, rules.days(both).next(now), slack(both, now))
+        store.settle(configs, theirs)
+        keepOpen()
+    }
+
     fun usePass(): Boolean {
         val now = clock.now()
         if (rules.passesLeft(config, data.history, now) == 0 || data.history.session?.running == true) return false
@@ -78,14 +130,29 @@ class Core(
 class FocusApp : Application() {
     val core: Core by lazy {
         val clock = Clock(AndroidTime(this), prefs().anchor()) { prefs().save(it) }
-        Core(Store(this, clock.now()), clock) { app ->
-            try { packageManager.getPackageInfo(app, 0).firstInstallTime } catch (_: PackageManager.NameNotFoundException) { null }
-        }.also { it.store.keepOpen(fixed().toSet(), essentials().toSet()) }
+        Core(
+            Store(this, clock.now()), clock,
+            installed = { app -> try { packageManager.getPackageInfo(app, 0).firstInstallTime } catch (_: PackageManager.NameNotFoundException) { null } },
+            essentials = { fixed().toSet() to essentials().toSet() },
+        )
     }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    val link: Link by lazy { Link(core, Wire(), Shelf(this, core.store), scope) }
 
     override fun onCreate() {
         super.onCreate()
-        CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
+        link.awake(getSystemService(PowerManager::class.java).isInteractive)
+        link.start()
+        registerReceiver(
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) = link.awake(intent.action == Intent.ACTION_SCREEN_ON)
+            },
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_SCREEN_OFF)
+            },
+        )
+        scope.launch {
             core.store.data.map { it.history.sessions to it.configs }.distinctUntilChanged().collect { Ring.set(this@FocusApp, core, core.data) }
         }
     }
@@ -100,3 +167,4 @@ class FocusApp : Application() {
 }
 
 val Context.core: Core get() = (applicationContext as FocusApp).core
+val Context.link: Link get() = (applicationContext as FocusApp).link

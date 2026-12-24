@@ -3,6 +3,7 @@ package dev.kwabena.focus
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import dev.kwabena.focus.rules.Back
 import dev.kwabena.focus.rules.Config
 import dev.kwabena.focus.rules.Group
@@ -11,8 +12,12 @@ import dev.kwabena.focus.rules.MINUTE
 import dev.kwabena.focus.rules.SECOND
 import dev.kwabena.focus.rules.Span
 import dev.kwabena.focus.rules.Use
+import dev.kwabena.focus.share.Invite
 import dev.kwabena.focus.watch.WatchService
 import kotlin.random.Random
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * Lets the emulator checks set short limits and read back what happened. Not in release builds.
@@ -64,9 +69,12 @@ class Remote : BroadcastReceiver() {
             }
             "stop" -> core.store.stopFocus(now)
             "pass" -> core.usePass()
+            "join" -> CoroutineScope(Dispatchers.Main).launch {
+                context.link.join(Invite(intent.getStringExtra("server").orEmpty(), "key", intent.getStringExtra("key").orEmpty()), "Pixel 5")?.let { Log.w("Link", it) }
+            }
         }
         val app = intent.getStringExtra("app").orEmpty()
         val used = core.data.history.uses.groupBy { it.app }.mapValues { (_, uses) -> uses.sumOf { it.span.length } / SECOND }
-        resultData = "on=${WatchService.isOn(context)} closed=${core.status(app)?.closed} left=${core.status(app)?.left?.div(SECOND)} open=${core.config.opener(app)?.id} used=$used stops=${core.data.stops.size}"
+        resultData = "on=${WatchService.isOn(context)} closed=${core.status(app)?.closed} left=${core.status(app)?.left?.div(SECOND)} open=${core.config.opener(app)?.id} link=${if (core.data.home == null) null else context.link.status.value} focus=${core.data.history.session?.running} used=$used stops=${core.data.stops.size}"
     }
 }

@@ -17,7 +17,7 @@
         android:name="android.permission.SCHEDULE_EXACT_ALARM"
         android:maxSdkVersion="32" />
 
-    <!-- To show a page to the phone's own browser when a website is closed, and to get the icon of a website once, from the site itself. -->
+    <!-- To show a page to the phone's own browser when a website is closed, to get the icon of a website once, from the site itself, and to share limits through the owner's own server, if there is one. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- To list the apps you can open, and find the launcher. -->
@@ -57,6 +57,13 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- From the page of the owner's server, to share limits with other devices. It asks before it does. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="goose" android:host="join" />
             </intent-filter>
         </activity>
 
