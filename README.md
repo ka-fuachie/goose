@@ -18,7 +18,7 @@ The name is a placeholder. It lives in `app/src/main/res/values/strings.xml` and
 
 - `rules` decides whether an app is open or closed, until when, and why. Plain Kotlin, no Android.
 - `app` has the accessibility service that sees and covers apps, the stored history, and the screens.
-- `server` will let the phone and a Mac share their limits. The apps do not use it yet.
+- `server` lets devices share their limits. It is optional, and runs on your own Cloudflare account.
 
 ## Install
 
@@ -29,6 +29,14 @@ The name is a placeholder. It lives in `app/src/main/res/values/strings.xml` and
 On a Samsung phone, also add it to Settings, Battery, Background usage limits, **Never sleeping apps**.
 
 Updates install over the old version and keep your history.
+
+## Share limits between devices
+
+```sh
+scripts/server.sh    # needs Node 22 and a free Cloudflare account
+```
+
+It puts the server on Cloudflare and shows a code to scan with the phone. After that, time in a group counts on every device together, and focus closes apps on all of them. The Mac app is not there yet.
 
 ## Build
 

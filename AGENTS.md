@@ -9,6 +9,7 @@ Read the [spec](https://claude.ai/artifact/YVjooTNFmbh8RNWEi6Urge) before changi
 - `app/.../watch` sees what is on screen. `Watcher` decides, `WatchService` talks to Android.
 - `app/.../page` is the block screen as a web page, served to the phone's own browsers and nothing else.
 - `app/.../ui` holds the screens. Each one takes plain data and callbacks, so it can be drawn in a test.
+- `app/.../share` keeps this phone and the other devices in step. `Shared.kt` is what goes out and comes in, `Link` decides when, `Wire` talks to the server.
 - `server` passes history and settings between devices, on Cloudflare. It does not know the rules. Its README is the contract between it, the phone and the Mac, so change that first.
 
 ## Since the spec
@@ -20,6 +21,9 @@ The spec is about the first version. After it came groups of any number, and the
 - A group made today can be changed freely until 04:00. An app can be kept open at once if it is new on the phone, or if nothing closed it this morning. Everything else that is looser waits.
 - `edit` keeps every change, with what had been closed just before it.
 
+- An app on two devices is one app to pick, and holding it picks just one of them. `Twins.kt` knows which are the same.
+- Taking a device out waits until 04:00, unless it joined today.
+
 ## Things that are easy to break
 
 - Get the time from `core.clock`, not from the system. It ignores a clock changed by hand.
@@ -29,6 +33,9 @@ The spec is about the first version. After it came groups of any number, and the
 - A website is recorded as its app when it has one (`Sites.kt`), and otherwise as `site:example.com`.
 - Android keeps an old copy of the address bar. `Browsers.kt` has to ask for a fresh one.
 - The block screen is a normal activity and not something drawn over everything. Anything drawn by an accessibility service sits above incoming calls and alarms.
+- Whatever is written to a shared table has to be marked for the other devices too (`share` and `end` in `Store.kt`). A new kind of row or column goes in the server's README first.
+- Settings that come in go through `core.settle`, which puts them together with a change made here at the same time (`Rebase.kt`).
+- A link to join never shares anything by itself. It asks first, because anyone can make a link.
 - Do not change `applicationId`. Android would treat it as a new app and the history would be gone.
 
 ## Look
@@ -43,6 +50,8 @@ The spec is about the first version. After it came groups of any number, and the
 ```sh
 ./gradlew :rules:test                  # rules
 ./gradlew :app:testDebugUnitTest       # storage, watcher, and a picture of every screen in app/build/screens
+(cd server && npm ci && npm test)      # the server
+SHARE_SERVER=$PWD/server ./gradlew :app:testDebugUnitTest --tests "*LinkTest"   # two phones with the real server
 scripts/phone.sh                       # blocking on an emulator, with limits of seconds. Clears the debug app's data.
 ```
 
