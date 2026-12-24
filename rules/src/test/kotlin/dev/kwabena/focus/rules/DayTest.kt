@@ -36,8 +36,8 @@ class DayTest {
 
     @Test fun `days start at four in local time`() {
         val days = Days(ZoneId.of("Africa/Accra"), 4)
-        assertEquals(LocalDate.of(2026, 12, 21), days.dateOf(at(3, 59)))
-        assertEquals(LocalDate.of(2026, 12, 22), days.dateOf(at(4, 0)))
+        assertEquals(LocalDate.of(2026, 12, 21).toEpochDay(), days.dayOf(at(3, 59)))
+        assertEquals(LocalDate.of(2026, 12, 22).toEpochDay(), days.dayOf(at(4, 0)))
         assertEquals(at(4, 0, day = 21), days.weekStart(at(10, 0)))
         assertEquals(at(4, 0, day = 14), days.weekStart(at(3, 0, day = 21)))
     }

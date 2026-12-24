@@ -1,16 +1,19 @@
 plugins {
-    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.multiplatform)
 }
 
 kotlin {
-    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
-}
+    jvm {
+        compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+    }
+    macosArm64()
 
-java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
-}
-
-dependencies {
-    testImplementation(libs.junit)
+    sourceSets {
+        commonMain { kotlin.srcDir("src/main/kotlin") }
+        jvmMain { kotlin.srcDir("src/jvm/kotlin") }
+        jvmTest {
+            kotlin.srcDir("src/test/kotlin")
+            dependencies { implementation(libs.junit) }
+        }
+    }
 }

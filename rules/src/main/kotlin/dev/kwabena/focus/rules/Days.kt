@@ -1,23 +1,33 @@
 package dev.kwabena.focus.rules
 
-import java.time.DayOfWeek
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.temporal.TemporalAdjusters
+/** Where it is what time. Each system has its own way to know. */
+fun interface Zone {
+    /** How far local time is ahead of UTC at [time], in milliseconds. */
+    fun ahead(time: Long): Long
+}
 
-/** Days that start at [startHour], so a late night belongs to the day before. */
-class Days(private val zone: ZoneId, private val startHour: Int) {
-    fun dateOf(time: Long): LocalDate {
-        val local = Instant.ofEpochMilli(time).atZone(zone)
-        return if (local.hour < startHour) local.toLocalDate().minusDays(1) else local.toLocalDate()
+const val DAY = 24 * HOUR
+
+/** Days that start at [startHour], so a late night belongs to the day before. A day is counted from 1 January 1970. */
+class Days(private val zone: Zone, private val startHour: Int) {
+    fun dayOf(time: Long): Long = (time + zone.ahead(time) - startHour * HOUR).floorDiv(DAY)
+
+    fun startOf(day: Long): Long {
+        val local = day * DAY + startHour * HOUR
+        val before = zone.ahead(local - DAY)
+        val after = zone.ahead(local + DAY)
+        return when {
+            // Also when the clock goes back and shows this time twice: the first one counts.
+            zone.ahead(local - before) == before -> local - before
+            zone.ahead(local - after) == after -> local - after
+            // The clock skips this time, so it starts as much later.
+            else -> local - before
+        }
     }
 
-    fun startOf(date: LocalDate): Long = date.atTime(startHour, 0).atZone(zone).toInstant().toEpochMilli()
+    fun start(now: Long): Long = startOf(dayOf(now))
+    fun next(now: Long): Long = startOf(dayOf(now) + 1)
 
-    fun start(now: Long): Long = startOf(dateOf(now))
-    fun next(now: Long): Long = startOf(dateOf(now).plusDays(1))
-
-    fun weekStart(now: Long): Long =
-        startOf(dateOf(now).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)))
+    /** The start of Monday. */
+    fun weekStart(now: Long): Long = dayOf(now).let { startOf(it - (it + 3).mod(7)) }
 }

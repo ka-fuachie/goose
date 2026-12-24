@@ -1,7 +1,5 @@
 package dev.kwabena.focus.rules
 
-import java.time.LocalDate
-
 /** Something was closed when it was opened, or while it was in use. */
 data class Stop(val app: String, val time: Long)
 
@@ -12,8 +10,8 @@ data class AppUse(
     val usual: Long?,
 )
 
-/** One day in [Usage.PARTS] equal parts, each the time used in it. */
-data class DayUse(val date: LocalDate, val parts: List<Long>)
+/** One day, counted from 1 January 1970, in [Usage.PARTS] equal parts, each the time used in it. */
+data class DayUse(val day: Long, val parts: List<Long>)
 
 /** What the last week adds up to. */
 data class Usage(
@@ -40,21 +38,21 @@ fun usage(history: History, stops: List<Stop>, days: Days, now: Long, counts: (S
     val counted = HashMap<String, Boolean>()
     fun counts(app: String) = counted.getOrPut(app) { counts.invoke(app) }
     val uses = history.uses.filter { counts(it.app) }
-    val today = days.dateOf(now)
+    val today = days.dayOf(now)
     val start = days.startOf(today)
     val spans = uses.map { it.span }.merged()
 
     val week = (6L downTo 0L).map { back ->
-        val date = today.minusDays(back)
-        val from = days.startOf(date)
-        DayUse(date, List(Usage.PARTS) { part ->
+        val day = today - back
+        val from = days.startOf(day)
+        DayUse(day, List(Usage.PARTS) { part ->
             spans.within(from + part * Usage.PART, minOf(now, from + (part + 1) * Usage.PART)).total()
         })
     }
 
     // Days before the app was there say nothing about what is usual.
     val first = history.uses.minOfOrNull { it.span.start }
-    val before = (1L..7L).map { days.startOf(today.minusDays(it)) }.filter { first != null && it >= first }
+    val before = (1L..7L).map { days.startOf(today - it) }.filter { first != null && it >= first }
     val byApp = uses.groupBy({ it.app }, { it.span }).mapValues { it.value.merged() }
     val list = byApp.mapNotNull { (app, use) ->
         val time = use.within(start, now).total()

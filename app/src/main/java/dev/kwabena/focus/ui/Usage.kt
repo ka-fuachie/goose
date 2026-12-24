@@ -34,6 +34,7 @@ import dev.kwabena.focus.rules.HOUR
 import dev.kwabena.focus.rules.MINUTE
 import dev.kwabena.focus.rules.Usage
 import dev.kwabena.focus.watch.SITE
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
@@ -123,7 +124,7 @@ private fun Week(days: List<DayUse>, dayStartHour: Int) {
     Column(Modifier.padding(top = 24.dp).clearAndSetSemantics { contentDescription = "${spoken(total)} in the last seven days" }, Arrangement.spacedBy(5.dp)) {
         days.forEach { day ->
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Muted(day.date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.ENGLISH), Modifier.width(19.dp), 13.sp)
+                Muted(LocalDate.ofEpochDay(day.day).dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.ENGLISH), Modifier.width(19.dp), 13.sp)
                 day.parts.forEach { Box(Modifier.weight(1f).height(18.dp).background(warmth(it), RoundedCornerShape(4.5.dp))) }
             }
         }

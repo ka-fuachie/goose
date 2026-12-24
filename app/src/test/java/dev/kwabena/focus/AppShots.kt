@@ -138,7 +138,7 @@ LimitsScreen(LimitsState(listOf(standing.copy(apps = social + listOf("Tube", "Ne
     private val week = Usage(
         192 * MINUTE,
         listOf(AppUse("Loops", 92 * MINUTE, 85 * MINUTE), AppUse("Tube", 51 * MINUTE, 80 * MINUTE), AppUse("Code", 30 * MINUTE, 5 * MINUTE), AppUse("site:news.ycombinator.com", 19 * MINUTE, null)),
-        List(7) { day -> DayUse(LocalDate.of(2026, 12, 16).plusDays(day.toLong()), List(12) { part -> if (day == 6 && part > 5) 0 else ((day * 5 + part * 7) % 11 - 4L).coerceAtLeast(0) * 9 * MINUTE }) },
+        List(7) { day -> DayUse(LocalDate.of(2026, 12, 16).toEpochDay() + day, List(12) { part -> if (day == 6 && part > 5) 0 else ((day * 5 + part * 7) % 11 - 4L).coerceAtLeast(0) * 9 * MINUTE }) },
         at(8, 0), 6,
     )
     private fun usage(name: String, usage: Usage, chosen: String?) =

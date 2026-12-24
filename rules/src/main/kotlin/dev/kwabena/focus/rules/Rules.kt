@@ -1,7 +1,5 @@
 package dev.kwabena.focus.rules
 
-import java.time.ZoneId
-
 /** Why something is closed. */
 sealed interface Reason {
     /** When it ends by itself, if it does. */
@@ -32,7 +30,7 @@ data class Status(
 )
 
 /** Decides what is open. The same answer always follows from the same settings, history and time. */
-class Rules(private val zone: ZoneId) {
+class Rules(private val zone: Zone) {
     fun days(config: Config) = Days(zone, config.dayStartHour)
 
     /** Null when no rule covers [app]. */
