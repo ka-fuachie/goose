@@ -1,6 +1,7 @@
 package dev.kwabena.focus
 
 import dev.kwabena.focus.data.Data
+import dev.kwabena.focus.data.zone
 import dev.kwabena.focus.rules.at
 import dev.kwabena.focus.rules.zone
 import dev.kwabena.focus.ui.Blocked

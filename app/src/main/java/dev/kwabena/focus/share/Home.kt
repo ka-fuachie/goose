@@ -1,7 +1,6 @@
 package dev.kwabena.focus.share
 
 import dev.kwabena.focus.rules.Dated
-import java.net.URLDecoder
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -44,29 +43,3 @@ fun devicesFrom(list: JSONArray): List<Device> =
 
 /** The settings as the server has them. [seq] says which version. */
 data class Agreed(val seq: Long, val list: List<Dated>)
-
-/** What a link to join says. [secret] is the server's key or a code from another device, and [how] says which. */
-data class Invite(val server: String, val how: String, val secret: String) {
-    val host get() = server.substringAfter("://")
-
-    companion object {
-        /** Reads https://server/join#key=..., or goose://join?server=...&key=..., or null when it is neither. */
-        fun from(link: String, secure: Boolean = true): Invite? {
-            val text = link.trim()
-            val given = pairs(text.substringAfter(if (text.startsWith("goose://join?")) '?' else '#', ""))
-            val server = when {
-                text.startsWith("goose://join?") -> given["server"].orEmpty()
-                "/join#" in text -> text.substringBefore("/join#")
-                else -> return null
-            }
-            val how = listOf("key", "code").firstOrNull { !given[it].isNullOrEmpty() } ?: return null
-            if (!SERVER.matches(server) || (secure && !server.startsWith("https://"))) return null
-            return Invite(server, how, given.getValue(how))
-        }
-
-        private val SERVER = Regex("https?://[A-Za-z0-9.-]+(:[0-9]+)?")
-
-        private fun pairs(text: String): Map<String, String> =
-            text.split('&').filter { '=' in it }.associate { it.substringBefore('=') to URLDecoder.decode(it.substringAfter('='), "UTF-8") }
-    }
-}

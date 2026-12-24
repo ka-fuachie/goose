@@ -3,7 +3,7 @@ package dev.kwabena.focus
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import dev.kwabena.focus.data.Clock
-import dev.kwabena.focus.data.PhoneTime
+import dev.kwabena.focus.data.SystemTime
 import dev.kwabena.focus.data.Store
 import dev.kwabena.focus.rules.Config
 import dev.kwabena.focus.rules.MINUTE
@@ -19,12 +19,13 @@ const val MAPS = "app.maps"
 fun at(hour: Int, minute: Int, second: Int = 0, day: Int = 22): Long =
     LocalDateTime.of(2026, 12, day, hour, minute, second).toInstant(ZoneOffset.UTC).toEpochMilli()
 
-class FakeTime(start: Long = at(10, 0)) : PhoneTime {
+class FakeTime(start: Long = at(10, 0)) : SystemTime {
     override var wall = start
     override var elapsed = 1_000_000L
     override var boot = 1
     override var automatic = true
-    override var zone: ZoneId = ZoneOffset.UTC
+    var zone: ZoneId = ZoneOffset.UTC
+    override val zoneName get() = zone.id
 
     fun pass(millis: Long) {
         wall += millis
