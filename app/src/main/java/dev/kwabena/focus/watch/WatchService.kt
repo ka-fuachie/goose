@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Browser
@@ -121,7 +122,7 @@ class WatchService : AccessibilityService(), Hands {
             when {
                 app == null || question || app in hidden -> emptyList()
                 window.isInPictureInPictureMode || !browsers.has(app) -> listOf(Seen(app, window.isInPictureInPictureMode))
-                else -> websites(app, window.root ?: return@flatMap emptyList())
+                else -> websites(app, window)
             }
         }.distinct()
         // Android leaves out an app that is behind a permission question, but it is still the one in use.
@@ -138,17 +139,25 @@ class WatchService : AccessibilityService(), Hands {
     }
 
     /** The browser, and the website in it if that is in a group. */
-    private fun websites(browser: String, root: AccessibilityNodeInfo): List<Seen> {
+    private fun websites(browser: String, window: AccessibilityWindowInfo): List<Seen> {
         val config = core.config
         val chosen = config.groups.flatMap { it.apps }.toSet()
         if (chosen.none(::hasSite)) return listOf(Seen(browser))
         browsing = true
-        val bar = browsers.read(root)
+        val bar = browsers.again(browser) ?: run {
+            forgetNodes()
+            window.root?.let(browsers::find) ?: Bar.Unknown
+        }
         if (BuildConfig.DEBUG) Log.d(TAG, "bar $bar")
         if (bar is Bar.At || browser !in hosts) hosts[browser] = (bar as? Bar.At)?.host
         val site = hosts[browser]?.let { siteIn(it, chosen) } ?: return listOf(Seen(browser))
         // Time on the site is not also time in the browser, unless the browser is in a group itself.
         return listOfNotNull(Seen(site, browser = browser), Seen(browser).takeIf { browser in chosen })
+    }
+
+    /** Android keeps a copy of what it showed us, and only drops it for events this service does not ask for. */
+    private fun forgetNodes() {
+        if (Build.VERSION.SDK_INT >= 33) clearCache() else serviceInfo = serviceInfo
     }
 
     /** The launcher, the system and this app are never counted. */

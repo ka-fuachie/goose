@@ -17,6 +17,8 @@ sealed interface Bar {
 /** Finds the address bar of a browser, and reads nothing else in it. */
 class Browsers(private val context: Context) {
     private val known = mutableMapOf<String, Boolean>()
+    /** The bar found last time, which is quicker to ask again than to look for. */
+    private var last: AccessibilityNodeInfo? = null
 
     /** Whether [app] opens any website, and not only its own. */
     fun has(app: String): Boolean = known.getOrPut(app) {
@@ -24,7 +26,12 @@ class Browsers(private val context: Context) {
         context.packageManager.queryIntentActivities(any, PackageManager.MATCH_ALL).isNotEmpty()
     }
 
-    fun read(root: AccessibilityNodeInfo): Bar {
+    /** Null when it has to be looked for with [find]. */
+    fun again(browser: String): Bar? = last?.takeIf { it.packageName == browser && it.refresh() && it.isVisibleToUser }?.let(::text)
+
+    /** Looks for the bar from [root], which has to be fresh: Android otherwise answers with what it showed before. */
+    fun find(root: AccessibilityNodeInfo): Bar {
+        last = null
         val queue = ArrayDeque(listOf(root))
         var looked = 0
         while (queue.isNotEmpty() && looked++ < MOST) {
@@ -32,7 +39,8 @@ class Browsers(private val context: Context) {
             val name = node.viewIdResourceName?.substringAfterLast('/')
             if (name in NEW_TAB) return Bar.At(null)
             if (name in BARS && node.isVisibleToUser) {
-                return if (node.isFocused) Bar.Unknown else Bar.At(if (node.isShowingHintText) null else hostIn(node.text?.toString().orEmpty()))
+                last = node
+                return text(node)
             }
             // The page itself can be endless, and is none of our business.
             if (node.className?.contains("WebView") == true) continue
@@ -40,6 +48,9 @@ class Browsers(private val context: Context) {
         }
         return Bar.Unknown
     }
+
+    private fun text(bar: AccessibilityNodeInfo): Bar =
+        if (bar.isFocused) Bar.Unknown else Bar.At(if (bar.isShowingHintText) null else hostIn(bar.text?.toString().orEmpty()))
 
     private companion object {
         const val MOST = 300
