@@ -126,7 +126,7 @@ private fun GroupCard(standing: Standing, onTap: () -> Unit) {
                 Strong(standing.name, size = 21.sp)
                 Muted(standing.limits)
             }
-            if (standing.countdown != null) Dots(standing.countdown, 30.dp)
+            standing.countdown?.let { Dots(it, 30.dp) }
         }
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             if (standing.apps.isEmpty()) Muted("No apps picked yet", size = 15.sp) else Members(standing.apps, standing.closed)
@@ -143,7 +143,7 @@ private fun GroupRow(standing: Standing, onTap: () -> Unit) {
             Strong(standing.name, lines = 1)
             Muted(if (standing.apps.isEmpty()) "No apps picked yet" else standing.limits)
         }
-        if (standing.left != null) Muted("${minutesUp(standing.left)} min left", size = 15.sp)
+        standing.left?.let { Muted("${minutesUp(it)} min left", size = 15.sp) }
     }
 }
 

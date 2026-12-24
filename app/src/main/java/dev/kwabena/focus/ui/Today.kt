@@ -133,8 +133,9 @@ private fun StandingCard(standings: List<Standing>, onTap: () -> Unit) {
 
 @Composable
 fun Left(standing: Standing) {
-    if (standing.left != null) Column(horizontalAlignment = Alignment.End) {
-        Strong("${minutesUp(standing.left)} min")
+    val left = standing.left ?: return
+    Column(horizontalAlignment = Alignment.End) {
+        Strong("${minutesUp(left)} min")
         Muted(standing.leftOf)
     }
 }

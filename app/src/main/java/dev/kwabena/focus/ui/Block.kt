@@ -32,7 +32,8 @@ class BlockActions(
 
 @Composable
 fun BlockScreen(state: Blocked, actions: BlockActions) = Page {
-    if (state.reason is Reason.Gate) Gate(state, state.reason, actions) else Closed(state, actions)
+    val reason = state.reason
+    if (reason is Reason.Gate) Gate(state, reason, actions) else Closed(state, actions)
 }
 
 @Composable
@@ -44,8 +45,9 @@ private fun ColumnScope.Closed(state: Blocked, actions: BlockActions) {
         Spacer(Modifier.height(26.dp))
         val (quiet, loud) = state.headline(name)
         Headline(quiet, loud, 46.sp)
+        val focused = state.focused
         val running = when {
-            state.focused != null -> state.focused.let { if (it < state.focusLength) countdown(state.focusLength - it) else countUp(it) }
+            focused != null -> if (focused < state.focusLength) countdown(state.focusLength - focused) else countUp(focused)
             reason is Reason.Break || reason is Reason.Window -> countdown(reason.until!! - state.now)
             else -> null
         }

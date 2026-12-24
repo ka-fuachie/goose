@@ -236,7 +236,7 @@ class MainActivity : ComponentActivity() {
 
         BackHandler(place != Place.Today) { back() }
         val today = core.rules.days(config).start(now)
-        val tasks = data.tasks.filter { it.doneAt == null || it.doneAt >= today }
+        val tasks = data.tasks.filter { (it.doneAt ?: now) >= today }
         fun add(text: String) {
             core.store.addTask(text)
         }
