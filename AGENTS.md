@@ -10,6 +10,8 @@ Read the [spec](https://claude.ai/artifact/YVjooTNFmbh8RNWEi6Urge) before changi
 - `app/.../page` is the block screen as a web page, served to the phone's own browsers and nothing else.
 - `app/.../ui` holds the screens. Each one takes plain data and callbacks, so it can be drawn in a test.
 - `app/.../share` keeps this phone and the other devices in step. `Shared.kt` is what goes out and comes in, `Link` decides when, `Wire` talks to the server.
+- `shared` is what the phone and the Mac have in common: wording (`ui`), websites (`watch`), the block page, and in `desk` all that a Mac knows. `Desk` is its `Store` and `Core`. `Face`, `Draft` and `Picking` work out what its screens show, so that can be tested without a Mac.
+- `mac` is Swift and only draws, sees and closes. `Watch` tells the shared `Watcher` what is on screen, `Browsers` asks for addresses, `Wire` talks to the server, `Model` is what all views look at.
 - `server` passes history and settings between devices, on Cloudflare. It does not know the rules. Its README is the contract between it, the phone and the Mac, so change that first.
 
 ## Since the spec
@@ -36,6 +38,9 @@ The spec is about the first version. After it came groups of any number, and the
 - Whatever is written to a shared table has to be marked for the other devices too (`share` and `end` in `Store.kt`). A new kind of row or column goes in the server's README first.
 - Settings that come in go through `core.settle`, which puts them together with a change made here at the same time (`Rebase.kt`).
 - A link to join never shares anything by itself. It asks first, because anyone can make a link.
+- Nothing in Kotlin that Swift sees may be called `zone`, `description` or `hash`: everything in Objective-C already has those.
+- On a Mac, a hidden app is a closed one. An app beside the one in front counts too, when it has a limit and at least half of its window shows.
+- The Mac app has to be signed with the same certificate every time (`mac/sign.sh`), or macOS forgets what it may do.
 - Do not change `applicationId`. Android would treat it as a new app and the history would be gone.
 
 ## Look
@@ -52,6 +57,8 @@ The spec is about the first version. After it came groups of any number, and the
 ./gradlew :app:testDebugUnitTest       # storage, watcher, and a picture of every screen in app/build/screens
 (cd server && npm ci && npm test)      # the server
 SHARE_SERVER=$PWD/server ./gradlew :app:testDebugUnitTest --tests "*LinkTest"   # two phones with the real server
+mac/build.sh && mac/build/Goose.app/Contents/MacOS/Goose --shots /tmp/shots    # a picture of every Mac screen. Needs a Mac
+mac/check.sh                           # closes a real app and site on a Mac, together with a pretend phone. Only on GitHub
 scripts/phone.sh                       # blocking on an emulator, with limits of seconds. Clears the debug app's data.
 ```
 

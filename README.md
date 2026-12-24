@@ -2,7 +2,7 @@
 
 # Goose
 
-A personal focus app for Android. It closes draining apps and websites after a few minutes and makes starting a task one tap.
+A personal focus app for Android and the Mac. It closes draining apps and websites after a few minutes and makes starting a task one tap. Both can share one set of limits.
 
 <p>
   <img src="images/closed.png" width="32%" alt="An app that is closed, with the time until it opens">
@@ -10,17 +10,19 @@ A personal focus app for Android. It closes draining apps and websites after a f
   <img src="images/limits.png" width="32%" alt="Groups of apps with their limits">
 </p>
 
-Websites are closed in browsers whose address bar it knows: Chrome is tested, and Samsung Internet, Firefox, Edge, Brave, Opera and DuckDuckGo should work.
+On the phone, websites are closed in browsers whose address bar it knows: Chrome is tested, and Samsung Internet, Firefox, Edge, Brave, Opera and DuckDuckGo should work. On the Mac it is Edge, Chrome, Safari and most others that are made from Chrome. Firefox does not say which page it is on, so there it can only close the whole app.
 
-The name is a placeholder. It lives in `app/src/main/res/values/strings.xml` and nowhere else.
+The name is a placeholder. It lives in `app/src/main/res/values/strings.xml` and `mac/Info.plist`.
 
 ## Parts
 
-- `rules` decides whether an app is open or closed, until when, and why. Plain Kotlin, no Android.
+- `rules` decides whether an app is open or closed, until when, and why. Plain Kotlin, which runs on both.
+- `shared` is what else is the same on both: wording, websites, the block page, and everything a Mac knows.
 - `app` has the accessibility service that sees and covers apps, the stored history, and the screens.
+- `mac` is the Mac app, in Swift. It sees and hides apps, and has the menu bar and windows.
 - `server` lets devices share their limits. It is optional, and runs on your own Cloudflare account.
 
-## Install
+## Install on a phone
 
 1. On the phone, open the latest [release](https://github.com/ka-fuachie/goose/releases/latest) and download `goose.apk`.
 2. Open it and allow the browser to install apps.
@@ -30,22 +32,40 @@ On a Samsung phone, also add it to Settings, Battery, Background usage limits, *
 
 Updates install over the old version and keep your history.
 
+## Install on a Mac
+
+For Macs with an Apple chip and macOS 15 or later. In Terminal:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/ka-fuachie/goose/main/mac/install.sh | bash
+```
+
+Goose is then in the menu bar. It opens its settings the first time, where you allow it to ask each browser which page it is on. The same line updates it. It starts with the Mac, and starts again when it is quit. To remove it:
+
+```sh
+launchctl bootout gui/$(id -u)/dev.kwabena.goose
+rm -r ~/Library/LaunchAgents/dev.kwabena.goose.plist /Applications/Goose.app
+```
+
+It is signed, but not by Apple, which costs money. That is why a copy downloaded with a browser does not open, and this one does.
+
 ## Share limits between devices
 
 ```sh
 scripts/server.sh    # needs gh, signed in, and a free Cloudflare account
 ```
 
-It asks for a Cloudflare token, has GitHub put the server there, and opens a page with a code to scan with the phone. After that, time in a group counts on every device together, and focus closes apps on all of them. The Mac app is not there yet.
+It asks for a Cloudflare token, has GitHub put the server there, and opens a page with a code to scan with the phone. After that, time in a group counts on every device together, and focus closes apps on all of them. For the Mac, open Devices in Goose on the phone, choose Add a device, and type the code and the address on the Mac.
 
 ## Build
 
 ```sh
-./gradlew :rules:test          # the rules
+./gradlew :rules:jvmTest :shared:jvmTest    # the rules and what both share
 ./gradlew :app:installDebug    # onto a connected phone, as a separate app called Goose dev
+mac/build.sh                   # the Mac app, into mac/build. Needs a Mac with Xcode
 ```
 
-To make a release, push a tag. GitHub tests and builds it, then puts `goose.apk` on a release with the commits since the last one.
+To make a release, push a tag. GitHub tests and builds it, then puts `goose.apk` and `goose-mac.zip` on a release with the commits since the last one.
 
 ```sh
 git tag v0.2.0 && git push origin v0.2.0
