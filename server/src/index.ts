@@ -1,5 +1,6 @@
 import type { Ask } from "./home";
 import { deviceOf, same, tokenFor } from "./keys";
+import { page } from "./page";
 
 export { Home } from "./home";
 
@@ -29,6 +30,7 @@ export default {
     const doing = `${request.method} /${place}`;
     const home = env.HOME.getByName("home");
 
+    if (doing === "GET /" || doing === "GET /join") return page();
     if (doing === "POST /join") {
       const ask = await read(request);
       const { name, kind, key, code } = ask ?? {};

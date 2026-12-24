@@ -65,6 +65,13 @@ test("strangers get nothing", async () => {
   }
 });
 
+test("a scanned link opens a page that keeps the key to itself", async () => {
+  const response = await call("/join");
+  expect(response.headers.get("content-type")).toContain("text/html");
+  expect(response.headers.get("content-security-policy")).toContain("default-src 'none'");
+  expect(await response.text()).toContain("location.hash");
+});
+
 test("a code lets in one device, once", async () => {
   const phone = await Pretend.join("Phone");
   const { code } = await (await post("/code", {}, phone.token)).json<{ code: string }>();

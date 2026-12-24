@@ -10,12 +10,16 @@ npm test         # two pretend devices against the real thing, on this computer
 npm run check    # types
 ```
 
+## Putting it on Cloudflare
+
+`scripts/server.sh` makes the key, puts the server on your Cloudflare account and shows a code to scan with the phone. Run it again to update the server. The key stays the same.
+
 ## Joining
 
 `POST /join` with `{name, kind, key}` or `{name, kind, code}`, where `kind` is `phone` or `mac`. The answer is `{device, token}`. Every other request carries `Authorization: Bearer <token>`.
 
-- `key` is the server's `KEY`. The first device uses it, from the link `goose://join?server=<address>&key=<key>`.
-- `code` comes from `POST /code` on a device that is in: `{code, until}`. It works once, for five minutes, and five wrong guesses use it up. As a link: `goose://join?server=<address>&code=<code>`.
+- `key` is the server's `KEY`. The first device uses it, from the link `https://<server>/join#key=<key>`. That page opens `goose://join?server=<address>&key=<key>`. The key is after the `#`, so it does not reach the server that way.
+- `code` comes from `POST /code` on a device that is in: `{code, until}`. It works once, for five minutes, and five wrong guesses use it up. As a link: `https://<server>/join#code=<code>`.
 
 `GET /devices` answers `{you, devices}`. `DELETE /devices/<id>` takes one out. Its history stays, because losing it would give time back.
 
