@@ -1,5 +1,6 @@
 package dev.kwabena.focus.desk
 
+import dev.kwabena.focus.data.Task
 import dev.kwabena.focus.page.blockPage
 import dev.kwabena.focus.rules.AppUse
 import dev.kwabena.focus.rules.Config
@@ -11,6 +12,7 @@ import dev.kwabena.focus.rules.Reason
 import dev.kwabena.focus.rules.Usage
 import dev.kwabena.focus.rules.usage
 import dev.kwabena.focus.share.MAC
+import dev.kwabena.focus.share.Server
 import dev.kwabena.focus.share.twins
 import dev.kwabena.focus.ui.ANYTHING
 import dev.kwabena.focus.ui.Blocked
@@ -27,9 +29,9 @@ import dev.kwabena.focus.ui.fullDate
 import dev.kwabena.focus.ui.headline
 import dev.kwabena.focus.ui.minutes
 import dev.kwabena.focus.ui.minutesUp
+import dev.kwabena.focus.ui.since
 import dev.kwabena.focus.ui.standings
 import dev.kwabena.focus.ui.weekday
-import dev.kwabena.focus.data.Task
 import dev.kwabena.focus.watch.SITE
 import dev.kwabena.focus.watch.Seen
 import dev.kwabena.focus.watch.hasSite
@@ -305,6 +307,9 @@ class Face(private val desk: Desk) {
             }, leaving)
         }
     }
+
+    /** What this Mac misses because its version is too old for the server, in a few words. Null when it is not. */
+    fun tooOld(): String? = desk.home?.run { old?.let { Server.missingShort(others.map { it.kind }, since(it, desk.now(), desk.zone)) } }
 
     fun draft(group: String?, newId: String) = Draft(desk, this, group ?: newId)
 

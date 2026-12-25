@@ -21,6 +21,9 @@ fun fullDate(time: Long, zone: Zone): String {
     return "${weekday(day)} $date ${MONTHS[month - 1]}"
 }
 
+/** 10:41, or the day when that was not today or last night. */
+fun since(time: Long, now: Long, zone: Zone): String = if (now - time < 20 * HOUR) clockTime(time, zone) else fullDate(time, zone)
+
 /** The name of a day that is counted from 1 January 1970. */
 fun weekday(day: Long): String = WEEK[(day + 3).mod(7)]
 

@@ -26,6 +26,12 @@ class NewsTest {
         assertEquals("Small changes", News.newer("""{"mac":[{"version":"1.0.0"}]}""", "mac", "0.4.0")?.line)
     }
 
+    @Test fun `what a version misses that is too old`() {
+        assertEquals("Your limits still work here, but nothing has come from your Mac since 10:12.", Server.missing(listOf("mac"), "10:12"))
+        assertEquals("Your limits still work here, but nothing has come from your phones and your Mac since 10:12.", Server.missing(listOf("mac", "phone", "phone"), "10:12"))
+        assertEquals("No phone time since 10:12", Server.missingShort(listOf("phone"), "10:12"))
+    }
+
     @Test fun `a code can be typed in any way`() {
         val right = Invite("https://goose.example", "code", "K7M4QX2P")
         assertEquals(right, Invite.typed(" k7m4 qx2p", "goose.example/ "))

@@ -46,8 +46,8 @@ interface Computer {
 /** Another device, or this one. */
 data class Device(val id: String, val name: String, val kind: String, val seen: Long)
 
-/** The server these limits are shared through. */
-data class Home(val server: String, val device: String, val token: String, val joined: Long, val devices: List<Device> = emptyList(), val leaving: Map<String, Long> = emptyMap()) {
+/** The server these limits are shared through. [Home.old] says since when it finds this version too old. */
+data class Home(val server: String, val device: String, val token: String, val joined: Long, val devices: List<Device> = emptyList(), val leaving: Map<String, Long> = emptyMap(), val old: Long? = null) {
     val host get() = server.substringAfter("://")
     val others get() = devices.filter { it.id != device }
 }
@@ -388,6 +388,9 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
         onNews(true)
     } ?: Unit
 
+    /** The server only talks to a newer version from now on, or does talk to this one again. */
+    fun tooOld(yes: Boolean) = home?.let { home(it.copy(old = if (yes) it.old ?: now() else null)) } ?: Unit
+
     fun keepDevice(device: String) = home?.let { home(it.copy(leaving = it.leaving - device)) } ?: Unit
 
     /** Devices to take out now, this one last. */
@@ -485,11 +488,11 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
         private fun deviceFrom(body: Body) = Device(body.text("id"), body.text("name"), body.text("kind"), body.time("seen"))
         private fun homeFrom(body: Body) = Home(
             body.text("server"), body.text("device"), body.text("token"), body.time("joined"), body.bodies("devices").map(::deviceFrom),
-            body.inner("leaving").mapValues { it.value as Long },
+            body.inner("leaving").mapValues { it.value as Long }, body.timeOrNull("old"),
         )
         private fun Home.toBody(): Body = mapOf(
             "server" to server, "device" to device, "token" to token, "joined" to joined,
-            "devices" to devices.map { mapOf("id" to it.id, "name" to it.name, "kind" to it.kind, "seen" to it.seen) }, "leaving" to leaving,
+            "devices" to devices.map { mapOf("id" to it.id, "name" to it.name, "kind" to it.kind, "seen" to it.seen) }, "leaving" to leaving, "old" to old,
         )
         private fun Agreed.toBody(): Body = list.toBody() + ("seq" to seq)
         private fun agreedFrom(body: Body) = Agreed(body.time("seq"), datedFrom(body))
