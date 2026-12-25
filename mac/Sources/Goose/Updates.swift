@@ -146,12 +146,13 @@ struct UpdateLine: View {
     let more: () -> Void
 
     var body: some View {
-        if let newer = model.update.newer, model.update.waiting {
+        let old = model.face.tooOld()
+        if let title = old != nil ? Server.shared.UPDATE : model.update.waiting ? model.update.newer.map({ "\($0.version) is ready" }) : nil {
             HStack(spacing: 10) {
                 Icon(glyph: .down, size: 15).frame(width: 32, height: 32).background(.white.opacity(0.07), in: Circle())
-                VStack(alignment: .leading, spacing: 0) { Text("\(newer.version) is ready").strong(); Text(newer.line).muted(13) }.lineLimit(1)
+                VStack(alignment: .leading, spacing: 0) { Text(title).strong(); Text(old ?? model.update.newer?.line ?? "").muted(13) }.lineLimit(1)
                 Spacer(minLength: 0)
-                Button { more(); model.updates?.get() } label: { Text("Update").strong(14, Ink.page).padding(.horizontal, 14).frame(height: 34).background(Ink.text, in: RoundedRectangle(cornerRadius: 10)) }.buttonStyle(Press())
+                Button { more(); model.update.waiting ? model.updates?.get() : model.updates?.look(again: true) } label: { Text("Update").strong(14, Ink.page).padding(.horizontal, 14).frame(height: 34).background(Ink.text, in: RoundedRectangle(cornerRadius: 10)) }.buttonStyle(Press())
             }.padding(.leading, 14).padding([.trailing, .vertical], 12).background(Ink.raised, in: RoundedRectangle(cornerRadius: 14))
         }
     }
@@ -163,7 +164,13 @@ struct UpdateCard: View {
 
     var body: some View {
         let update = model.update
-        if let newer = update.newer {
+        if model.face.tooOld() != nil, !update.waiting {
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 1) { Text(Server.shared.UPDATE).strong(); Text("The new version can take a few minutes to show up here.").muted() }
+                Spacer()
+                WideButton(text: update.looking ? "Looking" : "Look again", main: false) { model.updates?.look(again: true) }
+            }.padding(16).card()
+        } else if let newer = update.newer {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 16) {
                     Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 60, height: 60).padding(-4).accessibilityHidden(true)

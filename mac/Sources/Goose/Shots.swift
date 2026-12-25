@@ -109,6 +109,13 @@ enum Shots {
         shot("usage", home, HomeView())
         model.place = .devices
         shot("devices", home, HomeView())
+        desk.join(server: "https://goose.example", device: "here", token: "t")
+        try! desk.devices(answer: #"{"devices":[{"id":"here","name":"MacBook Air","kind":"mac","seen":0},{"id":"there","name":"Galaxy Note20","kind":"phone","seen":\#(then.time)}]}"#)
+        desk.tooOld(yes: true)
+        shot("panel-old", nil, PanelView {})
+        desk.tooOld(yes: false)
+        shot("devices-together", home, HomeView())
+        desk.leave()
         model.place = .settings
         shot("settings", home, HomeView())
         model.update.got = (12, 18)

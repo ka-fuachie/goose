@@ -4,7 +4,7 @@ import Shared
 /// Keeps this Mac and the other devices in step, for as long as it is part of a home.
 @MainActor
 final class Wire {
-    enum Problem: Error { case gone, refused, unreachable }
+    enum Problem: Error { case gone, refused, old, unreachable }
 
     private let model: Model
     private var desk: Desk { model.desk }
@@ -73,7 +73,14 @@ final class Wire {
             desk.leave()
             settle()
             model.changed()
-        } else { online = false }
+        } else {
+            online = false
+            if case Problem.old = error, desk.home?.old == nil {
+                desk.tooOld(yes: true)
+                model.changed()
+                model.updates?.look(again: true)
+            }
+        }
     }
 
     /// Connects, and connects again whenever that breaks.
@@ -82,6 +89,7 @@ final class Wire {
         while !stopped(), let home = desk.home {
             var request = URLRequest(url: URL(string: home.server.replacingOccurrences(of: "http", with: "ws", options: .anchored) + "/live")!)
             request.setValue("Bearer \(home.token)", forHTTPHeaderField: "Authorization")
+            request.setValue("\(Server.shared.SPEAKS)", forHTTPHeaderField: Server.shared.HEADER)
             let socket = session.webSocketTask(with: request)
             socket.resume()
             let pings = job {
@@ -94,6 +102,7 @@ final class Wire {
                 try await exchange()
                 online = true
                 wait = 1
+                desk.tooOld(yes: false)
                 try await settleIn()
                 while true {
                     _ = try await socket.receive()
@@ -106,7 +115,8 @@ final class Wire {
             pings.cancel()
             socket.cancel()
             guard desk.home != nil, !stopped() else { return }
-            try? await later(wait)
+            // Only an update helps when this one is too old, so there is no hurry.
+            try? await later(desk.home?.old == nil ? wait : 300)
             wait = min(wait * 2, 30)
         }
     }
@@ -168,6 +178,7 @@ final class Wire {
         guard let base = server ?? desk.home?.server, let url = URL(string: base + path) else { throw Problem.unreachable }
         var request = URLRequest(url: url)
         request.httpMethod = method
+        request.setValue("\(Server.shared.SPEAKS)", forHTTPHeaderField: Server.shared.HEADER)
         request.httpBody = body
         if body != nil { request.setValue(type, forHTTPHeaderField: "Content-Type") }
         if server == nil, let home = desk.home { request.setValue("Bearer \(home.token)", forHTTPHeaderField: "Authorization") }
@@ -176,6 +187,7 @@ final class Wire {
         case 200..<300: return data
         case 401: throw server == nil ? Problem.gone : Problem.refused
         case 403: throw Problem.refused
+        case Int(Server.shared.TOO_OLD): throw Problem.old
         case let code:
             log("\(method) \(path) said \(code): \(String(decoding: data.prefix(200), as: UTF8.self))")
             throw Problem.unreachable
@@ -196,6 +208,7 @@ final class Wire {
             model.changed()
             return nil
         } catch Problem.refused { return how == "code" ? "That code does not work any more. Ask for a new one." : "The server does not know that link." }
+        catch Problem.old { return Server.shared.JOIN_TOO_OLD }
         catch { log("could not join: \(error)"); return "\(URL(string: server)?.host() ?? "Your server") did not answer." }
     }
 

@@ -318,7 +318,7 @@ struct DevicesPage: View {
     private func together(_ devices: [DeviceLine]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Devices").headline(44)
-            Text(model.wire?.online ?? true ? "They share their limits" : "Offline. What the others used comes in later.").muted(15).padding(.top, 6).padding(.bottom, 20)
+            Text(model.face.tooOld() != nil ? "Update Goose to go on sharing." : model.wire?.online ?? true ? "They share their limits" : "Offline. What the others used comes in later.").muted(15).padding(.top, 6).padding(.bottom, 20)
             ForEach(devices, id: \.id) { device in
                 Rule()
                 HStack(spacing: 16) {
