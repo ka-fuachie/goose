@@ -156,4 +156,54 @@ class DeskTest {
         assertTrue(a.tasks.any { it.title == "Written offline" })
         assertTrue(paper.kept.keys.none { it.startsWith("unsent") })
     }
+
+    @Test fun `many changes on one device reach the other`() {
+        assumeTrue(server.isNotEmpty())
+        time = System.currentTimeMillis() - 60 * MINUTE
+        val (a, b) = desk(Paper()) to desk(Paper(), "phone")
+        a.pick(LOOPS)
+        a.join("mac"); a.sync(); b.join("phone"); b.sync(); a.sync()
+        val apps = (1..30).map { "com.example.some.company.app$it" }
+        for (n in 1..60) {
+            time += 20_000
+            b.change(b.wanted.change(Config.SOCIAL) { it.copy(name = "Social $n", apps = if (n % 2 == 0) apps.take(20).toSet() else apps.toSet()) })
+        }
+        b.sync(); a.sync(); b.sync()
+        assertEquals("Social 60", a.wanted.find(Config.SOCIAL)!!.name)
+        assertEquals(b.wanted, a.wanted)
+        assertEquals(b.config, a.config)
+    }
+
+    @Test fun `whatever is changed offline, both end up the same`() {
+        assumeTrue(server.isNotEmpty())
+        time = System.currentTimeMillis() - 60 * MINUTE
+        val both = listOf(desk(Paper()), desk(Paper(), "phone"))
+        both[0].pick(LOOPS)
+        both[0].join("mac"); both[0].sync(); both[1].join("phone"); both[1].sync(); both[0].sync()
+        val random = kotlin.random.Random(4)
+        val apps = (1..12).map { "app$it" }
+        repeat(150) { round ->
+            repeat(random.nextInt(4)) {
+                val one = both.random(random)
+                time += random.nextLong(1, 8_000)
+                val groups = one.wanted.groups
+                val group = groups.random(random)
+                val some = apps.shuffled(random).take(random.nextInt(5)).toSet()
+                one.change(when (random.nextInt(6)) {
+                    0 -> one.wanted.change(group.id) { it.copy(name = "name $round") }
+                    1 -> one.wanted.change(group.id) { it.copy(apps = some) }
+                    2 -> if (groups.size > 5) one.wanted.without(group.id) else one.wanted.copy(groups = groups + Group("g$round", "New", some, kind = Group.Kind.entries.random(random)))
+                    3 -> one.wanted.change(group.id) { it.copy(kind = Group.Kind.entries.random(random)) }
+                    4 -> one.wanted.change(group.id) { it.copy(groups = one.wanted.canHold(group.id).map { other -> other.id }.shuffled(random).take(1).toSet()) }
+                    else -> one.wanted.limited(group, null, 15 * MINUTE to 60 * MINUTE, random.nextLong(5, 60) * MINUTE)
+                })
+            }
+            for (one in both.shuffled(random)) if (random.nextBoolean()) one.sync()
+            if (round % 5 == 4) {
+                repeat(2) { both.forEach { it.sync() } }
+                assertEquals("round $round", both[0].wanted, both[1].wanted)
+                assertEquals("round $round", both[0].config, both[1].config)
+            }
+        }
+    }
 }
