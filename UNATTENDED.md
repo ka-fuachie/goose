@@ -1,4 +1,4 @@
-# Working at night
+# Working unattended
 
 For an agent that is started by a schedule, with nobody there. Read [AGENTS.md](AGENTS.md) first. All of it counts here too, except where this says otherwise.
 
@@ -40,4 +40,4 @@ After three tries that do not work, stop. Say what was found and what is in the 
 - Print a secret, or the address or the key of the server.
 - Release, unless the prompt says so. Then once at most, only when something changed since the last one, everything on `main` has passed, and no issue is half done.
 
-Comments end with a line that says an agent wrote them.
+Comments end with one line that says an agent wrote them. Do not add it when it is added by itself.
