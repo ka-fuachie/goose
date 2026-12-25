@@ -145,6 +145,7 @@ final class Watch: Hands {
             let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated {
                 guard let self, !self.resting else { return }
                 self.watcher.tick()
+                self.warning?.refresh()
                 self.model.changed()
             } }
             ticking = work

@@ -46,17 +46,31 @@ struct WallView: View {
     }
 }
 
-/// Says that something closes in a minute, in the corner, without getting in the way.
+/// Says that something closes in a minute or less, in the corner, without getting in the way.
 @MainActor
 final class Warning {
+    final class Ending: ObservableObject { @Published var until = Date() }
     private let panel: Panel
+    private let model: Model
+    private let app: String
+    private let ending = Ending()
 
     init(_ model: Model, _ app: String) {
-        panel = Panel(WarningView(app: app, until: Date().addingTimeInterval(60)).environmentObject(model).environmentObject(model.pictures))
+        self.model = model
+        self.app = app
+        panel = Panel(WarningView(app: app, ending: ending).environmentObject(model).environmentObject(model.pictures))
+        refresh()
         panel.ignoresMouseEvents = true
         let size = panel.contentView!.fittingSize, screen = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
         panel.setFrame(NSRect(x: screen.maxX - size.width - 14, y: screen.maxY - size.height - 14, width: size.width, height: size.height), display: true)
         panel.orderFrontRegardless()
+    }
+
+    /// What is really left, which another device can make shorter.
+    func refresh() {
+        guard let left = model.desk.status(app: app, now: model.desk.now())?.left else { return }
+        let until = Date().addingTimeInterval(Double(left.int64Value) / 1000)
+        if abs(until.timeIntervalSince(ending.until)) > 0.5 { ending.until = until }
     }
 
     func close() { panel.orderOut(nil) }
@@ -65,9 +79,10 @@ final class Warning {
 struct WarningView: View {
     @EnvironmentObject private var model: Model
     let app: String
-    let until: Date
+    @ObservedObject var ending: Warning.Ending
 
     var body: some View {
+        let until = ending.until
         TimelineView(.periodic(from: until, by: 1)) { time in
             let left = max(0, Int64(until.timeIntervalSince(time.date) * 1000))
             HStack(spacing: 12) {
