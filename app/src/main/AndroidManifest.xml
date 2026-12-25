@@ -17,8 +17,12 @@
         android:name="android.permission.SCHEDULE_EXACT_ALARM"
         android:maxSdkVersion="32" />
 
-    <!-- To show a page to the phone's own browser when a website is closed, to get the icon of a website once, from the site itself, and to share limits through the owner's own server, if there is one. -->
+    <!-- To show a page to the phone's own browser when a website is closed, to get the icon of a website once, from the site itself, to share limits through the owner's own server, if there is one, and to see on GitHub whether there is a newer version. -->
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- To install a newer version of itself, when asked to. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <!-- To list the apps you can open, and find the launcher. -->
     <queries>
@@ -76,6 +80,10 @@
 
         <receiver
             android:name=".Ring"
+            android:exported="false" />
+
+        <receiver
+            android:name=".share.Installed"
             android:exported="false" />
 
         <service

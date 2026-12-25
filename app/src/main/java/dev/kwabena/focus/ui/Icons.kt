@@ -31,6 +31,7 @@ enum class Glyph(private val data: String, val solid: Boolean = false) {
     Right("M6 4l4 4-4 4"),
     Back("M10 3L5 8l5 5"),
     Up("M8 13V3.500M4 7.500l4-4 4 4"),
+    Down("M8 3v9.500M4 8.500l4 4 4-4"),
     Check("M3.500 8.500l3 3 6-7"),
     Cross("M4 4l8 8M12 4l-8 8");
 

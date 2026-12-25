@@ -67,6 +67,7 @@ class Remote : BroadcastReceiver() {
                 }.sortedBy { it.span.start })
                 repeat(4) { core.store.stopped(apps[0], now) }
             }
+            "news" -> context.updates.run { place = intent.getStringExtra("at").orEmpty(); look(again = true) }
             "stop" -> core.store.stopFocus(now)
             "pass" -> core.usePass()
             "join" -> CoroutineScope(Dispatchers.Main).launch {

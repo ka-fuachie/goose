@@ -41,6 +41,7 @@ import dev.kwabena.focus.rules.usage
 import dev.kwabena.focus.rules.wanted
 import dev.kwabena.focus.share.Invite
 import dev.kwabena.focus.share.Link
+import dev.kwabena.focus.share.Updates
 import dev.kwabena.focus.ui.ANYTHING
 import dev.kwabena.focus.ui.Change
 import dev.kwabena.focus.ui.ChangesScreen
@@ -71,6 +72,10 @@ import dev.kwabena.focus.ui.TasksScreen
 import dev.kwabena.focus.ui.TodayActions
 import dev.kwabena.focus.ui.TodayScreen
 import dev.kwabena.focus.ui.TodayState
+import dev.kwabena.focus.ui.UpdateActions
+import dev.kwabena.focus.ui.UpdateNote
+import dev.kwabena.focus.ui.UpdateScreen
+import dev.kwabena.focus.ui.UpdateState
 import dev.kwabena.focus.ui.UsageActions
 import dev.kwabena.focus.ui.UsageScreen
 import dev.kwabena.focus.ui.UsageState
@@ -91,7 +96,7 @@ import java.util.UUID
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class Place { Today, Tasks, Limits, Usage, Group, Mornings, Changes, Devices, Picker, Setup }
+private enum class Place { Today, Tasks, Limits, Usage, Group, Mornings, Changes, Devices, Picker, Setup, Update }
 
 private val ConfigSaver = Saver<Config?, String>(save = { it?.toJson() }, restore = ::configFromJson)
 
@@ -129,6 +134,7 @@ class MainActivity : ComponentActivity() {
         var visits by remember { mutableIntStateOf(0) }
         LifecycleResumeEffect(Unit) {
             visits++
+            updates.look()
             onPauseOrDispose {}
         }
         val setup = remember(visits, data.configs) { setupState(config) }
@@ -146,6 +152,8 @@ class MainActivity : ComponentActivity() {
             else -> null
         }
         val standings = core.standings(data, now)
+        val update by updates.state.collectAsStateWithLifecycle()
+        val note = update.newer?.let { UpdateNote("${it.version} is ready", it.line) }
 
         var place by rememberSaveable { mutableStateOf(if (!setup.watching && data.watchedAt == null) Place.Setup else Place.Today) }
         var before by rememberSaveable { mutableStateOf(Place.Today) }
@@ -176,6 +184,11 @@ class MainActivity : ComponentActivity() {
         fun openTasks(another: Boolean) {
             typing = another
             go(Place.Tasks)
+        }
+        fun goUpdate(get: Boolean) {
+            place = Place.Update
+            before = Place.Today
+            if (get && update.newer != null && update.step == Updates.Step.None) updates.get()
         }
         fun edit(group: String) {
             editing = group
@@ -244,11 +257,12 @@ class MainActivity : ComponentActivity() {
         when (place) {
             Place.Today -> TodayScreen(
                 TodayState(
-                    fullDate(now, core.clock.zone), clockTime(now, core.clock.zone), tasks.filter { it.doneAt == null }, config.focusLength, standings, off,
+                    fullDate(now, core.clock.zone), clockTime(now, core.clock.zone), tasks.filter { it.doneAt == null }, config.focusLength, standings, off, note,
                 ),
                 TodayActions(
                     { start(it.id) }, ::add, { openTasks(false) }, { openTasks(true) }, { go(Place.Limits) }, { go(Place.Usage) }, { go(Place.Setup) },
                     { if (config.groups.any { it.kind == Group.Kind.Picked }) go(Place.Picker) else create() },
+                    { goUpdate(false) }, { goUpdate(true) },
                 ),
             )
             Place.Tasks -> TasksScreen(tasks, TaskActions(
@@ -292,6 +306,7 @@ class MainActivity : ComponentActivity() {
             Place.Mornings -> MorningsEditor(config, data.configs.wanted(), ::back) { core.change(it); back() }
             Place.Changes -> ChangesScreen(core.changes(data, now, LocalApps.current::name), ::back)
             Place.Devices -> Devices(data, now, ::back)
+            Place.Update -> Update(update, ::back)
             Place.Picker -> {
                 val current = draft ?: data.configs.wanted()
                 // Straight from Today or the first run, it is about the first group and applies at once.
@@ -311,6 +326,21 @@ class MainActivity : ComponentActivity() {
                 next = { if (setup.hasApps) back() else { place = Place.Picker; before = Place.Today } },
             ))
         }
+    }
+
+    @Composable
+    private fun Update(state: Updates.State, back: () -> Unit) {
+        val step = state.step
+        fun megabytes(bytes: Long) = ((bytes + 500_000) / 1_000_000).toInt()
+        UpdateScreen(
+            UpdateState(
+                state.newer?.version, BuildConfig.VERSION_NAME, state.newer?.news.orEmpty(),
+                got = (step as? Updates.Step.Getting)?.let { megabytes(it.done) to megabytes(it.all) },
+                here = step == Updates.Step.Here, busy = step == Updates.Step.Installing || state.looking,
+                first = !packageManager.canRequestPackageInstalls(), problem = state.problem,
+            ),
+            UpdateActions(back, updates::get, updates::stop, updates::install) { updates.look(again = true) },
+        )
     }
 
     @Composable

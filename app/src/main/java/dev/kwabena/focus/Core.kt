@@ -29,6 +29,7 @@ import dev.kwabena.focus.rules.wanted
 import dev.kwabena.focus.share.Agreed
 import dev.kwabena.focus.share.Link
 import dev.kwabena.focus.share.Shelf
+import dev.kwabena.focus.share.Updates
 import dev.kwabena.focus.share.Wire
 import dev.kwabena.focus.ui.essentials
 import dev.kwabena.focus.ui.fixed
@@ -138,6 +139,7 @@ class FocusApp : Application() {
         )
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    val updates: Updates by lazy { Updates(this, scope) }
     val link: Link by lazy { Link(core, Wire(), Shelf(this, core.store), scope) }
 
     override fun onCreate() {
@@ -169,3 +171,4 @@ class FocusApp : Application() {
 
 val Context.core: Core get() = (applicationContext as FocusApp).core
 val Context.link: Link get() = (applicationContext as FocusApp).link
+val Context.updates: Updates get() = (applicationContext as FocusApp).updates

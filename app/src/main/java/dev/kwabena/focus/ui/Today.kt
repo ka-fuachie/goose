@@ -42,6 +42,7 @@ data class TodayState(
     val standings: List<Standing>,
     /** Set when nothing is being blocked: why, in a few words. */
     val off: String? = null,
+    val update: UpdateNote? = null,
 )
 
 class TodayActions(
@@ -54,6 +55,9 @@ class TodayActions(
     val usage: () -> Unit,
     val setup: () -> Unit,
     val pick: () -> Unit,
+    /** Shows what is new. */
+    val news: () -> Unit,
+    val update: () -> Unit,
 )
 
 @Composable
@@ -92,6 +96,7 @@ fun TodayScreen(state: TodayState, actions: TodayActions) = Page {
         used.isEmpty() -> Prompt("Nothing is limited yet", "Pick the apps that drain you", "Pick", actions.pick)
         else -> StandingCard(used.sortedByDescending { it.closed }.take(3), actions.limits)
     }
+    if (state.update != null) UpdateCard(state.update, actions.news, actions.update, Modifier.padding(top = 10.dp))
     Nav(Tab.Today, {}, actions.limits, actions.usage)
 }
 

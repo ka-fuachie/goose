@@ -36,6 +36,10 @@ import dev.kwabena.focus.ui.TasksScreen
 import dev.kwabena.focus.ui.TodayActions
 import dev.kwabena.focus.ui.TodayScreen
 import dev.kwabena.focus.ui.TodayState
+import dev.kwabena.focus.ui.UpdateActions
+import dev.kwabena.focus.ui.UpdateNote
+import dev.kwabena.focus.ui.UpdateScreen
+import dev.kwabena.focus.ui.UpdateState
 import dev.kwabena.focus.ui.UsageActions
 import dev.kwabena.focus.ui.UsageScreen
 import dev.kwabena.focus.ui.UsageState
@@ -65,7 +69,7 @@ class AppShots {
     private val essentials = Standing("essentials", "Essentials", listOf("Phone", "Clock", "Settings", "Messages", "Maps"), false, "open", null, "Never closed", null, "", quiet = true)
     private val config = Rules.first(social.toSet())
     private val focusing = Focusing(tasks[0].title, tasks[0].next, 3 * MINUTE + 18 * SECOND, 10 * MINUTE, "10:34", "10:44", social)
-    private val todayActions = TodayActions({}, {}, {}, {}, {}, {}, {}, {})
+    private val todayActions = TodayActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     private val today = TodayState("Tuesday 22 December", "10:37", tasks, 10 * MINUTE, listOf(standing))
 
     @Test fun today() = shot("today") { TodayScreen(today, todayActions) }
@@ -146,6 +150,14 @@ LimitsScreen(LimitsState(listOf(standing.copy(apps = social + listOf("Tube", "Ne
     @Test fun usage() = usage("usage", week, null)
     @Test fun usageGroup() = usage("usage-group", week.copy(total = 42 * MINUTE, stops = 1, busiest = null, apps = week.apps.take(1)), "social")
     @Test fun usageEmpty() = usage("usage-empty", Usage(0, emptyList(), week.days.map { it.copy(parts = List(12) { 0L }) }, null, 0), null)
+
+    private val ready = UpdateNote("0.5.1 is ready", "Three fixes")
+    private val news = UpdateState("0.5.1", "0.5.0", listOf("Scrolling the app list no longer jumps back", "A group shows the same apps on both devices", "The one minute notice shows the time that is left"))
+    private val updateActions = UpdateActions({}, {}, {}, {}, {})
+    @Test fun todayUpdate() = shot("today-update") { TodayScreen(today.copy(tasks = tasks.take(2), update = ready), todayActions) }
+    @Test fun update() = shot("update") { UpdateScreen(news, updateActions) }
+    @Test fun updateGetting() = shot("update-getting") { UpdateScreen(news.copy(got = 12 to 18), updateActions) }
+    @Test fun updateHere() = shot("update-here") { UpdateScreen(news.copy(here = true, first = true, problem = "Android did not take it. Try again."), updateActions) }
 
     private val alone = DevicesState()
     private val devicesActions = DevicesActions({}, {}, {}, {}, {}, {}, {})
