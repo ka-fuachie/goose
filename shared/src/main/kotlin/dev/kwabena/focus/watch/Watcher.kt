@@ -76,7 +76,8 @@ class Watcher(private val keeper: Keeper, private val hands: Hands) {
             if (left > WARNING) {
                 next = minOf(next, now + left - WARNING)
                 if (warned == one.app) unwarn()
-            } else if (warned != one.app && !one.floating) {
+            } else if (warned == null && !one.floating) {
+                // One at a time. Two beside each other would take turns otherwise.
                 warned = one.app
                 hands.warn(one.app)
             }

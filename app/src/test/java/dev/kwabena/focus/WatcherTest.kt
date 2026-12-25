@@ -56,6 +56,14 @@ class WatcherTest {
         assertEquals(5 * MINUTE, used(LOOPS) + used(CHIRP))
     }
 
+    @Test fun `two beside each other get one warning`() {
+        see(LOOPS, CHIRP)
+        run(5 * MINUTE - SECOND)
+        assertEquals(listOf("warn $LOOPS"), phone.did)
+        see(CHIRP)
+        assertEquals(listOf("warn $LOOPS", "unwarn", "warn $CHIRP"), phone.did)
+    }
+
     @Test fun `opening a closed app blocks it at once and records nothing`() {
         see(LOOPS)
         run(5 * MINUTE)
