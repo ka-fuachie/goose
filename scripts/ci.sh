@@ -2,6 +2,7 @@
 # Has GitHub build and check a commit, for a computer that has no Android or Mac to do it with. Needs gh and jq.
 #   scripts/ci.sh push <branch>                    puts HEAD on a branch like fix/picker-scroll, over what was there
 #   scripts/ci.sh start <workflow> <branch> [input=value...]    starts build, mac, phone or server, and says the number of the run
+#   scripts/ci.sh merge <branch> <title> <file>    makes a pull request with the text in the file, and merges it as it is
 #   scripts/ci.sh wait <run> [seconds]             waits until it is done, 540 by default. 0 passed, 1 failed, 2 not done yet
 #   scripts/ci.sh errors <run>                     what went wrong, and what the checks said
 #   scripts/ci.sh pictures <build|mac|phone> <folder>    the latest pictures and recordings
@@ -30,6 +31,22 @@ start() {
     [ "$run" = "$before" ] || { echo "$run"; return; }
   done
   echo "It did not start" >&2; exit 1
+}
+
+merge() {
+  local branch=$1 title=$2 notes=$3 made number head
+  head=$(git rev-parse HEAD)
+  [ -z "$(git status --porcelain)" ] || { echo "There is something that is not in a commit"; exit 1; }
+  git fetch -q origin main && git merge-base --is-ancestor FETCH_HEAD HEAD || { echo "Put it on top of the latest main first"; exit 1; }
+  push "$branch"
+  made=$(api -X POST "$REPO/pulls" -f title="$title" -f head="$branch" -f base=main -F body=@"$notes" --jq '"\(.number) \(.html_url)"') || { echo "$made"; exit 1; }
+  number=${made%% *}; echo "${made#* }"
+  # Only what was checked, in case somebody pushed to the branch.
+  for _ in 1 2 3 4 5 6; do
+    sleep 4
+    api -X PUT "$REPO/pulls/$number/merge" -f merge_method=rebase -f sha="$head" --jq .message && return
+  done
+  exit 1
 }
 
 # GitHub gives up on a job that found no free Mac in fifteen minutes. Nothing ran then, so it is asked again.
@@ -67,7 +84,7 @@ pictures() {
 }
 
 case ${1:-} in
-  push|start|errors|pictures) "$@" ;;
+  push|merge|start|errors|pictures) "$@" ;;
   wait) shift; wait_ "$@" ;;
-  *) sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 1 ;;
+  *) sed -n '2,9s/^# \{0,1\}//p' "$0"; exit 1 ;;
 esac
