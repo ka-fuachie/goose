@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Has GitHub build and check a commit, for a computer that has no Android or Mac to do it with. Needs gh and jq.
-#   scripts/ci.sh push <branch>                    puts HEAD on a branch, over what was there. Never main
+#   scripts/ci.sh push <branch>                    puts HEAD on a branch like fix/picker-scroll, over what was there
 #   scripts/ci.sh start <workflow> <branch> [input=value...]    starts build, mac, phone or server, and says the number of the run
 #   scripts/ci.sh wait <run> [seconds]             waits until it is done, 540 by default. 0 passed, 1 failed, 2 not done yet
 #   scripts/ci.sh errors <run>                     what went wrong, and what the checks said
@@ -10,7 +10,11 @@ REPO=${REPO:-repos/ka-fuachie/goose}
 api() { timeout 40 gh api "$@"; }
 
 push() {
-  [ "$1" != main ] || { echo "Push main yourself, when everything has passed"; exit 1; }
+  case $1 in
+    main) echo "Push main yourself, when everything has passed"; exit 1 ;;
+    fix/?*|feature/?*|docs/?*) ;;
+    *) echo "Name it after what is done there, like fix/picker-scroll, feature/scratchpad or docs/server-setup"; exit 1 ;;
+  esac
   git push -q -f origin "HEAD:refs/heads/$1"
 }
 

@@ -16,13 +16,14 @@ Issues that are open and labelled `ready`, the lowest number first, unless the p
 1. Put the label `working` on it, and say in a comment that a run has started.
 2. For a bug, see it go wrong first: a test that fails, or a recording from a check. Fixing what was only guessed does not count. If it cannot be made to go wrong, say what was tried, and make it `discuss`.
 3. Make the change as small as it can be, in small commits. The last one says `Fixes #12`.
-4. Check it on the branch `night`. There is no Android or Mac here, so GitHub does it:
+4. Check it on a branch that is named as AGENTS.md says, like `fix/picker-scroll`. There is no Android or Mac here, so GitHub does it:
 
    ```sh
-   scripts/ci.sh push night
-   run=$(scripts/ci.sh start build night)     # always
-   run=$(scripts/ci.sh start mac night)       # when mac, shared or rules changed. It can take half an hour to get a Mac
-   run=$(scripts/ci.sh start phone night)     # when app, shared or rules changed. Twenty minutes
+   branch=fix/picker-scroll
+   scripts/ci.sh push $branch
+   run=$(scripts/ci.sh start build $branch)   # always
+   run=$(scripts/ci.sh start mac $branch)     # when mac, shared or rules changed. It can take half an hour to get a Mac
+   run=$(scripts/ci.sh start phone $branch)   # when app, shared or rules changed. Twenty minutes
    scripts/ci.sh wait $run                    # nine minutes at most. Again as long as it says that it is not done yet
    scripts/ci.sh errors $run
    scripts/ci.sh pictures mac /tmp/pictures   # look at every screen that changed
