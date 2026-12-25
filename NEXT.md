@@ -8,6 +8,7 @@
   - The phone takes a code too, not only a link.
   - The join page has an "Open in Goose" button on a Mac, under the QR code. Goose still asks before it shares.
   - `scripts/join.sh` opens that page with the key in `~/goose-key`, without setting up the server again.
+- **Settings that were not taken:** when the server refuses them, neither app says so, and each goes on with its own. Seen on 25 December, when they were over 64 KB. The server takes 1 MB now. Still to do: say so on the Devices screen, and send fewer versions of the last 48 hours.
 - **Mac, one minute notice:** it always counts from 60 seconds, also when less is left. It may go altogether if it annoys.
 
 ## Not built yet
