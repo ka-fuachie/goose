@@ -138,6 +138,8 @@ jobs:
         run: |
           case $WHO in phone) title="Phone $VERSION" ;; mac) title="Mac $VERSION" ;; both) title="Goose $VERSION" ;; esac
           scripts/release.sh notes "$TAG" > notes.md
+          scripts/release.sh newest "$TAG" > goose.json
+          jq -c 'map_values(.[0])' goose.json
           ls -l goose.apk goose-mac.zip
           [ "$PUBLISH" != false ] || { echo "::notice::$title would be released as $TAG"; exit 0; }
-          gh release create "$TAG" goose.apk goose-mac.zip --title "$title" --notes-file notes.md --target "$GITHUB_SHA" --latest
+          gh release create "$TAG" goose.apk goose-mac.zip goose.json --title "$title" --notes-file notes.md --target "$GITHUB_SHA" --latest

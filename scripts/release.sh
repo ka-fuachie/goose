@@ -2,6 +2,7 @@
 # What to release next, and what to say about it.
 #   scripts/release.sh plan [tag]   what the next release is, from the folders that changed. Says nothing if nothing did
 #   scripts/release.sh notes tag    the commits that are new in it, without those about tests, building and docs
+#   scripts/release.sh newest tag   the same for the apps, as goose.json: what is new in every version, so they can tell
 #
 # v0.5.0 is for the phone and the Mac. phone-v0.5.1 and mac-v0.5.1 are for one of them.
 set -euo pipefail
@@ -88,8 +89,37 @@ notes() {
   done
 }
 
+# Commits with these are something people notice. The rest is left out of what the apps say.
+NOTICED='sparkles|bug|ambulance|lipstick|children_crossing|zap|lock|speech_balloon|wheelchair'
+
+# The versions one device got, the newest first. With $TAG on top when it is one of them, which may not be a tag yet.
+versions() {
+  case $TAG in v*|"$1"-*) echo "$TAG" ;; esac
+  git tag --merged HEAD | { grep -E "^($1-)?v[0-9]+\.[0-9]+\.[0-9]+$" || true; } | { grep -vxF -- "$TAG" || true; } | sed 's/\(.*v\)\(.*\)/\2 \1\2/' | sort -rV | cut -d' ' -f2
+}
+
+newest() {
+  TAG=$1
+  for device in phone mac; do
+    local later="" at=HEAD
+    for tag in $(versions "$device" | head -${MOST:-12}) ""; do
+      # What is in a version is known once the one before it is.
+      if [ -n "$later" ] && [ -n "$tag" ]; then
+        git log --reverse --format=%H "$tag..$at" | while read -r commit; do
+          git show --format= --name-only "$commit" | for_whom | grep -qxE "$device|both" || continue
+          git show -s --format=%s "$commit" | sed -nE "s/^:($NOTICED): *(\([a-z]+\): *)?(.*)$/\1\t\3/p"
+        done | jq -R -s --arg device "$device" --arg version "$(number "$later")" '{$device, $version, news: [split("\n")[] | select(. != "") | split("\t") | {fix: (.[0] == "bug" or .[0] == "ambulance"), text: ((.[1][:1] | ascii_upcase) + .[1][1:])}]}'
+      fi
+      [ -n "$tag" ] || break
+      later=$tag
+      if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then at=$tag; else at=HEAD; fi
+    done
+  done | jq -s 'group_by(.device) | map({key: .[0].device, value: map({version, news})}) | from_entries'
+}
+
 case ${1:-} in
+  newest) newest "$2" ;;
   plan) plan "${2:-}" ;;
   notes) notes "$2" ;;
-  *) sed -n '2,6s/^# \{0,1\}//p' "$0"; exit 1 ;;
+  *) sed -n '2,7s/^# \{0,1\}//p' "$0"; exit 1 ;;
 esac

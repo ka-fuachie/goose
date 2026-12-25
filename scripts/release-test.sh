@@ -48,3 +48,13 @@ git tag v0.5.0
 do_ mac2 mac/a
 is "starts again at 1" "tag=mac-v0.5.1 who=mac version=0.5.1 keep=v0.5.0" "$(plan)"
 is "a first number by hand" "tag=v1.0.0 who=both version=1.0.0" "$(plan v1.0.0)"
+
+# What the apps are told
+says() { "$run" newest "$1" | jq -c "$2"; }
+do_ ":bug: (mac): close it again" mac/a; do_ ":white_check_mark: (mac): check that" mac/a; do_ ":sparkles: say \"hello\"" mac/a
+is "the newest version, before it has a tag" '"0.5.1"' "$(says mac-v0.5.1 '.mac[0].version')"
+is "what is new in it" '[{"fix":true,"text":"Close it again"},{"fix":false,"text":"Say \"hello\""}]' "$(says mac-v0.5.1 '.mac[0].news')"
+is "the phone keeps its version" '"0.5.0"' "$(says mac-v0.5.1 '.phone[0].version')"
+is "and the ones before" '["0.5.1","0.5.0","0.4.10"]' "$(says mac-v0.5.1 '[.mac[:3][].version]')"
+git tag mac-v0.5.1
+is "the same with the tag" '"0.5.1"' "$(says mac-v0.5.1 '.mac[0].version')"
