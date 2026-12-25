@@ -67,7 +67,9 @@ The latest pictures are on the `screens` branch.
 
 ## Releases
 
-Only when the owner asks. Push a tag like `v0.2.0`, or start the `release` workflow with the tag if you cannot push tags.
+Only when the owner asks. Start the `release` workflow without a tag. `scripts/release.sh` works out from the folders that changed whether it is for the phone, the Mac or both, and what its number is. `scripts/release.sh plan` shows it first. `scripts/release-test.sh` tests that.
+
+`v0.5.0` is for both, and always when `rules` or `shared` changed (not `desk`, which only the Mac has). `phone-v0.5.1` and `mac-v0.5.1` are for one of them. Every release still has both files, so that the newest one always has the newest of each.
 
 They are signed with the owner's key from the repo's secrets (`scripts/sign.sh`). Do not remove `app/debug.keystore`: it is what lets phones with v0.3.0 or older update.
 

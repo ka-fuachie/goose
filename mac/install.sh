@@ -1,5 +1,5 @@
 #!/bin/bash
-# Puts the latest Goose in Applications and opens it. Run it again to update.
+# Puts the latest Goose in Applications and opens it. Run it again to update. The newest release always has a Mac app.
 set -euo pipefail
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 APPS=/Applications; [ -w $APPS ] || { APPS=$HOME/Applications; mkdir -p "$APPS"; }

@@ -65,13 +65,12 @@ It asks for a Cloudflare token, has GitHub put the server there, and opens a pag
 mac/build.sh                   # the Mac app, into mac/build. Needs a Mac with Xcode
 ```
 
-To make a release, push a tag. GitHub tests and builds it, then puts `goose.apk` and `goose-mac.zip` on a release with the commits since the last one.
+To make a release, open [Actions, release](https://github.com/ka-fuachie/goose/actions/workflows/release.yml) and press **Run workflow**. It sees from the folders that changed whether there is something new for the phone, the Mac, both or neither, and picks the number:
 
-```sh
-git tag v0.2.0 && git push origin v0.2.0
-```
+- The middle number is the same on both and goes up when both need the update, like `v0.5.0`.
+- The last number is separate. A fix for the Mac is `mac-v0.5.1`, and the phone stays on 0.5.0.
 
-Without a terminal, open [Actions, release](https://github.com/ka-fuachie/goose/actions/workflows/release.yml), press **Run workflow** and type the tag.
+Every release has both `goose.apk` and `goose-mac.zip`, one of them unchanged if nothing was new in it. `scripts/release.sh plan` says what the next one would be. To choose the number yourself, type or push the tag.
 
 Releases are signed with the owner's key, which is in the repo's secrets and nowhere in the code. `scripts/key.sh` made it. `app/debug.keystore` signed everything up to v0.3.0 and is not a secret. It has to stay, because it tells phones with an old version that the new key is fine.
 

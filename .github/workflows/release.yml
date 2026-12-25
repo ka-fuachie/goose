@@ -1,39 +1,59 @@
 name: release
 
-# Push a tag like v0.2.0 to release it. Or press Run workflow and type the tag, and GitHub makes it.
+# Press Run workflow. It works out from the folders that changed what to release: the phone, the Mac, both or nothing.
+# Or push a tag: v0.5.0 for both, phone-v0.5.1 or mac-v0.5.1 for one of them.
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*", "phone-v*", "mac-v*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag to make and release, like v0.2.0"
-        required: true
+        description: "Tag, only to choose it yourself. Like v0.5.0 or mac-v0.5.1"
+      publish:
+        description: "Publish it. Without this it only builds, to try the steps"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
 
-env:
-  TAG: ${{ inputs.tag || github.ref_name }}
+# One after the other, because the second has to know the version of the first.
+concurrency:
+  group: release
 
 jobs:
   check:
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.tag.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      who: ${{ steps.plan.outputs.who }}
+      version: ${{ steps.plan.outputs.version }}
+      keep: ${{ steps.plan.outputs.keep }}
     steps:
       - name: Check that there is a key to sign with
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
         run: '[ -n "$SIGNING_KEY" ] || { echo "::error::Add the signing key first, with scripts/key.sh"; exit 1; }'
-      - name: Check the tag
-        id: tag
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: scripts/release-test.sh
+      - name: What to release
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
         run: |
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$TAG should look like v0.2.0"; exit 1; }
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          scripts/release.sh plan "$TAG" > plan
+          cat plan | tee -a "$GITHUB_OUTPUT"
+          tag=$(sed -n 's/^tag=//p' plan)
+          [ -n "$tag" ] || { echo "::notice::Nothing new since the last release"; exit 0; }
+          if gh release view "$tag" > /dev/null 2>&1; then echo "::error::$tag is already released"; exit 1; fi
+          scripts/release.sh notes "$tag" | tee -a "$GITHUB_STEP_SUMMARY"
 
   phone:
     needs: check
+    if: contains(fromJSON('["phone", "both"]'), needs.check.outputs.who)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -65,6 +85,7 @@ jobs:
 
   mac:
     needs: check
+    if: contains(fromJSON('["mac", "both"]'), needs.check.outputs.who)
     runs-on: macos-26
     timeout-minutes: 40
     steps:
@@ -89,11 +110,18 @@ jobs:
           name: mac
           path: goose-mac.zip
 
-  # Both or neither, so the phone and the Mac always have the same rules.
+  # The newest release always has both apps, so that one link finds the newest of each.
   release:
-    needs: [phone, mac]
+    needs: [check, phone, mac]
+    if: ${{ !cancelled() && !failure() && needs.check.outputs.tag != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
+      WHO: ${{ needs.check.outputs.who }}
+      KEEP: ${{ needs.check.outputs.keep }}
+      VERSION: ${{ needs.check.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -101,13 +129,15 @@ jobs:
       - uses: actions/download-artifact@v5
         with:
           merge-multiple: true
+      - name: Get the other app as it was
+        if: env.KEEP != ''
+        run: gh release download "$KEEP" --pattern "$([ "$WHO" = phone ] && echo goose-mac.zip || echo goose.apk)"
       - name: Publish with the commits since the last release
         env:
-          GH_TOKEN: ${{ github.token }}
+          PUBLISH: ${{ inputs.publish }}
         run: |
-          if last=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null); then
-            git log --reverse --format='- %s' "$last..HEAD" > notes.md
-          else
-            echo "First version." > notes.md
-          fi
-          gh release create "$TAG" goose.apk goose-mac.zip --title "$TAG" --notes-file notes.md --target "$GITHUB_SHA"
+          case $WHO in phone) title="Phone $VERSION" ;; mac) title="Mac $VERSION" ;; both) title="Goose $VERSION" ;; esac
+          scripts/release.sh notes "$TAG" > notes.md
+          ls -l goose.apk goose-mac.zip
+          [ "$PUBLISH" != false ] || { echo "::notice::$title would be released as $TAG"; exit 0; }
+          gh release create "$TAG" goose.apk goose-mac.zip --title "$title" --notes-file notes.md --target "$GITHUB_SHA" --latest
