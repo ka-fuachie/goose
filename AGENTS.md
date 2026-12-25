@@ -9,7 +9,7 @@ Read the [spec](https://claude.ai/artifact/YVjooTNFmbh8RNWEi6Urge) before changi
 - `app/.../watch` sees what is on screen. `Watcher` decides, `WatchService` talks to Android.
 - `app/.../page` is the block screen as a web page, served to the phone's own browsers and nothing else.
 - `app/.../ui` holds the screens. Each one takes plain data and callbacks, so it can be drawn in a test.
-- `app/.../share` keeps this phone and the other devices in step. `Shared.kt` is what goes out and comes in, `Link` decides when, `Wire` talks to the server.
+- `app/.../share` keeps this phone and the other devices in step. `Shared.kt` is what goes out and comes in, `Link` decides when, `Wire` talks to the server. `Updates` looks for a newer version and installs it.
 - `shared` is what the phone and the Mac have in common: wording (`ui`), websites (`watch`), the block page, and in `desk` all that a Mac knows. `Desk` is its `Store` and `Core`. `Face`, `Draft` and `Picking` work out what its screens show, so that can be tested without a Mac.
 - `mac` is Swift and only draws, sees and closes. `Watch` tells the shared `Watcher` what is on screen, `Browsers` asks for addresses, `Wire` talks to the server, `Model` is what all views look at.
 - `server` passes history and settings between devices, on Cloudflare. It does not know the rules. Its README is the contract between it, the phone and the Mac, so change that first.
@@ -37,6 +37,9 @@ The spec is about the first version. After it came groups of any number, and the
 - The block screen is a normal activity and not something drawn over everything. Anything drawn by an accessibility service sits above incoming calls and alarms.
 - Whatever is written to a shared table has to be marked for the other devices too (`share` and `end` in `Store.kt`). A new kind of row or column goes in the server's README first.
 - Settings that come in go through `core.settle`, which puts them together with a change made here at the same time (`Rebase.kt`).
+- The server updates by itself and the apps do not. When an old app would get something wrong, `Server.SPEAKS` goes up. The server's README says what comes with that.
+- Goose asks GitHub for a newer version when it is opened, at most once an hour. It reads `goose.json` of the newest release, which `scripts/release.sh newest` makes from the commits. What it shows people are the commits with :sparkles:, :bug: and a few others.
+- The Mac only puts in an update that is signed with the same certificate as itself.
 - A link to join never shares anything by itself. It asks first, because anyone can make a link.
 - Nothing in Kotlin that Swift sees may be called `zone`, `description` or `hash`: everything in Objective-C already has those.
 - On a Mac, a hidden app is a closed one. An app beside the one in front counts too, when it has a limit and at least half of its window shows.
