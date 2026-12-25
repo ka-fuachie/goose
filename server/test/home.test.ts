@@ -87,6 +87,16 @@ test("a code lets in one device, once", async () => {
   expect(devices.map((device) => device.name)).toEqual(expect.arrayContaining(["Phone", "Mac"]));
 });
 
+test("the owner gets a code with the key, for the first device", async () => {
+  expect((await post("/code", { key: "wrong" }, "").then((answer) => answer.status))).toBe(401);
+  const ask = (body: unknown) => exports.default.fetch(new Request("https://goose.example/code", { method: "POST", body: JSON.stringify(body) }));
+  for (const wrong of [{}, { key: "wrong" }, { key: 7 }, []]) expect((await ask(wrong)).status).toBe(403);
+  const { code, until } = await (await ask({ key: KEY })).json<{ code: string; until: number }>();
+  expect(until).toBeGreaterThan(Date.now() + 4 * MINUTE);
+  expect((await joinWith({ code })).status).toBe(200);
+  expect((await joinWith({ code })).status).toBe(403);
+});
+
 test("guessing uses the code up", async () => {
   const phone = await Pretend.join("Phone");
   const { code } = await (await post("/code", {}, phone.token)).json<{ code: string }>();

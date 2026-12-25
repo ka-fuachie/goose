@@ -24,8 +24,9 @@ The logs of a public repo are public, so the server's address is left out of the
 
 `POST /join` with `{name, kind, key}` or `{name, kind, code}`, where `kind` is `phone` or `mac`. The answer is `{device, token}`. Every other request carries `Authorization: Bearer <token>`.
 
-- `key` is the server's `KEY`. The first device uses it, from the link `https://<server>/join#key=<key>`. That page opens `goose://join?server=<address>&key=<key>`. The key is after the `#`, so it does not reach the server that way.
-- `code` comes from `POST /code` on a device that is in: `{code, until}`. It works once, for five minutes, and five wrong guesses use it up. As a link: `https://<server>/join#code=<code>`.
+- `code` comes from `POST /code`: `{code, until}`. It works once, for five minutes, and five wrong guesses use it up. A new one replaces it. As a link: `https://<server>/join#code=<code>`, which a phone opens as `goose://join?server=<address>&code=<code>`.
+- A device that is in can ask for a code with its token. Before there is one, `{key}` does it, with the server's `KEY`. That is what the page `https://<server>/join#key=<key>` does, which `scripts/server.sh` opens on the owner's computer. The key is after the `#`, so it is not in the address that the server gets.
+- `key` instead of `code` lets a device in too. Phones up to 0.4.0 scanned that.
 
 `GET /devices` answers `{you, devices}`. `DELETE /devices/<id>` takes one out. Its history stays, because losing it would give time back.
 

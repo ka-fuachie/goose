@@ -52,6 +52,12 @@ export default {
       return device ? Response.json({ device, token: await tokenFor(device, env.KEY) }) : no(403, "that did not work");
     }
 
+    // The owner, on the page of a new server.
+    if (doing === "POST /code" && !request.headers.has("authorization")) {
+      const key = (await read(request))?.key;
+      return typeof key === "string" && (await same(key, env.KEY)) ? Response.json(await home.makeCode()) : no(403, "that did not work");
+    }
+
     const token = request.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
     const device = await deviceOf(token, env.KEY);
     if (!device) return no(401, "who is this");
