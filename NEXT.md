@@ -49,3 +49,8 @@ Neither is decided. Write down how it works before building it.
 - It holds everything beyond today's three. The scratchpad can feed it.
 - Without AI: what is due soon, and what fits in the time there is.
 - AI suggests what to do today, breaks it into a first small step, and offers one on the block screen. It suggests, and you choose.
+
+**Room for fun.** Watching a movie, or a day without limits.
+
+- A long pass: one app for as long as a movie, without a break in the middle. Everything else keeps its limits. One a week, or whatever is set.
+- A day off: no limits from 04:00 to 04:00. It has to be chosen the day before, like any looser change, so it is a plan and not a way out. A few a month. The Essentials, focus and the count of what was used stay as they are.
