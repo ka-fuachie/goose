@@ -1,13 +1,14 @@
 #!/bin/bash
-# mac/sign.sh: signs mac/build/Goose.app with the owner's key, from SIGNING_KEY (a .p12 file in base64) and SIGNING_PASSWORD.
+# mac/sign.sh [app]: signs mac/build/Goose.app with the owner's key, from SIGNING_KEY (a .p12 file in base64) and SIGNING_PASSWORD.
 # macOS remembers what Goose may do by who signed it, so every version has to be signed with the same certificate. The one in the
 # .p12 file does not say it is for code, and macOS wants that. So one that does is made here from the same key. Nothing in it is
 # left to chance, not even the dates, so it comes out the same every time.
 set -euo pipefail
+APP=${1:-build/Goose.app}
 cd "$(dirname "$0")"
 : "${SIGNING_KEY:?is not set}" "${SIGNING_PASSWORD:?is not set}"
 export SIGNING_PASSWORD
-APP=build/Goose.app ID=dev.kwabena.goose
+ID=dev.kwabena.goose
 WORK=$(mktemp -d) CHAIN=goose-$$.keychain
 trap 'security delete-keychain $CHAIN 2>/dev/null; rm -rf "$WORK"' EXIT
 umask 077

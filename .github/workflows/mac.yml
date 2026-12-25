@@ -34,7 +34,7 @@ jobs:
         with:
           path: ~/.konan
           key: konan-${{ hashFiles('gradle/libs.versions.toml') }}
-      - run: mac/build.sh
+      - run: mac/build.sh 0.4.8
       - run: mac/build/Goose.app/Contents/MacOS/Goose --shots mac/build/shots || { sleep 6; mac/crash.sh; exit 1; }
         timeout-minutes: 3
       - name: Sign it, with a key for this once
@@ -43,7 +43,15 @@ jobs:
         run: |
           openssl req -x509 -newkey rsa:4096 -sha256 -nodes -days 100 -subj "/CN=Goose" -keyout /tmp/key.pem -out /tmp/cert.pem 2>/dev/null
           openssl pkcs12 -export -name goose -inkey /tmp/key.pem -in /tmp/cert.pem -out /tmp/goose.p12 -passout pass:test
-          SIGNING_KEY=$(base64 -i /tmp/goose.p12) SIGNING_PASSWORD=test TEST_KEY=1 bash -x mac/sign.sh 2> mac/build/sign.log || { grep -v SIGNING_KEY mac/build/sign.log | cut -c1-300; exit 1; }
+          SIGNING_KEY=$(base64 -i /tmp/goose.p12) SIGNING_PASSWORD=test TEST_KEY=1; export SIGNING_KEY SIGNING_PASSWORD TEST_KEY
+          bash -x mac/sign.sh 2> mac/build/sign.log || { grep -v SIGNING_KEY mac/build/sign.log | cut -c1-300; exit 1; }
+          # A newer one, to update to.
+          mkdir -p mac/build/newer
+          ditto mac/build/Goose.app mac/build/newer/Goose.app
+          plutil -replace CFBundleShortVersionString -string 0.4.9 mac/build/newer/Goose.app/Contents/Info.plist
+          mac/sign.sh "$PWD/mac/build/newer/Goose.app"
+          (cd mac/build/newer && ditto -c -k --keepParent Goose.app goose-mac.zip)
+          echo '{"mac":[{"version":"0.4.9","news":[{"fix":true,"text":"Scrolling the app list no longer jumps back"},{"fix":false,"text":"Say when there is a newer version"}]}]}' > mac/build/newer/goose.json
       - run: mac/check.sh 2> mac/build/check.log
         if: success() || failure()
         timeout-minutes: 10

@@ -53,6 +53,7 @@ final class Bar: NSObject {
         panel.show(under: frame)
         outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in MainActor.assumeIsolated { self?.close() } }
         model.changed()
+        model.updates?.look()
     }
 
     func close() {
@@ -132,6 +133,7 @@ struct PanelView: View {
                 Rule()
                 ForEach(groups.prefix(4), id: \.id) { GroupLine(standing: $0, wide: 84) }
             }
+            UpdateLine { close(); model.open(.settings) }
             HStack(spacing: 0) {
                 IconButton(glyph: .open, name: "Open Goose") { close(); model.open(.today) }
                 Spacer()

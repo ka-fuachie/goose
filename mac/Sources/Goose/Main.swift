@@ -40,7 +40,7 @@ final class Goose: NSObject, NSApplicationDelegate, NSWindowDelegate {
         } }
         model.start()
         NSApp.mainMenu = menu()
-        if !model.notes.bool(forKey: "met") {
+        if !model.notes.bool(forKey: "met") || model.update.fresh {
             model.notes.set(true, forKey: "met")
             model.open(.settings)
         }
@@ -78,6 +78,7 @@ final class Goose: NSObject, NSApplicationDelegate, NSWindowDelegate {
         home.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         model.changed()
+        model.updates?.look()
     }
 
     private func show(wall app: String?) {
@@ -124,7 +125,9 @@ final class Goose: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
 /// Has macOS start Goose with the Mac, and start it again when it stops.
 enum Stay {
-    private static let name = "dev.kwabena.goose"
+    static let name = "dev.kwabena.goose"
+    /// Whether macOS started this one, and will again.
+    static var kept: Bool { ProcessInfo.processInfo.environment["XPC_SERVICE_NAME"] == name }
 
     /// False when macOS has just started another one that stays.
     static func shouldRun() -> Bool {
@@ -133,7 +136,7 @@ enum Stay {
         guard program.hasPrefix("/Applications/") || program.hasPrefix(NSHomeDirectory() + "/Applications/") else { return true }
         let file = URL(fileURLWithPath: NSHomeDirectory() + "/Library/LaunchAgents/\(name).plist")
         let wanted: NSDictionary = ["Label": name, "ProgramArguments": [program], "RunAtLoad": true, "KeepAlive": ["PathState": [program: true]], "ProcessType": "Interactive", "LimitLoadToSessionType": "Aqua", "AssociatedBundleIdentifiers": [Bundle.main.bundleIdentifier ?? name]]
-        if ProcessInfo.processInfo.environment["XPC_SERVICE_NAME"] == name { return true }
+        if kept { return true }
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         if NSDictionary(contentsOf: file) != wanted { wanted.write(to: file, atomically: true) }
         let home = "gui/\(getuid())"

@@ -35,7 +35,7 @@ struct HomeView: View {
                 Icon(glyph: [.today: .today, .limits: .lock, .usage: .usage, .devices: .phone, .settings: .gear][place]!, color: on ? Ink.text : Ink.muted)
                 on ? Text(place.rawValue).strong() : Text(place.rawValue).muted(15)
                 Spacer()
-                if place == .settings && !model.refusing.isEmpty { Circle().fill(Ink.muted).frame(width: 6, height: 6) }
+                if place == .settings && (!model.refusing.isEmpty || model.update.waiting) { Circle().fill(Ink.muted).frame(width: 6, height: 6) }
             }
             .padding(.horizontal, 12).frame(height: 36).background(on ? Ink.raised : .clear, in: RoundedRectangle(cornerRadius: 9))
         }.buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
@@ -351,6 +351,7 @@ struct SettingsPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Settings").headline(44)
+                UpdateCard().padding(.top, 24)
                 if model.desk.home == nil {
                     HStack(spacing: 14) {
                         Icon(glyph: .phone, size: 24, color: Ink.muted)
@@ -374,6 +375,8 @@ struct SettingsPage: View {
             .frame(maxWidth: 560, alignment: .leading).padding(.horizontal, 40).padding(.top, 60).padding(.bottom, 24).frame(maxWidth: .infinity, alignment: .leading)
         }
         .onAppear(perform: look)
+        // Said once.
+        .onDisappear { if model.update.fresh { model.update = UpdateState() } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in look() }
     }
 

@@ -112,10 +112,17 @@ wait $FILM; cat "$LOG" > "$OUT/log.txt"
 avconvert -s "$OUT/check.mov" -o "$OUT/check.mp4" -p Preset1920x1080 >/dev/null 2>&1 && rm "$OUT/check.mov"
 # Installed, it stays
 AGENT=~/Library/LaunchAgents/$ID.plist
+(cd mac/build/newer && exec python3 -m http.server 8788 --bind 127.0.0.1) >/dev/null 2>&1 & NEWS=$!
+defaults write $ID "news place" http://127.0.0.1:8788
 ditto "$APP" /Applications/Goose.app; open /Applications/Goose.app; sleep 6
 one() { [ "$(pgrep -f /Applications/Goose.app/Contents/MacOS/Goose | wc -l)" -eq 1 ]; }
 one && launchctl print "gui/$(id -u)/$ID" | grep -q "state = running" && ok "macOS keeps it running" || no "macOS keeps it running"; picture first-run
+version() { defaults read /Applications/Goose.app/Contents/Info CFBundleShortVersionString; }
+WAS=$(pgrep -f /Applications/Goose.app/Contents/MacOS/Goose); updated() { [ "$(version)" = 0.4.9 ] && one && [ "$(pgrep -f /Applications/Goose.app/Contents/MacOS/Goose)" != "$WAS" ]; }
+press Update; sleep 1; picture update-getting
+until_ 40 updated && ok "updates itself" || no "updates itself"; sleep 5; picture updated
+codesign --verify --strict -R="$(codesign -d -r- "$APP" 2>/dev/null | sed 's/^.*=> //')" /Applications/Goose.app && ok "and is signed the same" || no "and is signed the same"
 pkill -9 -f /Applications/Goose.app/Contents/MacOS/Goose; sleep 1; until_ 20 one && ok "comes back after it was stopped" || no "comes back after it was stopped"
-launchctl bootout "gui/$(id -u)/$ID"; sleep 1; one && no "can be taken away" || ok "can be taken away"; rm -rf "$AGENT" /Applications/Goose.app
+launchctl bootout "gui/$(id -u)/$ID"; sleep 1; one && no "can be taken away" || ok "can be taken away"; rm -rf "$AGENT" /Applications/Goose.app; kill $NEWS
 [ $failed = 0 ] || mac/crash.sh
 exit $failed

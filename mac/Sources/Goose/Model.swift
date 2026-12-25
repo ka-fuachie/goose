@@ -16,6 +16,8 @@ final class Model: ObservableObject {
     let face: Face
     let pictures: Pictures
     private(set) var wire: Wire!
+    private(set) var updates: Updates?
+    @Published var update = UpdateState()
     private(set) var watch: Watch?
     /// Tells the menu bar and the windows, which are not SwiftUI.
     var onChange: () -> Void = {}
@@ -43,6 +45,7 @@ final class Model: ObservableObject {
         style = BarStyle(rawValue: notes.string(forKey: "bar") ?? "") ?? .icon
         now = face.now()
         wire = online ? Wire(self) : nil
+        updates = online ? Updates(self) : nil
     }
 
     func start() {

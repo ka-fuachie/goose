@@ -93,6 +93,8 @@ enum Shots {
         use("mac:com.apple.Terminal", 38)
         use("com.instagram.android", 5)
         then.time += 72_000
+        let news = ["Scrolling the app list no longer jumps back", "A group shows the same apps on both devices", "The one minute notice shows the time that is left"]
+        model.update = UpdateState(newer: Newer(version: "0.5.1", news: news, line: "Three fixes"))
         shot("panel-closed", nil, PanelView {})
         shot("wall", NSSize(width: 860, height: 640), WallView(app: "mac:com.apple.MobileSMS") {})
         shot("warning", nil, WarningView(app: "mac:com.apple.MobileSMS", until: Date().addingTimeInterval(48)))
@@ -109,5 +111,7 @@ enum Shots {
         shot("devices", home, HomeView())
         model.place = .settings
         shot("settings", home, HomeView())
+        model.update.got = (12, 18)
+        shot("settings-getting", home, HomeView())
     }
 }
