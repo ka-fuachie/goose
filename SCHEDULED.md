@@ -29,8 +29,15 @@ Issues that are open and labelled `ready`, the lowest number first, unless the p
    scripts/ci.sh pictures mac /tmp/pictures   # look at every screen that changed
    ```
 
-5. When all of them have passed, get the latest `main`, put the commits on top of it and push that. Look whether what runs on `main` passes too. Take it back if it does not and there is no quick fix.
-6. Say in a comment what was wrong, what changed for someone who uses it, and how it was checked. Take off `working`. The commit has closed the issue.
+5. When all of them have passed, get the latest `main` and put the commits on top of it. Check again what the new commits there touched too. Then make a pull request and merge it, without squashing, because the commits are the notes of a release:
+
+   ```sh
+   scripts/ci.sh merge $branch "Scrolling the app picker stays where it is" notes.md
+   ```
+
+   `notes.md` says what was wrong, what is different for someone who uses it, and which runs checked it, with links. GitHub deletes the branch.
+6. Look whether what runs on `main` passes too. Take it back if it does not and there is no quick fix.
+7. Say in a comment on the issue which pull request it was. Take off `working`. The commit has closed the issue.
 
 After three tries that do not work, stop. Say what was found and what is in the way, and make it `discuss`. `main` stays as it was.
 
