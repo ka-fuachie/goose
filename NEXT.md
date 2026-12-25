@@ -9,6 +9,10 @@
   - The join page has an "Open in Goose" button on a Mac, under the QR code. Goose still asks before it shares.
   - `scripts/join.sh` opens that page with the key in `~/goose-key`, without setting up the server again.
 - **Settings that were not taken:** when the server refuses them, neither app says so, and each goes on with its own. Seen on 25 December, when they were over 64 KB. The server takes 1 MB now. Still to do: say so on the Devices screen, and send fewer versions of the last 48 hours.
+- **Icons and "+N" of a group say different things:** seen with Essentials on 25 December.
+  - The list on Limits shows what applies now (`standings` uses `config`), and the editor what was saved (`wanted`). What waits until 04:00 is only in the second. Show the saved ones, or say that some are still to come.
+  - The phone shows three icons before the "+N" and the Mac two.
+  - The phone counts an app that is on both devices once (`own`), and the Mac counts it twice. The picker counts it once on both.
 - **Mac, one minute notice:** it always counts from 60 seconds, also when less is left. It may go altogether if it annoys.
 
 ## Not built yet
