@@ -58,7 +58,7 @@ Bodies have the columns of the same table in `Db.kt`, and `config` is written as
 - `since` is the `seq` of the last answer, or 0. `rows` holds up to 500 changes.
 - The answer is `{now, seq, rows, more, refused}`. Keep `seq` for next time. When `more` is true, ask again.
 - Take over every row in the answer, also ones you sent. Those are there because another version won. `config` always comes back, because you need its `seq`.
-- `refused` lists `{kind, id, why}`: `bad` makes no sense, `clock` is from the future, `changed` is about settings, `theirs` is an app of another device. The other rows were kept.
+- `refused` lists `{kind, id, why}`: `bad` makes no sense or is over 64 KB (1 MB for the settings), `clock` is from the future, `changed` is about settings, `theirs` is an app of another device. The other rows were kept.
 - `now` is the server's clock. Turn your times into it before sending. A minute of difference is fine.
 
 A 401 means the device was taken out.

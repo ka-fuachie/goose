@@ -287,3 +287,17 @@ test("the other device hears of it at once, also after the server slept", async 
   while (!end.closed) end = await a.next();
   expect(end.closed).toBe(4001);
 });
+
+test("settings with many versions are taken", async () => {
+  const phone = await Pretend.join("Phone");
+  const mac = await Pretend.join("Mac", "mac");
+  await phone.sync();
+  const was = phone.seqs.get("config config") ?? 0;
+  const list = Array.from({ length: 60 }, (_, from) => ({ from, config: { groups: [{ id: "social", apps: Array(80).fill("com.example.some.app") }] } }));
+  expect(JSON.stringify(list).length).toBeGreaterThan(100_000);
+  expect((await phone.sync({ kind: "config", id: "config", at: Date.now(), was, body: { list } })).refused).toEqual([]);
+  await mac.sync();
+  expect(mac.rows.get("config config")).toEqual({ list });
+  const huge = [{ from: 0, config: { name: "a".repeat(1024 * 1024) } }];
+  expect((await phone.sync({ kind: "config", id: "config", at: Date.now(), was: phone.seqs.get("config config")!, body: { list: huge } })).refused[0]?.why).toBe("bad");
+});

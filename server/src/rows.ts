@@ -30,6 +30,8 @@ export type Why = "bad" | "clock" | "changed" | "theirs";
 const AHEAD = 60_000;
 const LONGEST_PASS = 24 * 3_600_000;
 const LARGEST = 64 * 1024;
+/** The settings hold every version of the last two days, which is a lot on a day of trying things out. */
+const LARGEST_CONFIG = 1024 * 1024;
 
 const time = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 const text = (value: unknown): value is string => typeof value === "string" && value.length > 0;
@@ -94,7 +96,7 @@ export function refuse(sent: Sent, old: Row | null, device: string, now: number)
   if (sent.body === null) {
     if (!kind.removable) return "bad";
   } else {
-    if (typeof sent.body !== "object" || Array.isArray(sent.body) || JSON.stringify(sent.body).length > LARGEST) return "bad";
+    if (typeof sent.body !== "object" || Array.isArray(sent.body) || JSON.stringify(sent.body).length > (sent.kind === "config" ? LARGEST_CONFIG : LARGEST)) return "bad";
     // The same row an hour from now would be fine, so say that it is the clock.
     if (!kind.good(sent.body, now)) return kind.good(sent.body, Number.MAX_SAFE_INTEGER - AHEAD) ? "clock" : "bad";
   }
