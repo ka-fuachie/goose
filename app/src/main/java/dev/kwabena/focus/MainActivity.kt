@@ -2,6 +2,8 @@ package dev.kwabena.focus
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -354,14 +356,26 @@ class MainActivity : ComponentActivity() {
         val status by link.status.collectAsStateWithLifecycle()
         var busy by remember { mutableStateOf(false) }
         var problem by remember { mutableStateOf<String?>(null) }
+        var adding by rememberSaveable { mutableStateOf(false) }
         var code by remember { mutableStateOf<Pair<String, Long>?>(null) }
         val home = data.home
         LaunchedEffect(home?.token, status) { if (home != null) link.lookAgain() }
         // The other device used it, so it is in the list now.
-        LaunchedEffect(home?.devices?.size) { code = null }
+        var count by remember { mutableIntStateOf(home?.devices?.size ?: 0) }
+        LaunchedEffect(home?.devices?.size) {
+            val size = home?.devices?.size ?: 0
+            if (size > count) adding = false
+            count = size
+        }
+        BackHandler(adding) { adding = false }
         // While there is a code, somebody is about to use it.
-        LaunchedEffect(code) {
-            while (code != null) {
+        LaunchedEffect(adding) {
+            code = null
+            problem = null
+            while (adding) {
+                // Not the last second of one, because it still has to be typed.
+                if ((code?.second ?: 0) < core.clock.now() + SECOND) code = link.code()
+                problem = if (code == null) "Your server did not answer." else null
                 delay(2 * SECOND)
                 link.lookAgain()
             }
@@ -394,17 +408,20 @@ class MainActivity : ComponentActivity() {
                 host = home?.host.orEmpty(),
                 behind = if (home?.old != null) "Update Goose to go on sharing." else if (status == Link.Status.Offline) "Offline. What the others used comes in later." else null,
                 invited = invite?.host, busy = busy, problem = problem,
-                code = code?.first.takeIf { left != null }, codeLeft = left?.let(::countdown).orEmpty(),
+                link = if (!adding || home == null) null else code?.first?.takeIf { left != null }?.let { Invite.link(home.server, it) }.orEmpty(),
+                code = code?.first.orEmpty(), codeLeft = left?.let(::countdown).orEmpty(),
             ),
             DevicesActions(
-                back = { invite = null; back() },
-                link = { text ->
-                    invite = Invite.from(text, secure = !BuildConfig.DEBUG)
-                    problem = if (invite == null) "That is not a link from your server." else null
+                back = { if (adding) adding = false else { invite = null; back() } },
+                typed = { code, server ->
+                    val typed = Invite.typed(code, server, secure = !BuildConfig.DEBUG)
+                    if (typed == null) problem = "That does not look right. A code has eight letters and digits, and it needs the server too."
+                    else attempt { problem = link.join(typed, phoneName()) }
                 },
                 join = { invite?.let { wanted -> attempt { problem = link.join(wanted, phoneName()); if (problem == null) invite = null } } },
                 cancel = { invite = null; problem = null },
-                code = { attempt { code = link.code(); if (code == null) problem = "Your server did not answer." } },
+                add = { adding = true },
+                copy = { getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Goose", it)) },
                 remove = link::remove,
                 keep = link::keep,
             ),

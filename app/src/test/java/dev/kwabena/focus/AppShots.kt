@@ -164,12 +164,12 @@ LimitsScreen(LimitsState(listOf(standing.copy(apps = social + listOf("Tube", "Ne
     @Test fun updateHere() = shot("update-here") { UpdateScreen(news.copy(here = true, first = true, problem = "Android did not take it. Try again."), updateActions) }
 
     private val alone = DevicesState()
-    private val devicesActions = DevicesActions({}, {}, {}, {}, {}, {}, {})
+    private val devicesActions = DevicesActions({}, { _, _ -> }, {}, {}, {}, {}, {}, {})
     private val together = DevicesState(listOf(DeviceLine("a", "Galaxy Note20", false, "This phone"), DeviceLine("b", "MacBook Air", true, "Up to date")), "goose-share.someone.workers.dev")
     @Test fun devices() = shot("devices") { DevicesScreen(alone, devicesActions) }
     @Test fun devicesAsked() = shot("devices-asked") { DevicesScreen(alone.copy(invited = together.host), devicesActions) }
     @Test fun devicesTogether() = shot("devices-together") { DevicesScreen(together, devicesActions) }
-    @Test fun devicesCode() = shot("devices-code") { DevicesScreen(together.copy(devices = together.devices.take(1), code = "K7QM2FXB", codeLeft = "04:41"), devicesActions) }
+    @Test fun devicesCode() = shot("devices-code") { DevicesScreen(together.copy(devices = together.devices.take(1), link = "https://${together.host}/join#code=K7QM2FXB", code = "K7QM2FXB", codeLeft = "04:41"), devicesActions) }
     @Test fun devicesLeaving() = shot("devices-leaving") {
         DevicesScreen(together.copy(devices = listOf(together.devices[0], together.devices[1].copy(leaving = "Goes at 04:00")), behind = "Offline. What the others used comes in later."), devicesActions)
     }

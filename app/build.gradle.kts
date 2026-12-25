@@ -76,6 +76,7 @@ dependencies {
     implementation(libs.lifecycle.runtime)
     implementation(libs.coroutines.android)
     implementation(libs.okhttp)
+    implementation(libs.zxing)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

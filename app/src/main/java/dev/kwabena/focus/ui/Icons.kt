@@ -32,6 +32,8 @@ enum class Glyph(private val data: String, val solid: Boolean = false) {
     Back("M10 3L5 8l5 5"),
     Up("M8 13V3.500M4 7.500l4-4 4 4"),
     Down("M8 3v9.500M4 8.500l4 4 4-4"),
+    Scan("M2.500 5.500v-3h3M10.500 2.500h3v3M13.500 10.500v3h-3M5.500 13.500h-3v-3M5.500 8h5"),
+    Copy("M6.500 5.500h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1zM3.500 10.500h-1v-8h8v1"),
     Check("M3.500 8.500l3 3 6-7"),
     Cross("M4 4l8 8M12 4l-8 8");
 
