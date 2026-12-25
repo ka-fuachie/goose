@@ -1,6 +1,7 @@
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { expect, test } from "vitest";
+import worker from "../src/index";
 import type { Answer } from "../src/home";
 import type { Sent } from "../src/rows";
 
@@ -300,4 +301,18 @@ test("settings with many versions are taken", async () => {
   expect(mac.rows.get("config config")).toEqual({ list });
   const huge = [{ from: 0, config: { name: "a".repeat(1024 * 1024) } }];
   expect((await phone.sync({ kind: "config", id: "config", at: Date.now(), was: phone.seqs.get("config config")!, body: { list: huge } })).refused[0]?.why).toBe("bad");
+});
+
+test("an app that is too old is told so, and can still leave", async () => {
+  const [old, other] = [await Pretend.join("Old"), await Pretend.join("Mac", "mac")];
+  const speaking = (path: string, speaks: string | null, oldest: string, init: RequestInit = {}) =>
+    worker.fetch(new Request("https://goose.example" + path, { ...init, headers: { authorization: `Bearer ${old.token}`, ...(speaks ? { "goose-speaks": speaks } : {}) } }) as Request<unknown, IncomingRequestCfProperties>, { ...env, OLDEST: oldest });
+  const sync = { method: "POST", body: JSON.stringify({ since: 0 }) };
+  expect((await speaking("/sync", null, "1", sync)).status).toBe(200);
+  expect((await speaking("/sync", null, "2", sync)).status).toBe(426);
+  expect((await speaking("/sync", "2", "2", sync)).status).toBe(200);
+  expect((await speaking("/live", "1", "2")).status).toBe(426);
+  expect((await speaking("/join", "1", "2")).status).toBe(200);
+  expect((await speaking(`/devices/${old.device}`, "1", "2", { method: "DELETE" })).status).toBe(204);
+  expect((await call("/devices", {}, other.token).then((answer) => answer.json<{ devices: { id: string }[] }>())).devices.map((one) => one.id)).not.toContain(old.device);
 });

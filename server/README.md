@@ -29,6 +29,16 @@ The logs of a public repo are public, so the server's address is left out of the
 
 `GET /devices` answers `{you, devices}`. `DELETE /devices/<id>` takes one out. Its history stays, because losing it would give time back.
 
+## Old apps
+
+The server updates by itself and the apps do not, so it has to keep working with apps from before. Every request says how the app talks to it, as `Goose-Speaks: 1`. Without it, it is 1.
+
+- Something new that an old app can ignore needs no new number.
+- When an old app would get something wrong, the number goes up in the apps. `OLDEST` in `src/index.ts` follows once the phone and the Mac both have a release with it.
+- An app that is older than `OLDEST` gets a 426 for everything but leaving. It keeps its limits, says that it has to be updated, and sends what it missed after that.
+
+Before a change goes to Cloudflare, GitHub tests it with the last released phone and Mac too.
+
 ## Rows
 
 Everything that is shared is a row: `{kind, id, at, body}`. `at` is when it changed. `body` is null once it is removed. What comes back also has `seq` and `device`.

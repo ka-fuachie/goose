@@ -27,8 +27,51 @@ jobs:
       - run: npm run check
       - run: npm test
 
+  # The server updates by itself and the apps do not, so the ones people have now have to keep working.
+  released:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [phone, mac]
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v5
+      # The tests fetch a whole Android on their own, outside of Gradle's cache.
+      - uses: actions/cache@v4
+        if: matrix.device == 'phone'
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml', 'app/src/test/resources/robolectric.properties') }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+        working-directory: server
+      - run: git worktree add released "$(scripts/release.sh last ${{ matrix.device }})"
+      - name: Two of the last released phones with this server
+        if: matrix.device == 'phone'
+        working-directory: released
+        run: SHARE_SERVER="$GITHUB_WORKSPACE/server" ./gradlew :app:testDebugUnitTest --tests "*LinkTest"
+      - name: What the last released Mac does, with this server
+        if: matrix.device == 'mac'
+        run: |
+          scripts/local.sh start
+          cd released && SHARE_AT=http://127.0.0.1:8787 ./gradlew :shared:jvmTest --tests "*DeskTest"
+
   deploy:
-    needs: test
+    needs: [test, released]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10

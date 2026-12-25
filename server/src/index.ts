@@ -8,6 +8,13 @@ const LARGEST_ASK = 2 * 1024 * 1024;
 const LARGEST_ICON = 64 * 1024;
 const PNG = [0x89, 0x50, 0x4e, 0x47];
 
+/**
+ * How a device talks to this server is a number, which it sends along as Goose-Speaks. It goes up when a device that does not
+ * know about a change would get something wrong. Devices from before there was a number speak 1. An older one than this is told
+ * so, and has to be updated first.
+ */
+const OLDEST = 1;
+
 const no = (status: number, error: string) => Response.json({ error }, { status });
 
 async function read(request: Request): Promise<Record<string, unknown> | null> {
@@ -32,6 +39,9 @@ export default {
 
     if (doing === "GET /" || doing === "GET /join") return page();
     if (doing === "GET /qr.js") return drawing();
+    // From here on it is about a device. DELETE is let through, so an old one can still leave.
+    const speaks = Number(request.headers.get("goose-speaks") ?? 1);
+    if (request.method !== "DELETE" && speaks < Number(env.OLDEST ?? OLDEST)) return no(426, "too old");
     if (doing === "POST /join") {
       const ask = await read(request);
       const { name, kind, key, code } = ask ?? {};
@@ -53,7 +63,7 @@ export default {
       return answer ? Response.json(answer) : no(401, "removed");
     }
     if (doing === "GET /live") {
-      if (request.headers.get("upgrade") !== "websocket") return no(426, "a websocket, please");
+      if (request.headers.get("upgrade") !== "websocket") return no(400, "a websocket, please");
       return home.fetch(new Request(request, { headers: { upgrade: "websocket", "x-device": device } }));
     }
 

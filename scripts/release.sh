@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # What to release next, and what to say about it.
 #   scripts/release.sh plan [tag]   what the next release is, from the folders that changed. Says nothing if nothing did
+#   scripts/release.sh last device  the release that a phone or mac has now
 #   scripts/release.sh notes tag    the commits that are new in it, without those about tests, building and docs
 #   scripts/release.sh newest tag   the same for the apps, as goose.json: what is new in every version, so they can tell
 #
@@ -118,8 +119,9 @@ newest() {
 }
 
 case ${1:-} in
+  last) last "$2" ;;
   newest) newest "$2" ;;
   plan) plan "${2:-}" ;;
   notes) notes "$2" ;;
-  *) sed -n '2,7s/^# \{0,1\}//p' "$0"; exit 1 ;;
+  *) sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 1 ;;
 esac

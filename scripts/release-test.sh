@@ -44,6 +44,7 @@ do_ rules1 rules/a
 is "the rules are for both" "tag=v0.5.0 who=both version=0.5.0" "$(plan)"
 refused "the rules cannot go to one of them" phone-v0.4.2
 is "notes leave out what each already has" "- server|- phone2|- rules1" "$(notes v0.5.0)"
+is "what the phone has now" phone-v0.4.1 "$("$run" last phone)"
 git tag v0.5.0
 do_ mac2 mac/a
 is "starts again at 1" "tag=mac-v0.5.1 who=mac version=0.5.1 keep=v0.5.0" "$(plan)"
