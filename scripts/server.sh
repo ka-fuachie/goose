@@ -1,13 +1,26 @@
 #!/usr/bin/env bash
-# Has GitHub put the server on your own Cloudflare account, and opens a page with a code to scan with the phone.
-# Run it once. After that GitHub updates the server whenever its code changes. It keeps the key that lets devices in next to
-# the key that signs releases, so keep that folder.
+# Has GitHub put the server on your own Cloudflare account, and opens a page with a code for the first device.
+# After that GitHub updates the server whenever its code changes. It keeps the key that lets devices in next to the key that
+# signs releases, so keep that folder. Run it again for a new code, like when no device is left to give one. With "new" it sets
+# the server up again.
 set -eu
 umask 077
 REPO=${REPO:-ka-fuachie/goose}
 KEEP=${KEEP:-$HOME/goose-key}
 API=${API:-https://api.cloudflare.com/client/v4}
 NAME=goose-share
+
+# The page asks for a code itself, with the key.
+page() {
+  local link="$1/join#key=$(tr -d '\n' < "$KEEP/server-key.txt")"
+  if command -v open >/dev/null; then open "$link"; else echo "$link"; fi
+  echo "Scan the code in the browser with your phone, or type it. On a Mac, the page can also open Goose."
+  echo "Do not show that page to anyone, because it lets a device in."
+}
+if [ "${1:-}" != new ] && [ -s "$KEEP/server-address.txt" ] && [ -s "$KEEP/server-key.txt" ]; then
+  page "$(cat "$KEEP/server-address.txt")"
+  exit
+fi
 
 command -v gh >/dev/null && gh auth status >/dev/null 2>&1 || { echo "This needs gh, signed in: https://cli.github.com"; exit 1; }
 
@@ -45,7 +58,6 @@ for _ in $(seq 1 60); do
 done
 [ -n "${UP:-}" ] || { echo "It is not there yet. See what happened on https://github.com/$REPO/actions/workflows/server.yml"; exit 1; }
 
-LINK="$ADDRESS/join#key=$(tr -d '\n' < "$KEEP/server-key.txt")"
-if command -v open >/dev/null; then open "$LINK"; else echo "$LINK"; fi
-echo "It is there. Scan the code in the browser with your phone."
-echo "Do not show that page to anyone, because its link lets a device in."
+echo "$ADDRESS" > "$KEEP/server-address.txt"
+echo "It is there."
+page "$ADDRESS"

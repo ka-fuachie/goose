@@ -51,11 +51,15 @@ It is signed, but not by Apple, which costs money. That is why a copy downloaded
 
 ## Share limits between devices
 
+Devices share through a small server of your own, which you set up once. It needs [gh](https://cli.github.com), signed in, and a free Cloudflare account. In Terminal:
+
 ```sh
-scripts/server.sh    # needs gh, signed in, and a free Cloudflare account
+bash <(curl -fsSL https://raw.githubusercontent.com/ka-fuachie/goose/main/scripts/server.sh)
 ```
 
-It asks for a Cloudflare token, has GitHub put the server there, and opens a page with a code to scan with the phone. After that, time in a group counts on every device together, and focus closes apps on all of them. For the Mac, open Devices in Goose on the phone, choose Add a device, and type the code and the address on the Mac.
+It asks for a Cloudflare token, has GitHub put the server there, and opens a page with a code for your first device. Scan it with the camera of the phone, type it in Goose under Devices, or press the button on the page to open Goose on the Mac. For the next device, choose **Add a device** under Devices on one that is in.
+
+After that, time in a group counts on every device together, and focus closes apps on all of them. Run the line again when no device is left to give a code. If this is not your repo, fork it first and put `REPO=you/goose` in front.
 
 ## Build
 
