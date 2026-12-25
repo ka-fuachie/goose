@@ -247,23 +247,26 @@ struct Option: View {
 
 struct DevicesPage: View {
     @EnvironmentObject private var model: Model
-    @State private var link = ""
     @State private var server = ""
     @State private var code = ""
     @State private var busy = false
     @State private var problem: String?
-    @State private var given: Code?
+    @State var adding = false
 
     var body: some View {
         let devices = model.face.devices()
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if !devices.isEmpty { together(devices) } else if let invite = model.invite { asked(invite) } else { alone }
-                if let problem { Text(problem).plain().padding(.top, 14) }
+        HStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if !devices.isEmpty { together(devices) } else if let invite = model.invite { asked(invite) } else { alone }
+                    if let problem { Text(problem).plain().padding(.top, 14) }
+                }
+                .frame(maxWidth: 480, alignment: .leading).padding(.horizontal, 40).padding(.top, 60).padding(.bottom, 24).frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: 480, alignment: .leading).padding(.horizontal, 40).padding(.top, 60).padding(.bottom, 24).frame(maxWidth: .infinity, alignment: .leading)
+            if adding && !devices.isEmpty { Side(width: 380) { Adding { adding = false } } }
         }
-        .task(id: devices.count) { if !devices.isEmpty { given = nil; await model.wire?.lookAgain() } }
+        // The other device used the code, so it is in the list now.
+        .task(id: devices.count) { if !devices.isEmpty { adding = false; await model.wire?.lookAgain() } }
     }
 
     private func attempt(_ work: @escaping @MainActor () async -> String?) {
@@ -274,29 +277,38 @@ struct DevicesPage: View {
 
     private var alone: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("One limit,\nevery device").headline(44)
-            starred("What you use on one device counts on all of them, and focus closes apps on all of them.").padding(.top, 16)
-            starred("On your phone, open *Limits*, then *Devices*, then *Add a device*. It shows a code and your server.").padding(.top, 12)
+            Text("One limit,\nevery device").headline(52)
+            starred("What you use on one counts on all of them, and focus closes apps on all of them.", 17).padding(.top, 16)
             VStack(spacing: 0) {
-                Entry(hint: "Code from your phone", text: $code, done: withCode).frame(height: 46).padding(.horizontal, 16)
+                field("Code, or paste a link", "K7M4 QX2P", $code)
                 Rule()
-                Entry(hint: "Server, or paste a link to join", text: $server, done: withCode).frame(height: 46).padding(.horizontal, 16)
-            }.card(14).padding(.top, 24)
-            WideButton(text: busy ? "One moment" : "Join") { withCode() }.padding(.top, 14)
+                field("Server", "goose-share.you.workers.dev", $server)
+                WideButton(text: busy ? "One moment" : "Join", wide: true) { join() }.padding(.horizontal, 14).padding(.top, 6).padding(.bottom, 14)
+            }.card(20).frame(maxWidth: 460).padding(.top, 32)
+            .onChange(of: code) { _, typed in
+                // A link has both in it.
+                guard let link = Invite.companion.from(link: typed, secure: false), link.how == "code" else { return }
+                code = Invite.companion.spaced(code: link.secret)
+                server = link.server.replacingOccurrences(of: "https://", with: "")
+            }
+            starred("Both are on your other device, in *Devices*, then *Add a device*. A new server shows them once it is set up.", 15).padding(.top, 18).frame(maxWidth: 460, alignment: .leading)
+            Text("No server yet? The readme says how to make one.").muted().padding(.top, 28)
         }
     }
 
-    private func withCode() {
-        let at = server.trimmingCharacters(in: .whitespacesAndNewlines)
-        if at.contains("join") {
-            problem = model.take(link: at) ? nil : "That is not a link from your server."
-            return
+    private func field(_ name: String, _ hint: String, _ text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(name).muted().accessibilityHidden(true)
+            TextField("", text: text, prompt: Text(hint).muted(17)).textFieldStyle(.plain).font(Font(Fonts.font("geist_medium", 17))).foregroundStyle(Ink.text).tint(Ink.text).onSubmit(join).accessibilityLabel(name)
+        }.padding(.horizontal, 18).padding(.vertical, 12)
+    }
+
+    private func join() {
+        guard !busy, !code.isEmpty else { return }
+        guard let typed = Invite.companion.typed(code: code, server: server, secure: ProcessInfo.processInfo.environment["GOOSE_DATA"] == nil) else {
+            return problem = "That does not look right. A code has eight letters and digits, and it needs the server too."
         }
-        let digits = code.filter { !$0.isWhitespace && $0 != "-" }
-        guard !digits.isEmpty, !at.isEmpty, !busy else { return }
-        let host = at.contains("://") ? at : "https://" + at
-        guard Invite.companion.from(link: "\(host)/join#code=\(digits)", secure: ProcessInfo.processInfo.environment["GOOSE_DATA"] == nil) != nil else { return problem = "That does not look like a server." }
-        attempt { await model.wire.join(host, "code", digits) }
+        attempt { await model.wire.join(typed.server, typed.how, typed.secret) }
     }
 
     private func asked(_ invite: Invite) -> some View {
@@ -330,16 +342,72 @@ struct DevicesPage: View {
                 }.frame(minHeight: 68)
             }
             Rule()
-            if let given, given.until > model.desk.now() {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Works once, until \(model.face.clock(time: given.until))").muted()
-                    Text(given.code).strong(36).tracking(4).textSelection(.enabled)
-                    starred("Type it on the other device, and *\(model.desk.home?.host ?? "")* as the server.", 15)
-                }.padding(20).frame(maxWidth: .infinity, alignment: .leading).card().padding(.top, 24)
-            } else {
-                WideButton(text: busy ? "One moment" : "Add a device", main: false) { if !busy { attempt { given = await model.wire.code(); return given == nil ? "Your server did not answer." : nil } } }.padding(.top, 24)
+            if !adding { WideButton(text: "Add a device", main: false) { adding = true }.padding(.top, 24) }
+        }
+    }
+}
+
+/// Another device can scan this, or somebody types it there.
+struct Adding: View {
+    @EnvironmentObject private var model: Model
+    let close: () -> Void
+    @State private var made: Code?
+    @State private var failed = false
+    @State private var copied = false
+
+    init(given: Code? = nil, close: @escaping () -> Void) {
+        self.close = close
+        _made = State(initialValue: given)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack { Spacer(); IconButton(glyph: .cross, name: "Close", size: 14, action: close) }.padding(.trailing, -10)
+            Spacer()
+            Text("Add a device").strong(18).padding(.bottom, 20)
+            if let made, let home = model.desk.home, made.until > model.desk.now() {
+                let link = Invite.companion.link(server: home.server, code: made.code)
+                Scan(text: link).frame(width: 188, height: 188).padding(18).background(.white, in: RoundedRectangle(cornerRadius: 22))
+                Text(made.code.prefix(4) + "  " + made.code.dropFirst(4)).strong(30).tracking(1.8).textSelection(.enabled).padding(.top, 22)
+                Text(home.host).muted(15).textSelection(.enabled).padding(.top, 4)
+                HStack(spacing: 12) { Text("Works once, for").muted(15); Dots(text: model.face.countdownTo(until: made.until), height: 24) }.padding(.top, 14)
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(link, forType: .string)
+                    copied = true
+                    job { try? await later(2); copied = false }
+                } label: {
+                    HStack(spacing: 9) { Icon(glyph: copied ? .check : .copy, size: 16, color: copied ? Ink.mint : Ink.text); Text(copied ? "Copied" : "Copy link").strong() }
+                        .padding(.horizontal, 20).frame(height: 44).background(Ink.raised, in: RoundedRectangle(cornerRadius: 12))
+                }.buttonStyle(Press()).padding(.top, 22)
+            } else { Text(failed ? "Your server did not answer." : "One moment").muted(15) }
+            Text("Only for your own devices. Whoever uses it shares your limits and sees your history and tasks.").muted().multilineTextAlignment(.center).padding(.top, 18)
+            Spacer()
+        }
+        .task {
+            // The next one is there before somebody types the last second of this one.
+            while !stopped(), model.wire != nil {
+                if (made?.until ?? 0) < model.desk.now() + 1000 { made = await model.wire.code(); failed = made == nil }
+                try? await later(2)
+                await model.wire.lookAgain()
             }
         }
+    }
+}
+
+/// [text] as a picture to scan.
+struct Scan: View {
+    let text: String
+
+    var body: some View {
+        if let picture = Scan.draw(text) { Image(decorative: picture, scale: 1).interpolation(.none).resizable().accessibilityElement().accessibilityLabel("Code to scan") }
+    }
+
+    private static func draw(_ text: String) -> CGImage? {
+        guard let filter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
+        filter.setValue(Data(text.utf8), forKey: "inputMessage")
+        filter.setValue("M", forKey: "inputCorrectionLevel")
+        return filter.outputImage.flatMap { CIContext().createCGImage($0, from: $0.extent) }
     }
 }
 

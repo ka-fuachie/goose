@@ -80,6 +80,7 @@ enum Glyph: String {
     case back = "M10 3L5 8l5 5"
     case up = "M8 13V3.5M4 7.5l4-4 4 4"
     case down = "M8 3v9.5M4 8.5l4 4 4-4"
+    case copy = "M6.5 5.5h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1zM3.5 10.5h-1v-8h8v1"
     case check = "M3.5 8.5l3 3 6-7"
     case cross = "M4 4l8 8M12 4l-8 8"
     case gear = "M2.5 5.5h6M12 5.5h1.5M2.5 10.5h1.5M7.5 10.5h6M8.5 5.5a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0-3.4 0zM4.1 10.5a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0-3.4 0z"

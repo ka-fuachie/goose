@@ -308,6 +308,9 @@ class Face(private val desk: Desk) {
         }
     }
 
+    /** How long something still lasts, like 04:41. */
+    fun countdownTo(until: Long): String = countdown(until - desk.now())
+
     /** What this Mac misses because its version is too old for the server, in a few words. Null when it is not. */
     fun tooOld(): String? = desk.home?.run { old?.let { Server.missingShort(others.map { it.kind }, since(it, desk.now(), desk.zone)) } }
 

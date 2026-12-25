@@ -90,15 +90,19 @@ KEY="a key that is only for tests, and long enough"
 phone() { KIND=phone node scripts/mac.mjs "$@"; }
 if (cd server && npm ci --silent >/dev/null 2>&1) && scripts/local.sh start; then
   phone join http://127.0.0.1:8787 "$KEY"
-  open -a "$APP" "goose://join?server=http%3A%2F%2F127.0.0.1%3A8787&key=${KEY// /%20}"; sleep 3; picture join
+  open -a "$APP" "goose://join?server=http%3A%2F%2F127.0.0.1%3A8787&code=$(phone code)"; sleep 3; picture join
   press Share
   until_ 15 said "joined" && ok "joins" || no "joins"; sleep 3; picture devices
+  press "Add a device"; sleep 3; picture devices-add; press Close
   sleep 8; mark; phone use "mac:$EDIT" 8
   open -b $EDIT; until_ 8 said "block mac:$EDIT" && ok "time on the phone closes it here" || no "time on the phone closes it here"; picture wall-phone
   sleep 12; open -b $EDIT; sleep 3; mark; phone focus start
   until_ 6 said "block mac:$EDIT" && ok "focus on the phone closes it here" || no "focus on the phone closes it here"; sleep 1; picture wall-focus
   phone focus stop
   seconds=$(phone saw "mac:$EDIT"); [ "${seconds:-0}" -ge 8 ] && ok "the phone hears what was used here ($seconds s)" || no "the phone hears what was used here"
+  # A server that only talks to newer ones
+  mark; OLDEST=2 scripts/local.sh again; until_ 40 said "wire: old" && ok "hears that it is too old" || no "hears that it is too old"; sleep 1; picture old
+  sleep 12; mark; open -b $EDIT; until_ 14 said "block mac:$EDIT" && ok "its limits go on" || no "its limits go on"
   cp /tmp/goose-server.log "$OUT/server.log" 2>/dev/null; scripts/local.sh stop
 else no "the server starts"; fi
 

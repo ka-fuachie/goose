@@ -115,6 +115,7 @@ enum Shots {
         shot("panel-old", nil, PanelView {})
         desk.tooOld(yes: false)
         shot("devices-together", home, HomeView())
+        shot("devices-add", home, HStack(spacing: 0) { DevicesPage(); Side(width: 380) { Adding(given: Code(code: "K7M4QX2P", until: then.time + 272_000)) {} } }.glowing())
         desk.leave()
         model.place = .settings
         shot("settings", home, HomeView())

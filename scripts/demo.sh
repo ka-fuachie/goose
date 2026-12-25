@@ -126,7 +126,14 @@ gate() {
 }
 
 PARTS=" ${*:-rest gate share} "
-start() { [ "$PART" != share ] || scripts/local.sh start; fresh --es apps $SOCIAL,com.google.android.apps.photos --es open com.google.android.dialer,com.android.settings,com.google.android.deskclock "$@"; }
+start() {
+  [ "$PART" != share ] || scripts/local.sh start
+  if [ "$PART" = update ]; then
+    adb install -r -d app/build/outputs/apk/debug/app-debug.apk >/dev/null; sh_ appops set $APP REQUEST_INSTALL_PACKAGES default
+  fi
+  fresh --es apps $SOCIAL,com.google.android.apps.photos --es open com.google.android.dialer,com.android.settings,com.google.android.deskclock "$@"
+  if [ "$PART" = update ]; then ask --es do news --es at http://127.0.0.1:8788 >/dev/null; sleep 4; fi
+}
 # part <name> <seconds> <settings>: finds the way through it, then records it.
 part() {
   PART=$1; local seconds=$2; shift 2
@@ -148,8 +155,46 @@ share() {
   key KEYCODE_HOME 1; open_ $SOCIAL; sleep 6
   node scripts/mac.mjs use mac:com.apple.Chess 310; sleep 5; shot share-closed-here
   open_ $APP; sleep 2; press "Usage" 3; shot share-usage
+  # The server only talks to newer ones from now on.
+  press "Today" 2; OLDEST=2 scripts/local.sh again; sleep 12; shot share-old
 }
 part gate 60 --ez gate true
+# Joins by typing a code, and then shows one.
+join() {
+  press "Limits" 2; press "Devices" 3; shot join-alone
+  press "Code, or paste a link"; type_ "$(node scripts/mac.mjs code)"
+  press "Server"; type_ http://127.0.0.1:8787; key KEYCODE_ESCAPE 1; shot join-typed
+  press "Join" 5; shot join-devices
+  press "Add a device" 4; shot join-add
+  press "Copy link" 3
+}
+# From one version to the next, which are in $NEWS with their goose.json. Android has to be told once that this is fine.
+update() {
+  shot update-today
+  press "0.4.9 is ready" 2; shot update-news
+  press "Update" 9; shot update-allow
+  press "Settings" 4; press "Allow from this source" 2; key KEYCODE_BACK 4; shot update-asks
+  press "Update" 20
+  open_ $APP; sleep 5; shot update-done
+}
+if [[ "$PARTS" == *" join "* ]]; then
+  scripts/local.sh start; node scripts/mac.mjs join http://127.0.0.1:8787 "a key that is only for tests, and long enough"
+  part join 90 --ei day 5400
+fi
+if [[ "$PARTS" == *" update "* ]] && [ -f "${NEWS:-}/goose.apk" ]; then
+  (cd "$NEWS" && exec python3 -m http.server 8788 --bind 127.0.0.1) >/dev/null 2>&1 & SERVING=$!
+  adb reverse tcp:8788 tcp:8788
+  version() { sh_ dumpsys package $APP | grep -m1 versionName | cut -d= -f2; }
+  part update 90 --ei day 5400
+  echo "it was 0.4.8 and is now $(version)"
+  # The next one, without a word from Android.
+  sed -i 's/0\.4\.9/0.4.10/' "$NEWS/goose.json"
+  WAS=$(sh_ dumpsys package $APP | grep -m1 lastUpdateTime); ask --es do news --es at http://127.0.0.1:8788 >/dev/null; open_ $APP; sleep 5
+  PART=again STEP=0 FINDING=1; press "Update" 20; adb exec-out screencap -p > "$OUT/update-again.png"
+  [ "$(sh_ dumpsys package $APP | grep -m1 lastUpdateTime)" != "$WAS" ] && echo "and the next one goes by itself" || echo "Android asks again for the next one"
+  adb logcat -d -s Updates | tail -5
+  kill $SERVING
+fi
 [ -d server/node_modules ] && part share 120 --ei day 5400
 if [[ "$PARTS" == *" site "* ]]; then
   # Ten minutes an hour, with all but the last of them used up.
