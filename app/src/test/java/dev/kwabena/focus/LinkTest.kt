@@ -47,15 +47,20 @@ class LinkTest {
     private val scope = CoroutineScope(SupervisorJob() + main)
     private lateinit var kept: File
     private lateinit var address: String
+    private var port = 0
 
     @Before fun start() {
         val folder = System.getenv("SHARE_SERVER").orEmpty()
         assumeTrue("no server to test with", folder.isNotEmpty())
-        val port = ServerSocket(0).use { it.localPort }
+        port = ServerSocket(0).use { it.localPort }
         address = "http://127.0.0.1:$port"
         kept = File.createTempFile("server", "").apply { delete(); mkdirs() }
+        serve(folder)
+    }
+
+    private fun serve(folder: String = System.getenv("SHARE_SERVER").orEmpty(), more: String = "") {
         // In a group of its own, because it starts others.
-        val command = "echo \$\$ > '$kept/pid'; exec node node_modules/wrangler/bin/wrangler.js dev --ip 127.0.0.1 --port $port --inspector-port 0 --persist-to '$kept' --var 'KEY:$KEY'"
+        val command = "echo \$\$ > '$kept/pid'; exec node node_modules/wrangler/bin/wrangler.js dev --ip 127.0.0.1 --port $port --inspector-port 0 --persist-to '$kept' --var 'KEY:$KEY' $more"
         ProcessBuilder("setsid", "bash", "-c", command).directory(File(folder)).redirectErrorStream(true).redirectOutput(File(kept, "log")).start()
         val up = (1..120).any { _ ->
             Thread.sleep(500)
@@ -118,6 +123,23 @@ class LinkTest {
         a.store.endUse(key, a.core.clock.now())
         soon("the later one") { b.core.status(LOOPS)!!.closed is Reason.Break }
         assertEquals(a.core.status(LOOPS)!!.closed, b.core.status(LOOPS)!!.closed)
+    }
+
+    @Test fun `a version that is too old says so, keeps its limits and catches up later`() = test {
+        val (a, b) = together()
+        kill()
+        serve(more = "--var OLDEST:99")
+        a.store.addUses(listOf(Use(LOOPS, Span(time.wall - 6 * MINUTE, time.wall - MINUTE))))
+        soon("both know") { a.data.home?.old != null && b.data.home?.old != null }
+        assertEquals(time.wall, a.data.home?.old)
+        assertTrue(a.core.status(LOOPS)!!.closed is Reason.Break)
+        assertNull(b.core.status(LOOPS)!!.closed)
+        assertEquals("This Goose is too old for your server. Update it first.", phone().link.join(Invite(address, "key", KEY), "Third"))
+        kill()
+        serve()
+        // An update starts the app again, and so does something new here.
+        a.store.addTask("One"); b.store.addTask("Two")
+        soon("all is well again") { a.data.home?.old == null && b.data.home?.old == null && b.core.status(LOOPS)!!.closed is Reason.Break }
     }
 
     @Test fun `use goes on being counted while something else comes in`() = test {

@@ -23,6 +23,9 @@ class Gone : IOException("taken out")
 /** The server said no to a link or a code. */
 class Refused : IOException("refused")
 
+/** This version is too old for the server. */
+class TooOld : IOException("too old")
+
 /** What goes to the server and comes back, as its README describes. Everything throws an [IOException] when it does not get through. */
 class Wire {
     private val http by lazy { OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).pingInterval(45, TimeUnit.SECONDS).build() }
@@ -70,7 +73,7 @@ class Wire {
                 words.close(if (code == 4001) Gone() else IOException("closed with $code"))
             }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                words.close(if (response?.code == 401) Gone() else t as? IOException ?: IOException(t))
+                words.close(when (response?.code) { 401 -> Gone(); Server.TOO_OLD -> TooOld(); else -> t as? IOException ?: IOException(t) })
             }
             private fun say() { words.trySend(Unit) }
         })
@@ -95,13 +98,14 @@ class Wire {
                 it.isSuccessful -> read(it)
                 it.code == 401 -> throw Gone()
                 it.code == 403 -> throw Refused()
+                it.code == Server.TOO_OLD -> throw TooOld()
                 else -> throw IOException("$method $path said ${it.code}")
             }
         }
     }
 
     private fun request(server: String, path: String, token: String?) =
-        Request.Builder().url(server + path).apply { if (token != null) header("Authorization", "Bearer $token") }
+        Request.Builder().url(server + path).header(Server.HEADER, "${Server.SPEAKS}").apply { if (token != null) header("Authorization", "Bearer $token") }
 }
 
 private fun <T> JSONArray.each(read: JSONObject.() -> T): List<T> = (0 until length()).map { getJSONObject(it).read() }

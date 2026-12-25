@@ -41,6 +41,7 @@ import dev.kwabena.focus.rules.usage
 import dev.kwabena.focus.rules.wanted
 import dev.kwabena.focus.share.Invite
 import dev.kwabena.focus.share.Link
+import dev.kwabena.focus.share.Server
 import dev.kwabena.focus.share.Updates
 import dev.kwabena.focus.ui.ANYTHING
 import dev.kwabena.focus.ui.Change
@@ -89,6 +90,7 @@ import dev.kwabena.focus.ui.minutesUp
 import dev.kwabena.focus.ui.rememberNow
 import dev.kwabena.focus.ui.show
 import dev.kwabena.focus.ui.shown
+import dev.kwabena.focus.ui.since
 import dev.kwabena.focus.watch.SITE
 import dev.kwabena.focus.watch.WatchService
 import dev.kwabena.focus.watch.canReadUsage
@@ -153,7 +155,10 @@ class MainActivity : ComponentActivity() {
         }
         val standings = core.standings(data, now)
         val update by updates.state.collectAsStateWithLifecycle()
-        val note = update.newer?.let { UpdateNote("${it.version} is ready", it.line) }
+        val old = data.home?.old
+        LaunchedEffect(old) { if (old != null) updates.look(again = true) }
+        val note = if (old != null) UpdateNote(Server.UPDATE, Server.missing(data.home?.others.orEmpty().map { it.kind }, since(old, now, core.clock.zone)), old = true)
+            else update.newer?.let { UpdateNote("${it.version} is ready", it.line) }
 
         var place by rememberSaveable { mutableStateOf(if (!setup.watching && data.watchedAt == null) Place.Setup else Place.Today) }
         var before by rememberSaveable { mutableStateOf(Place.Today) }
@@ -387,7 +392,7 @@ class MainActivity : ComponentActivity() {
                     )
                 },
                 host = home?.host.orEmpty(),
-                behind = if (status == Link.Status.Offline) "Offline. What the others used comes in later." else null,
+                behind = if (home?.old != null) "Update Goose to go on sharing." else if (status == Link.Status.Offline) "Offline. What the others used comes in later." else null,
                 invited = invite?.host, busy = busy, problem = problem,
                 code = code?.first.takeIf { left != null }, codeLeft = left?.let(::countdown).orEmpty(),
             ),

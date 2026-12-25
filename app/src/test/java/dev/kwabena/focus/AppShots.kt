@@ -155,6 +155,10 @@ LimitsScreen(LimitsState(listOf(standing.copy(apps = social + listOf("Tube", "Ne
     private val news = UpdateState("0.5.1", "0.5.0", listOf("Scrolling the app list no longer jumps back", "A group shows the same apps on both devices", "The one minute notice shows the time that is left"))
     private val updateActions = UpdateActions({}, {}, {}, {}, {})
     @Test fun todayUpdate() = shot("today-update") { TodayScreen(today.copy(tasks = tasks.take(2), update = ready), todayActions) }
+    @Test fun todayOld() = shot("today-old") {
+        TodayScreen(today.copy(tasks = tasks.take(2), update = UpdateNote("Update to keep sharing", "Your limits still work here, but nothing has come from your Mac since 10:12.", old = true)), todayActions)
+    }
+    @Test fun updateNone() = shot("update-none") { UpdateScreen(UpdateState(null, "0.5.0"), updateActions) }
     @Test fun update() = shot("update") { UpdateScreen(news, updateActions) }
     @Test fun updateGetting() = shot("update-getting") { UpdateScreen(news.copy(got = 12 to 18), updateActions) }
     @Test fun updateHere() = shot("update-here") { UpdateScreen(news.copy(here = true, first = true, problem = "Android did not take it. Try again."), updateActions) }

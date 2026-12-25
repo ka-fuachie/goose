@@ -19,13 +19,15 @@ data class Home(
     val devices: List<Device> = emptyList(),
     /** Devices that will be taken out, and when. */
     val leaving: Map<String, Long> = emptyMap(),
+    /** Since when the server says that this version is too old. */
+    val old: Long? = null,
 ) {
     val host get() = server.substringAfter("://")
     val others get() = devices.filter { it.id != device }
 
     fun toJson(): String = JSONObject().put("server", server).put("device", device).put("token", token).put("joined", joined)
         .put("devices", JSONArray(devices.map { JSONObject().put("id", it.id).put("name", it.name).put("kind", it.kind).put("seen", it.seen) }))
-        .put("leaving", JSONObject(leaving)).toString()
+        .put("leaving", JSONObject(leaving)).put("old", old).toString()
 
     companion object {
         fun from(text: String): Home = JSONObject(text).run {
@@ -33,6 +35,7 @@ data class Home(
             Home(
                 getString("server"), getString("device"), getString("token"), getLong("joined"), devicesFrom(getJSONArray("devices")),
                 leaving.keys().asSequence().associateWith { leaving.getLong(it) },
+                if (has("old")) getLong("old") else null,
             )
         }
     }

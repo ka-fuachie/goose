@@ -82,6 +82,7 @@ class Link(private val core: Core, private val wire: Wire, private val shelf: Sh
                         exchange()
                         if (current.value != Status.Live) {
                             current.value = Status.Live
+                            store.changeHome { it.copy(old = null) }
                             wait = SECOND
                             settleIn()
                         }
@@ -93,13 +94,18 @@ class Link(private val core: Core, private val wire: Wire, private val shelf: Sh
                 Log.i(TAG, "taken out")
                 store.leave()
                 return
+            } catch (_: TooOld) {
+                Log.i(TAG, "too old")
+                store.changeHome { it.copy(old = it.old ?: core.clock.now()) }
+                // Only an update helps, so there is no hurry.
+                wait = OLD
             } catch (problem: IOException) {
                 Log.i(TAG, "offline: $problem")
             }
             current.value = Status.Offline
             // Trying something here is a good moment to try again.
             withTimeoutOrNull(wait) { news.receive() }
-            wait = minOf(wait * 2, 30 * SECOND)
+            wait = if (home()?.old != null) SECOND else minOf(wait * 2, 30 * SECOND)
         }
     }
 
@@ -161,6 +167,8 @@ class Link(private val core: Core, private val wire: Wire, private val shelf: Sh
         null
     } catch (_: Refused) {
         if (invite.how == "code") "That code does not work any more. Ask for a new one." else "The server does not know that link."
+    } catch (_: TooOld) {
+        Server.JOIN_TOO_OLD
     } catch (problem: IOException) {
         Log.i(TAG, "could not join: $problem")
         "${invite.host} did not answer."
@@ -199,5 +207,6 @@ class Link(private val core: Core, private val wire: Wire, private val shelf: Sh
         const val SETTLE = 150L
         /** How often use that is still going is sent. */
         const val GROWING = 10 * SECOND
+        const val OLD = 5 * 60 * SECOND
     }
 }
