@@ -22,11 +22,15 @@ final class Watch: Hands {
     /// The page each website was on, to send the right window somewhere else.
     private var places: [String: (browser: String, window: Int, host: String)] = [:]
     private var warning: Warning?
+    /// macOS slows down apps that show no window, and then a notice comes too late or not at all.
+    private let awake = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Watches the time that is left")
+    private let diary: Diary
     /// The last address, for the log.
     private var at = ""
 
     init(_ model: Model) {
         self.model = model
+        diary = Diary(model.folder)
         pages = Pages(model)
         watcher = Watcher(keeper: model.desk, hands: self)
         let center = NSWorkspace.shared.notificationCenter
@@ -75,6 +79,7 @@ final class Watch: Hands {
 
     private func look() {
         guard !asleep else { return }
+        diary.looked()
         if Eyes.away() {
             rest()
             return schedule(3)
@@ -158,6 +163,7 @@ final class Watch: Hands {
     nonisolated func block(app: String) {
         MainActor.assumeIsolated {
             log("block \(app)")
+            diary.closed(app)
             running(app)?.hide()
             model.showWall(app)
         }
@@ -166,6 +172,7 @@ final class Watch: Hands {
     nonisolated func turnAway(browser: String, app: String) {
         MainActor.assumeIsolated {
             log("turn away \(app)")
+            diary.closed(app)
             guard let place = places[app], let address = pages.address(app, place.host) else { return block(app: browser) }
             browsers.send(place.browser, window: place.window, to: address)
         }
@@ -186,6 +193,7 @@ final class Watch: Hands {
     nonisolated func warn(app: String) {
         MainActor.assumeIsolated {
             log("warn \(app)")
+            diary.noticed(app)
             warning?.close()
             warning = Warning(model, app)
         }
@@ -196,5 +204,33 @@ final class Watch: Hands {
             warning?.close()
             warning = nil
         }
+    }
+}
+
+/// Writes down when something closed and how long before that the notice came, to find out why there was none. Stays on this Mac.
+@MainActor
+final class Diary {
+    private let file: URL?
+    private var notices: [String: Date] = [:]
+    private var last = Date()
+    /// The longest it did not look, of late.
+    private var gap = (long: 0.0, at: Date.distantPast)
+
+    init(_ folder: URL?) { file = folder?.appendingPathComponent("closed.txt") }
+
+    func looked() {
+        let now = Date(), long = now.timeIntervalSince(last)
+        last = now
+        if long > gap.long || now.timeIntervalSince(gap.at) > 180 { gap = (long, now) }
+    }
+
+    func noticed(_ app: String) { notices[app] = Date() }
+
+    func closed(_ app: String) {
+        let now = Date(), before = notices.removeValue(forKey: app).map { "\(Int(now.timeIntervalSince($0))) s after the notice" } ?? "without a notice"
+        guard let file else { return }
+        let lines = ((try? String(contentsOf: file, encoding: .utf8)) ?? "").split(separator: "\n").suffix(200)
+        let line = "\(now.formatted(.iso8601)) \(app) \(before), longest without looking \(Int(gap.long)) s"
+        try? (lines.joined(separator: "\n") + (lines.isEmpty ? "" : "\n") + line + "\n").write(to: file, atomically: true, encoding: .utf8)
     }
 }

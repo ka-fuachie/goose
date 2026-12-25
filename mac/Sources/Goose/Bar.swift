@@ -80,6 +80,8 @@ final class Panel: NSPanel {
         isOpaque = false
         backgroundColor = .clear
         hasShadow = true
+        // A notice is for while another app is in front.
+        hidesOnDeactivate = false
         level = .popUpMenu
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         appearance = NSAppearance(named: .darkAqua)

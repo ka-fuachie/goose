@@ -11,6 +11,7 @@ enum BarStyle: String, CaseIterable { case icon = "Icon only", ring = "Ring that
 @MainActor
 final class Model: ObservableObject {
     let notes: UserDefaults
+    let folder: URL?
     let here: Here
     let desk: Desk
     let face: Face
@@ -36,6 +37,7 @@ final class Model: ObservableObject {
 
     init(folder: URL?, notes: UserDefaults, computer: Computer? = nil, online: Bool = true) {
         self.notes = notes
+        self.folder = folder
         here = Here(notes)
         if let folder { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
         desk = Desk(disk: Paper(folder?.appendingPathComponent("goose.db")), computer: computer ?? here)

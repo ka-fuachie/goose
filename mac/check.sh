@@ -112,7 +112,8 @@ busy() { ps -o time= -p "$PID" | awk -F: '{print $1 * 60 + $2}'; }
 was=$(busy); sleep 30; echo "uses $(echo "($(busy) - $was) / 30 * 100" | bc -l | cut -c1-5)% of a processor at rest"
 ps -o rss=,time=,%cpu= -p "$PID" | awk '{print "uses " $1/1024 " MB, " $2 " of processor time"}'; footprint "$PID" 2>/dev/null | grep -i "footprint" | head -2
 kill "$PID"
-wait $FILM; cat "$LOG" > "$OUT/log.txt"
+wait $FILM; cat "$LOG" > "$OUT/log.txt"; cp "$DATA/closed.txt" "$OUT/"
+grep "mac:$EDIT" "$DATA/closed.txt" | head -1 | grep -q "[78] s after the notice" && ok "writes down when the notice came" || no "writes down when the notice came"
 avconvert -s "$OUT/check.mov" -o "$OUT/check.mp4" -p Preset1920x1080 >/dev/null 2>&1 && rm "$OUT/check.mov"
 # Installed, it stays
 AGENT=~/Library/LaunchAgents/$ID.plist

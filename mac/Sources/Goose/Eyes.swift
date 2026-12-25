@@ -36,6 +36,14 @@ enum Eyes {
         return sights
     }
 
+    /// The screen that the app in front is on.
+    static func screen() -> NSScreen? {
+        // macOS counts from the top of the first screen, and windows from its bottom.
+        guard let frame = look().first(where: \.front)?.frames.first, let first = NSScreen.screens.first else { return nil }
+        let middle = CGPoint(x: frame.midX, y: first.frame.maxY - frame.midY)
+        return NSScreen.screens.first { $0.frame.contains(middle) }
+    }
+
     /// Apps that someone opened, and not this one or parts of macOS.
     private static func counts(_ app: NSRunningApplication) -> Bool {
         app.activationPolicy == .regular && app.processIdentifier != getpid() && app.bundleIdentifier != nil && !app.isHidden
