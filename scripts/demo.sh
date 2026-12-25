@@ -128,6 +128,7 @@ gate() {
 PARTS=" ${*:-rest gate share} "
 start() {
   [ "$PART" != share ] || scripts/local.sh start
+  [ "$PART" != join ] || { scripts/local.sh start; node scripts/mac.mjs join http://127.0.0.1:8787 "a key that is only for tests, and long enough"; }
   if [ "$PART" = update ]; then
     adb install -r -d app/build/outputs/apk/debug/app-debug.apk >/dev/null; sh_ appops set $APP REQUEST_INSTALL_PACKAGES default
   fi
@@ -169,16 +170,22 @@ join() {
   press "Copy link" 3
 }
 # From one version to the next, which are in $NEWS with their goose.json. Android has to be told once that this is fine.
+confirm() {
+  sh_ uiautomator dump /sdcard/view.xml >/dev/null
+  adb exec-out cat /sdcard/view.xml | grep -oE 'resource-id="android:id/button1"[^>]*bounds="[^"]*"' | grep -oE '[0-9]+' | tail -4 | paste -sd' ' | awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }' | tee "$PLACES/confirm"
+}
 update() {
   shot update-today
   press "0.4.9 is ready" 2; shot update-news
   press "Update" 9; shot update-allow
-  press "Settings" 4; press "Allow from this source" 2; key KEYCODE_BACK 4; shot update-asks
-  press "Update" 20
-  open_ $APP; sleep 5; shot update-done
+  press "Settings" 4; press "Allow from this source" 3; shot update-allowed
+  for _ in 1 2 3; do sh_ dumpsys activity activities | grep -m1 topResumedActivity | grep -q com.android.settings || break; key KEYCODE_BACK 3; done
+  shot update-asks
+  # It opens again by itself.
+  if sh_ dumpsys activity activities | grep -m1 topResumedActivity | grep -q packageinstaller; then sh_ input tap $(cat "$PLACES/confirm" 2>/dev/null || confirm); fi
+  sleep 15; shot update-done
 }
 if [[ "$PARTS" == *" join "* ]]; then
-  scripts/local.sh start; node scripts/mac.mjs join http://127.0.0.1:8787 "a key that is only for tests, and long enough"
   part join 90 --ei day 5400
 fi
 if [[ "$PARTS" == *" update "* ]] && [ -f "${NEWS:-}/goose.apk" ]; then
@@ -192,6 +199,7 @@ if [[ "$PARTS" == *" update "* ]] && [ -f "${NEWS:-}/goose.apk" ]; then
   WAS=$(sh_ dumpsys package $APP | grep -m1 lastUpdateTime); ask --es do news --es at http://127.0.0.1:8788 >/dev/null; open_ $APP; sleep 5
   PART=again STEP=0 FINDING=1; press "Update" 20; adb exec-out screencap -p > "$OUT/update-again.png"
   [ "$(sh_ dumpsys package $APP | grep -m1 lastUpdateTime)" != "$WAS" ] && echo "and the next one goes by itself" || echo "Android asks again for the next one"
+  sleep 5; echo "it is open again: $(sh_ dumpsys activity activities | grep -m1 topResumedActivity | cut -c1-120), as $(version)"
   adb logcat -d -s Updates | tail -5
   kill $SERVING
 fi

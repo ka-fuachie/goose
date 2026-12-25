@@ -121,6 +121,7 @@ class Updates(private val context: Context, private val scope: CoroutineScope) {
     fun install() {
         if (current.value.step != Step.Here) return
         current.value = current.value.copy(step = Step.Installing, problem = null)
+        kept.edit().putString("from", BuildConfig.VERSION_NAME).putLong("at", System.currentTimeMillis()).apply()
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
@@ -147,6 +148,15 @@ class Updates(private val context: Context, private val scope: CoroutineScope) {
                 answered("Android did not take it. Try again.")
             }
         }
+    }
+
+    /** Android closes the app to put in the new version. Whether that just happened, so it can open again where somebody was looking at it. */
+    fun justHappened(): Boolean {
+        val from = kept.getString("from", null)
+        val ago = System.currentTimeMillis() - kept.getLong("at", 0)
+        if (from == null || from == BuildConfig.VERSION_NAME) return false
+        kept.edit().remove("from").apply()
+        return ago in 0..3 * 60_000
     }
 
     /** It was not installed. [problem] is null when somebody only said no. */

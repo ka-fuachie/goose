@@ -161,6 +161,7 @@ LimitsScreen(LimitsState(listOf(standing.copy(apps = social + listOf("Tube", "Ne
     @Test fun updateNone() = shot("update-none") { UpdateScreen(UpdateState(null, "0.5.0"), updateActions) }
     @Test fun update() = shot("update") { UpdateScreen(news, updateActions) }
     @Test fun updateGetting() = shot("update-getting") { UpdateScreen(news.copy(got = 12 to 18), updateActions) }
+    @Test fun updateBusy() = shot("update-busy") { UpdateScreen(news.copy(busy = true), updateActions) }
     @Test fun updateHere() = shot("update-here") { UpdateScreen(news.copy(here = true, first = true, problem = "Android did not take it. Try again."), updateActions) }
 
     private val alone = DevicesState()

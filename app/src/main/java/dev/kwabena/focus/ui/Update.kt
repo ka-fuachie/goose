@@ -125,7 +125,8 @@ fun UpdateScreen(state: UpdateState, actions: UpdateActions) = Page {
         }
         state.here || state.busy -> {
             WideButton(if (state.busy) "One moment" else "Install", { if (!state.busy) actions.install() }, Modifier.fillMaxWidth())
-            Muted(if (state.first) "Android first wants you to allow this app to install" else "Android asks once more", Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp, bottom = 14.dp), 15.sp)
+            val line = if (state.busy) "Goose closes for a moment to do it" else if (state.first) "Android first wants you to allow this app to install" else "Android may ask once more"
+            Muted(line, Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp, bottom = 14.dp), 15.sp)
         }
         else -> {
             WideButton("Update", actions.get, Modifier.fillMaxWidth())

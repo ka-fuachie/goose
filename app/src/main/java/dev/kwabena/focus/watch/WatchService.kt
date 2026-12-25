@@ -19,9 +19,11 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import dev.kwabena.focus.BlockActivity
 import dev.kwabena.focus.BuildConfig
+import dev.kwabena.focus.MainActivity
 import dev.kwabena.focus.core
 import dev.kwabena.focus.page.PageServer
 import dev.kwabena.focus.ui.InstalledApps
+import dev.kwabena.focus.updates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -80,6 +82,7 @@ class WatchService : AccessibilityService(), Hands {
         }
         connected.value = true
         lookSoon()
+        if (updates.justHappened()) startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) = lookSoon()
