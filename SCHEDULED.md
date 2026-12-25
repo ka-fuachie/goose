@@ -1,4 +1,4 @@
-# Working unattended
+# Scheduled work
 
 For an agent that is started by a schedule, with nobody there. Read [AGENTS.md](AGENTS.md) first. All of it counts here too, except where this says otherwise.
 
