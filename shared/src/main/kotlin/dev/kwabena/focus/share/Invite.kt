@@ -19,6 +19,20 @@ data class Invite(val server: String, val how: String, val secret: String) {
             return Invite(server, how, given.getValue(how))
         }
 
+        /** What somebody typed: a [code] and where the [server] is. Null when that cannot be right. */
+        fun typed(code: String, server: String, secure: Boolean = true): Invite? {
+            val letters = code.filter { it.isLetterOrDigit() }.uppercase()
+            val at = server.trim().trimEnd('/').let { if ("://" in it) it else "https://$it" }
+            return if (letters.length != CODE) null else from("$at/join#code=$letters", secure)
+        }
+
+        /** A code as people read it, like K7M4 QX2P. */
+        fun spaced(code: String): String = code.chunked(4).joinToString(" ")
+
+        /** What to send to another device of the same person. */
+        fun link(server: String, code: String): String = "$server/join#code=$code"
+
+        private const val CODE = 8
         private val SERVER = Regex("https?://[A-Za-z0-9.-]+(:[0-9]+)?")
 
         private fun pairs(text: String): Map<String, String> =
