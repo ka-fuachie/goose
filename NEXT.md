@@ -37,11 +37,12 @@ Order suggested, not decided: wind-down, close something now and 25 / 5 first, t
 
 Neither is decided. Write down how it works before building it.
 
-**The same site can be useful or draining.** Reading an article on Twitter, looking something up on Reddit or learning from YouTube is not the same as getting lost there.
+**The same app can be useful or draining.** Reading an article on Twitter, looking something up on Reddit or learning from YouTube is not the same as getting lost there. It mostly happens in the phone apps, so addresses do not help much. They also only say what kind of page it is and not what it is about, and rules for each site have to be kept up.
 
-- Without AI: tell pages apart by their address. A feed, Shorts or Explore closes, while a post, an article or a video you came for stays open. Easy on the Mac. Some phone browsers only show the site, and apps do not say which page they are on.
-- Say what you came for, and get time for that.
-- AI looks at the title of the page or video and says whether it fits. It only decides which limit the time counts towards. The rules still open and close, there is a total it cannot raise, and when it is unsure or offline the normal limit counts.
+- Say what you came for when you open it, in a few words. That time comes out of a limit of its own, with a total that cannot be talked up. Works for any app and needs no AI.
+- Then AI compares what is on screen with what you came for, now and then, and says when you have drifted. After that the normal limit counts. The rules still open and close, and when it is unsure or offline the normal limit counts too.
+- The accessibility service can read the text on screen. Only in groups where this is turned on, and only the text goes out, to the model you chose. For video, what is playing (`MediaSessionManager`) may be enough. Test on the phone what YouTube, Twitter and Reddit really give.
+- Closing only the feed, Shorts or Reels is an extra for a few apps, not the base.
 
 **Things to do, and what to do next.** A list of what you want to do, with a deadline, how long it takes or why, where you know it.
 
