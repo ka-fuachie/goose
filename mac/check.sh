@@ -116,7 +116,8 @@ wait $FILM; cat "$LOG" > "$OUT/log.txt"
 avconvert -s "$OUT/check.mov" -o "$OUT/check.mp4" -p Preset1920x1080 >/dev/null 2>&1 && rm "$OUT/check.mov"
 # Installed, it stays
 AGENT=~/Library/LaunchAgents/$ID.plist
-(cd mac/build/newer && exec python3 -m http.server 8788 --bind 127.0.0.1) >/dev/null 2>&1 & NEWS=$!
+(cd mac/build/newer && exec python3 -m http.server 8788 --bind 127.0.0.1) >"$OUT/news.log" 2>&1 & NEWS=$!
+until_ 20 curl -sf http://127.0.0.1:8788/goose.json || no "there is something to update to"
 defaults write $ID "news place" http://127.0.0.1:8788
 ditto "$APP" /Applications/Goose.app; open /Applications/Goose.app; sleep 6
 one() { [ "$(pgrep -f /Applications/Goose.app/Contents/MacOS/Goose | wc -l)" -eq 1 ]; }
