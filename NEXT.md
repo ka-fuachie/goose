@@ -32,3 +32,19 @@ Order suggested, not decided: wind-down, close something now and 25 / 5 first, t
 - Weekly report
 - AI: writing the report, sorting and looking up notes, checking the change log
 - Backup and restore. It adds history and never gives time back, and looser limits in it wait until 04:00
+
+## Ideas to work out
+
+Neither is decided. Write down how it works before building it.
+
+**The same site can be useful or draining.** Reading an article on Twitter, looking something up on Reddit or learning from YouTube is not the same as getting lost there.
+
+- Without AI: tell pages apart by their address. A feed, Shorts or Explore closes, while a post, an article or a video you came for stays open. Easy on the Mac. Some phone browsers only show the site, and apps do not say which page they are on.
+- Say what you came for, and get time for that.
+- AI looks at the title of the page or video and says whether it fits. It only decides which limit the time counts towards. The rules still open and close, there is a total it cannot raise, and when it is unsure or offline the normal limit counts.
+
+**Things to do, and what to do next.** A list of what you want to do, with a deadline, how long it takes or why, where you know it.
+
+- It holds everything beyond today's three. The scratchpad can feed it.
+- Without AI: what is due soon, and what fits in the time there is.
+- AI suggests what to do today, breaks it into a first small step, and offers one on the block screen. It suggests, and you choose.
