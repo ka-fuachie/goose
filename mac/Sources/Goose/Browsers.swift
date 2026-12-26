@@ -26,22 +26,22 @@ final class Browsers {
     /// Those that macOS lets it ask.
     private var allowed: Set<String> = []
 
-    private func run(_ source: String, keep: Bool) -> NSAppleEventDescriptor? {
+    private func run(_ source: String, keep: Bool) -> (answer: NSAppleEventDescriptor?, late: Bool) {
         let script = scripts[source] ?? NSAppleScript(source: source)
         if keep { scripts[source] = script }
         var problem: NSDictionary?
         let answer = script?.executeAndReturnError(&problem)
         if let problem { log("browser: \(problem[NSAppleScript.errorNumber] ?? "") \(problem[NSAppleScript.errorMessage] ?? "")") }
-        return problem == nil ? answer : nil
+        return (problem == nil ? answer : nil, problem?[NSAppleScript.errorNumber] as? Int == errAETimeout)
     }
 
-    /// The windows of [id] with the page in front in each, from front to back. Null when it does not say.
-    func pages(_ id: String, then: @escaping @MainActor ([Page]?) -> Void) {
+    /// The windows of [id] with the page in front in each, from front to back. Null when it does not say, and then whether it was only too late.
+    func pages(_ id: String, then: @escaping @MainActor ([Page]?, Bool) -> Void) {
         let tab = Browsers.safari.contains(id) ? "current tab" : "active tab"
         queue.async {
             // The question below gives up after two seconds, and what macOS asks the user would go away with it. This waits for them.
             if !self.allowed.contains(id), Browsers.permission(id, ask: true) == .allowed { self.allowed.insert(id) }
-            let answer = self.run("""
+            let (answer, late) = self.run("""
             with timeout of 2 seconds
               tell application id "\(id)" to return {id of windows, bounds of windows, URL of \(tab) of windows}
             end timeout
@@ -54,7 +54,7 @@ final class Browsers {
                                 frame: CGRect(x: sides[0], y: sides[1], width: sides[2] - sides[0], height: sides[3] - sides[1]), address: addresses.atIndex(index + 1)?.stringValue ?? "")
                 }
             }
-            DispatchQueue.main.async { [pages] in MainActor.assumeIsolated { then(pages) } }
+            DispatchQueue.main.async { [pages] in MainActor.assumeIsolated { then(pages, late) } }
         }
     }
 
