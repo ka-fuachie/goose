@@ -1,7 +1,7 @@
 #!/bin/bash
 # mac/check.sh [parts]: runs the app that mac/build.sh made and sees whether it closes what it should. Only for a Mac on GitHub: it
 # gives Goose permissions behind the back of macOS, which a normal Mac does not allow. Pictures and films are in mac/build/check.
-# Name parts to run only those: limits sites picker share idle update. "none" runs only the steps in $STEPS, which are written
+# Name parts to run only those: limits sites slow picker share idle update. "none" runs only the steps in $STEPS, which are written
 # with what is in mac/hands.sh and run at the end, with Goose open, eight seconds of use allowed and ten seconds closed.
 cd "$(dirname "$0")/.."
 [ -n "${CI:-}" ] || { echo "Only for GitHub"; exit 1; }
@@ -62,6 +62,28 @@ until_ 6 said "at http://127.0.0.1:46673" && ok "the browser shows the page" || 
 mark; go https://example.com/again
 until_ 6 said "turn away" && ok "closes it again" || no "closes it again"
 mark; go https://example.org/; until_ 5 said "at https://example.org"; sleep 3; ! said "turn away" && ok "other sites stay open" || no "other sites stay open"; picture other
+keep
+fi
+
+if part slow; then
+# A browser that is on the screen and does not answer, because it was stopped. Apps close in time all the same.
+film slow 50
+answers() { pkill "-$1" -x "Microsoft Edge"; }
+go https://example.org/slow; until_ 10 said "at https://example.org/slow" && ok "knows the page of a browser" || no "knows the page of a browser"
+answers STOP; sleep 3; mark; open -b $EDIT
+until_ 5 said "seen.*$EDIT" && ok "sees an app beside a browser that does not answer" || no "sees an app beside a browser that does not answer"; picture slow
+until_ 14 said "block mac:$EDIT" && ok "and closes it in time" || no "and closes it in time"
+sleep 1.5; hidden $EDIT && ok "and it is out of sight" || no "and it is out of sight"; picture slow-wall
+answers CONT
+keep
+# One that answers, but takes more than a second for it nearly every time.
+film slow-site 45
+{ while sleep 0.3; do answers STOP; sleep 1.5; answers CONT; done; } 2>/dev/null & SLOW=$!
+mark; go https://example.com/slow
+until_ 30 said "turn away site:example.com" && ok "closes a website in a slow browser" || no "closes a website in a slow browser"
+kill $SLOW; sleep 2; answers CONT
+until_ 6 said "at http://127.0.0.1:46673" && ok "and it shows the page" || no "and it shows the page"; picture slow-page
+mark; go https://example.org/; until_ 5 said "at https://example.org" && ok "and is heard again" || no "and is heard again"
 keep
 fi
 
