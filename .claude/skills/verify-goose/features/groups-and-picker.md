@@ -8,6 +8,7 @@ Limits belong to groups. A group is made of apps, websites and other groups, and
 - Breaks, a time every hour and a daily total, each or together.
 - The picker finds apps by name, takes the address of a website, and shows what is only on the other device below the rest.
 - An app on both devices is one app to pick.
+- What is not in the app drawer is not in the picker either, and nothing closes it. Samsung's Digital Wellbeing is one.
 - The list of groups shows what was picked, with the same icons and number on both devices. When some of it starts at 04:00 the list says so.
 - Stricter starts now and looser waits until 04:00, and Changes says what changed.
 
@@ -20,7 +21,7 @@ Limits, then a group, or the plus. The picker opens from the name of what is lim
 | | Part | True at the end |
 | --- | --- | --- |
 | Phone | `groups` | a group with a time every so often closes by itself, and the other one stays open |
-| Phone | `rest` | everything but some closes what nobody picked, and never a call or Settings |
+| Phone | `rest` | everything but some closes what nobody picked, and never a call, Settings or an app without an icon |
 | Phone | `demo-group demo-rest` | films of making each kind of group through the screens |
 | Mac | `picker` | long lists scroll to their end, and a group that is made is kept and counts |
 

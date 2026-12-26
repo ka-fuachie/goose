@@ -23,6 +23,7 @@ import dev.kwabena.focus.MainActivity
 import dev.kwabena.focus.core
 import dev.kwabena.focus.page.PageServer
 import dev.kwabena.focus.ui.InstalledApps
+import dev.kwabena.focus.ui.hasIcon
 import dev.kwabena.focus.updates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -143,8 +144,8 @@ class WatchService : AccessibilityService(), Hands {
         watcher?.see(apps)
     }
 
-    /** Parts of Android, like the screen of a running call, are not apps anyone opened. A group with everything in it must not close them. */
-    private fun opens(app: String) = app in opened || (packageManager.getLaunchIntentForPackage(app) != null).also { if (it) opened += app }
+    /** Parts of Android, like the screen of a running call, are not apps anyone opened. A group with everything in it must not close them, and nobody could leave them out of it. */
+    private fun opens(app: String) = app in opened || hasIcon(app).also { if (it) opened += app }
 
     /** The browser, and the website in it if that is in a group. */
     private fun websites(browser: String, window: AccessibilityWindowInfo): List<Seen> {
