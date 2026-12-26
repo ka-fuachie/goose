@@ -29,6 +29,8 @@ export type Why = "bad" | "clock" | "changed" | "theirs";
 /** How far ahead a device's clock may be. */
 const AHEAD = 60_000;
 const LONGEST_PASS = 24 * 3_600_000;
+const LONGEST_REST = 4 * 3_600_000;
+const LONGEST_SHUT = 24 * 3_600_000;
 const LARGEST = 64 * 1024;
 /** The settings hold every version of the last two days, which is a lot on a day of trying things out. */
 const LARGEST_CONFIG = 1024 * 1024;
@@ -58,6 +60,10 @@ const ends: Kind["merge"] = (old, sent) => {
 const ended = (body: Body, now: number) =>
   past(body.start, now) && (body.stop == null || (past(body.stop, now) && (body.stop as number) >= (body.start as number)));
 
+/** Starts by now, and ends at a time that was decided at the start, [most] later at most. */
+const planned = (body: Body, now: number, most: number) =>
+  past(body.start, now) && time(body.stop) && body.stop >= (body.start as number) && body.stop <= (body.start as number) + most;
+
 const KINDS: Record<string, Kind> = {
   /** Time an app was on screen. It only ever grows. */
   used: {
@@ -71,11 +77,11 @@ const KINDS: Record<string, Kind> = {
   },
   session: { good: ended, merge: ends },
   run: { good: (body, now) => text(body.session) && ended(body, now), merge: ends },
-  pass: {
-    good: (body, now) =>
-      past(body.start, now) && time(body.stop) && body.stop >= (body.start as number) && body.stop <= (body.start as number) + LONGEST_PASS,
-    merge: ends,
-  },
+  pass: { good: (body, now) => planned(body, now, LONGEST_PASS), merge: ends },
+  /** A break after focus. */
+  rest: { good: (body, now) => planned(body, now, LONGEST_REST), merge: ends },
+  /** A group somebody closed for a while. It stays closed that long, so nothing changes it. */
+  shut: { good: (body, now) => text(body.group) && planned(body, now, LONGEST_SHUT), merge: once },
   /** Something was closed. */
   stop: { good: (body, now) => text(body.app) && past(body.start, now), merge: once },
   /** A change to the settings, for the list of changes. */

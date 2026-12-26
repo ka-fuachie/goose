@@ -50,11 +50,15 @@ Everything that is shared is a row: `{kind, id, at, body}`. `at` is when it chan
 | `session` | `task, start, stop` | the earliest `stop` counts |
 | `run` | `session, start, stop` | the earliest `stop` counts |
 | `pass` | `start, stop` | the earliest `stop` counts |
+| `rest` | `start, stop` | the earliest `stop` counts |
+| `shut` | `group, start, stop` | written once |
 | `stop` | `app, start` | written once |
 | `edit` | `start, before, after, waits, closed, closed_at` | written once |
 | `task` | `title, next, minutes, goal, place, done` | the latest `at` wins |
 | `app` | `name, icon` | the latest `at` wins |
 | `config` | `list: [{from, config}]` | see below |
+
+`rest` is a break after focus. `stop` is when it is meant to end, or did, at most four hours after `start`. `shut` is a group somebody closed until `stop`, at most a day later. It cannot be taken back. To close it longer, another one is written. Apps that do not know these two ignore them.
 
 Bodies have the columns of the same table in `Db.kt`, and `config` is written as `Codec.kt` does. Only a `task` or an `app` can be removed.
 
