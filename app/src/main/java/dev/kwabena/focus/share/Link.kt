@@ -34,6 +34,10 @@ class Link(private val core: Core, private val wire: Wire, private val shelf: Sh
     private val current = MutableStateFlow(Status.Connecting)
     val status: StateFlow<Status> = current.asStateFlow()
 
+    private val held = MutableStateFlow<String?>(null)
+    /** Why this phone is not in step with the others although the server answers, or null. */
+    val stuck: StateFlow<String?> = held.asStateFlow()
+
     /** Something to send. */
     private val news = Channel<Unit>(Channel.CONFLATED)
     private var later: Job? = null
@@ -117,17 +121,19 @@ class Link(private val core: Core, private val wire: Wire, private val shelf: Sh
         repeat(MOST_ROUNDS) {
             val home = home() ?: return
             val unsent = store.onDisk { unsent(PAGE) }
-            val settings = core.unshared()
+            val mine = core.unshared()
+            val body = mine?.list?.toBody()?.takeIf { it.toString().length < Server.LARGEST_SETTINGS }
             val asked = SystemClock.elapsedRealtime()
-            val answer = wire.sync(home, store.since, unsent, settings?.let { it.seq to it.list.toBody() }, core.clock.now())
+            val answer = wire.sync(home, store.since, unsent, body?.let { mine.seq to it }, core.clock.now())
             if (home()?.token != home.token) return
             if (SystemClock.elapsedRealtime() - asked < 3 * SECOND) core.clock.agree(answer.now)
             store.take(unsent, answer)
             answer.refused.filter { it.why != "changed" }.forEach { Log.w(TAG, "refused: $it") }
             core.settle()
             val clock = answer.refused.any { it.why == "clock" }
-            val stuck = answer.refused.any { it.kind == CONFIG && it.why != "changed" }
-            if (!answer.more && (unsent.size < PAGE || clock) && (stuck || core.unshared() == null)) return
+            val settings = mine != null && body == null || answer.refused.any { it.kind == CONFIG && it.why != "changed" }
+            held.value = Server.stuck(settings, clock, "phone")
+            if (!answer.more && (unsent.size < PAGE || clock) && (settings || core.unshared() == null)) return
         }
     }
 

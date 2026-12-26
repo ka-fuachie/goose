@@ -52,6 +52,8 @@ data class LimitsState(
     /** Names of the other devices that share these limits, or null when nothing is shared, and whether they are up to date. */
     val devices: List<String>? = null,
     val live: Boolean = true,
+    /** The server answers and still did not take something. */
+    val stuck: Boolean = false,
 )
 
 class LimitsActions(
@@ -110,7 +112,7 @@ fun LimitsScreen(state: LimitsState, actions: LimitsActions) = Page {
                 state.devices.isEmpty() -> "No other device yet"
                 else -> "Shared with ${state.devices.together()}"
             },
-            if (state.devices == null) "" else if (state.live) "on" else "offline", actions.devices,
+            if (state.devices == null) "" else if (state.stuck) "not in step" else if (state.live) "on" else "offline", actions.devices,
         )
         Setting("Changes", "What you changed here, and when", state.changes, actions.changes)
         if (state.waiting) Note("Your looser change starts at 04:00.", Modifier.padding(top = 20.dp), 15.sp)
@@ -149,7 +151,7 @@ private fun GroupRow(standing: Standing, onTap: () -> Unit) {
 
 @Composable
 private fun Members(apps: List<String>, closed: Boolean) {
-    if (apps.size > 3 || !closed) return AppStack(apps, 42.dp, ring = Ink.CardEnd, show = 4, closed = closed)
+    if (apps.size > 3 || !closed) return AppStack(apps, 42.dp, ring = Ink.CardEnd, closed = closed)
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         apps.forEach {
             Box {

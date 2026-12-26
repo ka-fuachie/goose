@@ -8,6 +8,7 @@ import dev.kwabena.focus.rules.MINUTE
 import dev.kwabena.focus.rules.Usage
 import dev.kwabena.focus.rules.SECOND
 import dev.kwabena.focus.rules.strictest
+import dev.kwabena.focus.share.Server
 import dev.kwabena.focus.ui.Change
 import dev.kwabena.focus.ui.ChangesScreen
 import dev.kwabena.focus.ui.DeviceLine
@@ -91,7 +92,7 @@ class AppShots {
     private val limitsActions = LimitsActions({}, {}, {}, {}, {}, {}, {}, {})
     @Test fun limits() = shot("limits") { LimitsScreen(LimitsState(listOf(standing), config, false, 2), limitsActions) }
     @Test fun limitsOpen() = shot("limits-open") {
-LimitsScreen(LimitsState(listOf(standing.copy(apps = social + listOf("Tube", "News"), closed = false, line = "open", countdown = null)), config, true, 1), limitsActions)
+LimitsScreen(LimitsState(listOf(standing.copy(apps = social + listOf("Tube", "News"), closed = false, line = "open", countdown = null, waits = true)), config, true, 1), limitsActions)
     }
 
     @Test fun limitsGroups() = shot("limits-groups") {
@@ -170,6 +171,7 @@ LimitsScreen(LimitsState(listOf(standing.copy(apps = social + listOf("Tube", "Ne
     @Test fun devices() = shot("devices") { DevicesScreen(alone, devicesActions) }
     @Test fun devicesAsked() = shot("devices-asked") { DevicesScreen(alone.copy(invited = together.host), devicesActions) }
     @Test fun devicesTogether() = shot("devices-together") { DevicesScreen(together, devicesActions) }
+    @Test fun devicesStuck() = shot("devices-stuck") { DevicesScreen(together.copy(behind = Server.stuck(settings = true, clock = false, "phone")), devicesActions) }
     @Test fun devicesCode() = shot("devices-code") { DevicesScreen(together.copy(devices = together.devices.take(1), link = "https://${together.host}/join#code=K7QM2FXB", code = "K7QM2FXB", codeLeft = "04:41"), devicesActions) }
     @Test fun devicesLeaving() = shot("devices-leaving") {
         DevicesScreen(together.copy(devices = listOf(together.devices[0], together.devices[1].copy(leaving = "Goes at 04:00")), behind = "Offline. What the others used comes in later."), devicesActions)

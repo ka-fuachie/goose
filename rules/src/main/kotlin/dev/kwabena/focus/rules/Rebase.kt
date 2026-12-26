@@ -51,8 +51,13 @@ private fun <T> pick(base: T, mine: T, theirs: T): T = if (mine == base) theirs 
 /** What either of them added is in, and what either of them took out is not. */
 private fun pick(base: Set<String>, mine: Set<String>, theirs: Set<String>): Set<String> = theirs + (mine - base) - (base - mine)
 
-/** What the rules can still look at: from two days back on. This is what devices send each other. */
-fun List<Dated>.recent(now: Long): List<Dated> {
-    val from = now - 48 * HOUR
-    return sortedBy { it.from }.let { all -> all.filterIndexed { index, _ -> index == all.lastIndex || all[index + 1].from > from } }
+/**
+ * What the rules can still look at: how today and yesterday began, what applies now and what is yet to come. This is what devices
+ * send each other. What was only tried on the way is left out, or a day with many changes would be too much to send.
+ */
+fun List<Dated>.recent(now: Long, days: Days): List<Dated> {
+    val all = sortedBy { it.from }
+    val today = days.start(now)
+    val seen = listOf(days.start(today - 1), today, now).map { time -> all.indexOfLast { it.from <= time }.coerceAtLeast(0) }
+    return all.filterIndexed { index, one -> one.from > now || index in seen }
 }

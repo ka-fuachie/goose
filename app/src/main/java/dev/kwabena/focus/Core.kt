@@ -95,9 +95,9 @@ class Core(
     /** The settings, if other devices do not have them yet, and the version they were made from. */
     fun unshared(): Agreed? {
         val now = clock.now()
-        val mine = data.configs.recent(now)
+        val mine = data.configs.recent(now, rules.days(config))
         val agreed = store.agreed
-        return if (data.home == null || store.arrived != null || agreed?.list?.recent(now) == mine) null else Agreed(agreed?.seq ?: 0, mine)
+        return if (data.home == null || store.arrived != null || agreed?.list?.recent(now, rules.days(config)) == mine) null else Agreed(agreed?.seq ?: 0, mine)
     }
 
     /**
@@ -107,11 +107,11 @@ class Core(
     fun settle() {
         val theirs = store.arrived ?: return
         val now = clock.now()
-        val mine = data.configs.recent(now)
+        val mine = data.configs.recent(now, rules.days(config))
         val agreed = store.agreed
         val changed = when {
-            theirs.list.recent(now) == mine -> false
-            agreed != null -> agreed.list.recent(now) != mine
+            theirs.list.recent(now, rules.days(config)) == mine -> false
+            agreed != null -> agreed.list.recent(now, rules.days(config)) != mine
             // Joining. Settings nobody made here have nothing to add.
             else -> data.edits.isNotEmpty() || mine.wanted().groups.any { it.kind != Group.Kind.Open && !it.empty }
         }

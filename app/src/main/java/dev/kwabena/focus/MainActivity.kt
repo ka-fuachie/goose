@@ -281,7 +281,7 @@ class MainActivity : ComponentActivity() {
                 remove = { core.store.removeTask(it.id) },
             ), typing)
             Place.Limits -> LimitsScreen(
-                LimitsState(standings, config, data.configs.wanted() != config, core.rules.passesLeft(config, data.history, now), core.changesNote(data, now), off, data.home?.others?.map { it.name }, link.status.collectAsStateWithLifecycle().value != Link.Status.Offline),
+                LimitsState(standings, config, data.configs.wanted() != config, core.rules.passesLeft(config, data.history, now), core.changesNote(data, now), off, data.home?.others?.map { it.name }, link.status.collectAsStateWithLifecycle().value != Link.Status.Offline, link.stuck.collectAsStateWithLifecycle().value != null),
                 LimitsActions({ place = Place.Today }, { go(Place.Usage) }, ::edit, ::create, { go(Place.Mornings) }, { go(Place.Setup) }, { go(Place.Changes) }, { go(Place.Devices) }),
             )
             Place.Usage -> {
@@ -406,7 +406,7 @@ class MainActivity : ComponentActivity() {
                     )
                 },
                 host = home?.host.orEmpty(),
-                behind = if (home?.old != null) "Update Goose to go on sharing." else if (status == Link.Status.Offline) "Offline. What the others used comes in later." else null,
+                behind = if (home?.old != null) "Update Goose to go on sharing." else if (status == Link.Status.Offline) "Offline. What the others used comes in later." else link.stuck.collectAsStateWithLifecycle().value,
                 invited = invite?.host, busy = busy, problem = problem,
                 link = if (!adding || home == null) null else code?.first?.takeIf { left != null }?.let { Invite.link(home.server, it) }.orEmpty(),
                 code = code?.first.orEmpty(), codeLeft = left?.let(::countdown).orEmpty(),

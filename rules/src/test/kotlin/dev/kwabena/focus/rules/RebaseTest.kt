@@ -9,6 +9,7 @@ import org.junit.Test
 /** Settings that were changed on two devices at once. */
 class RebaseTest {
     private val video = Group("video", "Video", setOf("tube"))
+    private val days = rules.days(config)
     private val base = config.copy(groups = config.groups + video).limited(video, null, 15.min() to 60.min(), null)
     private fun Config.pick(group: String, vararg apps: String) = change(group) { it.copy(apps = apps.toSet()) }
 
@@ -77,8 +78,22 @@ class RebaseTest {
         val old = Dated(at(9, 0, day = 1), config)
         val before = Dated(at(9, 0, day = 15), base)
         val today = Dated(at(9, 0), config)
-        assertEquals(listOf(before, today), listOf(today, old, before).recent(at(10, 0)))
-        assertEquals(listOf(today), listOf(old, before, today).recent(at(10, 0, day = 28)))
-        assertEquals(listOf(old), listOf(old).recent(at(10, 0)))
+        assertEquals(listOf(before, today), listOf(today, old, before).recent(at(10, 0), days))
+        assertEquals(listOf(today), listOf(old, before, today).recent(at(10, 0, day = 28), days))
+        assertEquals(listOf(old), listOf(old).recent(at(10, 0), days))
+    }
+
+    @Test fun `many changes in a day do not make it longer`() {
+        val now = at(20, 0)
+        fun allow(minutes: Int) = base.limited(base.find("video")!!, null, minutes.min() to 60.min(), null)
+        val changes = (0 until 100).fold(listOf(Dated(at(9, 0, day = 20), base))) { all, n -> all.change(allow(20 - n % 9), at(8, 0) + n * MINUTE, at(4, 0, day = 23)) }
+        val sent = changes.recent(now, days)
+        assertTrue("${sent.size}", sent.size <= 4)
+        // The rules look at how the day began, at now and at what is to come, and see the same.
+        for (time in listOf(days.start(now), now, days.next(now))) assertEquals(changes.at(time), sent.at(time))
+        // It stays the same when nothing was changed, also on the next day.
+        assertEquals(sent, sent.recent(now, days))
+        val later = at(10, 0, day = 23)
+        assertEquals(changes.recent(later, days), sent.recent(later, days))
     }
 }

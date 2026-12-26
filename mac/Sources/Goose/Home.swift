@@ -35,7 +35,7 @@ struct HomeView: View {
                 Icon(glyph: [.today: .today, .limits: .lock, .usage: .usage, .devices: .phone, .settings: .gear][place]!, color: on ? Ink.text : Ink.muted)
                 on ? Text(place.rawValue).strong() : Text(place.rawValue).muted(15)
                 Spacer()
-                if place == .settings && (!model.refusing.isEmpty || model.update.waiting) { Circle().fill(Ink.muted).frame(width: 6, height: 6) }
+                if place == .settings && (!model.refusing.isEmpty || model.update.waiting) || place == .devices && model.desk.stuck != nil { Circle().fill(Ink.muted).frame(width: 6, height: 6) }
             }
             .padding(.horizontal, 12).frame(height: 36).background(on ? Ink.raised : .clear, in: RoundedRectangle(cornerRadius: 9))
         }.buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
@@ -93,7 +93,7 @@ struct TodayPage: View {
                             let groups = now.closed + now.open
                             if !groups.isEmpty {
                                 Text("Distractions").strong().padding(.top, 30).padding(.bottom, 12)
-                                VStack(spacing: 18) { ForEach(groups, id: \.id) { one in Button { model.edit(one.id) } label: { GroupLine(standing: one, wide: 84) }.buttonStyle(Press()) } }
+                                VStack(spacing: 18) { ForEach(groups, id: \.id) { one in Button { model.edit(one.id) } label: { GroupLine(standing: one, wide: 98) }.buttonStyle(Press()) } }
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }.scrollIndicators(.never)
@@ -330,7 +330,7 @@ struct DevicesPage: View {
     private func together(_ devices: [DeviceLine]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Devices").headline(44)
-            Text(model.face.tooOld() != nil ? "Update Goose to go on sharing." : model.wire?.online ?? true ? "They share their limits" : "Offline. What the others used comes in later.").muted(15).padding(.top, 6).padding(.bottom, 20)
+            Text(model.face.tooOld() != nil ? "Update Goose to go on sharing." : !(model.wire?.online ?? true) ? "Offline. What the others used comes in later." : model.desk.stuck ?? "They share their limits").muted(15).padding(.top, 6).padding(.bottom, 20)
             ForEach(devices, id: \.id) { device in
                 Rule()
                 HStack(spacing: 16) {
