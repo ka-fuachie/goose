@@ -7,6 +7,9 @@ on:
       parts:
         description: "Only these parts: visits focus groups rest sites window split restart screens update share. With demo-join, demo-update, demo-share and so on, also record that"
         default: ""
+      steps:
+        description: "What else to do, with what is in scripts/phone.sh and scripts/hands.sh"
+        default: ""
 
 permissions:
   contents: write
@@ -15,6 +18,9 @@ jobs:
   phone:
     runs-on: ubuntu-latest
     timeout-minutes: 28
+    env:
+      # The install file, and a version to update to, only when something looks at them.
+      ALL: ${{ inputs.parts == '' || contains(inputs.parts, 'update') || contains(inputs.parts, 'screens') }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -31,7 +37,10 @@ jobs:
           cache-dependency-path: server/package-lock.json
       - run: npm ci
         working-directory: server
+      - run: VERSION=0.4.8 ./gradlew :app:assembleDebug
+        if: env.ALL != 'true'
       - name: Two versions, to go from one to the other
+        if: env.ALL == 'true'
         run: |
           mkdir -p build/news
           VERSION=0.4.9 ./gradlew :app:assembleDebug
@@ -39,6 +48,7 @@ jobs:
           echo '{"phone":[{"version":"0.4.9","news":[{"fix":true,"text":"Scrolling the app list no longer jumps back"},{"fix":false,"text":"Say when there is a newer version"}]}]}' > build/news/goose.json
           VERSION=0.4.8 ./gradlew :app:assembleDebug :app:assembleRelease
       - name: Name, version and icon of the install file
+        if: env.ALL == 'true'
         run: $(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/aapt2 dump badging app/build/outputs/apk/release/app-release.apk | grep -vE "density|^supports|^locales|^densities"
       - name: Make room for the emulator and let it use the processor directly
         run: |
@@ -46,6 +56,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Sign it like a release
+        if: env.ALL == 'true'
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
           SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
@@ -58,6 +69,7 @@ jobs:
           fi
           scripts/sign.sh app/build/outputs/apk/release/app-release.apk goose.apk
       - name: Get the last release, to check that this one updates it
+        if: env.ALL == 'true'
         run: gh release download --pattern goose.apk --output old.apk
         env:
           GH_TOKEN: ${{ github.token }}
@@ -67,6 +79,8 @@ jobs:
           NEW: goose.apk
           NEWS: ${{ github.workspace }}/build/news
           FORGED: app/build/outputs/apk/release/app-release.apk
+          PARTS: ${{ inputs.parts }}
+          STEPS: ${{ inputs.steps }}
         with:
           # Android 13, the same as a Galaxy Note 20.
           api-level: 33
@@ -79,9 +93,11 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            adb install -r app/build/outputs/apk/release/app-release.apk
+            [ "$ALL" != true ] || adb install -r app/build/outputs/apk/release/app-release.apk
             adb install -r app/build/outputs/apk/debug/app-debug.apk
-            PARTS="${{ inputs.parts }}" scripts/emulator.sh
+            scripts/emulator.sh
       - name: Save the screenshots to the screens branch
         if: always()
-        run: scripts/screens.sh build/phone phone
+        run: scripts/screens.sh build/phone "${PARTS:+try-}phone"
+        env:
+          PARTS: ${{ inputs.parts }}

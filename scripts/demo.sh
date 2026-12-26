@@ -3,52 +3,30 @@
 # Each part runs twice: once to find where everything is, and once in front of the recorder.
 set -u
 
-CODE=dev.kwabena.focus
-APP=$CODE.debug
-OUT=${OUT:-build/phone}
-WEB=com.android.chrome
+. "$(dirname "$0")/hands.sh"
 SITE=news.ycombinator.com
 PLACES=$(mktemp -d)
 FINDING=
 PART=
 STEP=0
-mkdir -p "$OUT"
 
-sh_() { adb shell "$@" 2>/dev/null | tr -d '\r'; }
 ask() { sh_ am broadcast -n $APP/$CODE.Remote "$@"; }
 shot() { [ -n "$FINDING" ] || adb exec-out screencap -p > "$OUT/$1.png"; }
-type_() { sh_ input text "$1"; sleep 1.5; }
-key() { sh_ input keyevent "$1"; sleep "${2:-1}"; }
-open_() { sh_ monkey -p "$1" -c android.intent.category.LAUNCHER 1 >/dev/null; }
-go() { sh_ am start -a android.intent.action.VIEW -d "$1" -p $WEB >/dev/null; }
-record() { adb shell screenrecord --bit-rate 6000000 --time-limit "$2" "/sdcard/$1.mp4" & RECORDING=$!; sleep 1.5; }
-save() { sh_ pkill -INT screenrecord; wait "$RECORDING"; sleep 1; adb pull -q "/sdcard/$1.mp4" "$OUT/$1.mp4" >/dev/null; }
 
 # Taps what is called $1, or the text box for @. Looking pauses the accessibility service, so it is not done while recording.
 press() {
   # By number, because the same words can be in another place later.
-  STEP=$((STEP + 1)); local place="$PLACES/$PART-$STEP"
+  STEP=$((STEP + 1)); local spot="$PLACES/$PART-$STEP"
   if [ -n "$FINDING" ]; then
     for _ in 1 2 3; do
-      sh_ uiautomator dump /sdcard/view.xml >/dev/null
-      adb exec-out cat /sdcard/view.xml | python3 -c '
-import re, sys, xml.etree.ElementTree as tree
-want = sys.argv[1]
-nodes = list(tree.fromstring(sys.stdin.read()).iter("node"))
-found = [n for n in nodes if want == "@" and "EditText" in n.get("class")] + [n for n in nodes if n.get("content-desc") == want] + [n for n in nodes if n.get("text") == want and "EditText" not in n.get("class")]
-if found:
-    a, b, c, d = map(int, re.findall(r"\d+", found[0].get("bounds")))
-    print((a + c) // 2, (b + d) // 2)
-else:
-    print("on screen:", [n.get("content-desc") or n.get("text") for n in nodes if n.get("content-desc") or n.get("text")], file=sys.stderr)
-' "$1" > "$place"
-      [ -s "$place" ] && break
+      place "$1" > "$spot"
+      [ -s "$spot" ] && break
       sleep 3
     done
     # Going on would only press the wrong things.
-    [ -s "$place" ] || { echo "cannot find $1"; adb exec-out screencap -p > "$OUT/lost-$PART.png"; exit 1; }
+    [ -s "$spot" ] || { echo "cannot find $1"; adb exec-out screencap -p > "$OUT/lost-$PART.png"; exit 1; }
   fi
-  sh_ input tap $(cat "$place"); sleep "${2:-1.5}"
+  sh_ input tap $(cat "$spot"); sleep "${2:-1.5}"
 }
 
 service() {

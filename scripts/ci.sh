@@ -2,10 +2,12 @@
 # Has GitHub build and check a commit, for a computer that has no Android or Mac to do it with. Needs gh and jq.
 #   scripts/ci.sh push <branch>                    puts HEAD on a branch like fix/picker-scroll, over what was there
 #   scripts/ci.sh start <workflow> <branch> [input=value...]    starts build, mac, phone or server, and says the number of the run
+#       parts="limits sites"    only these parts of the check on the Mac or the phone, or "none"
+#       steps=@steps.sh         what else to do there. Both, and what can be used in it, are in .claude/skills/verify-goose
 #   scripts/ci.sh merge <branch> <title> <file>    makes a pull request with the text in the file, and merges it as it is
 #   scripts/ci.sh wait <run> [seconds]             waits until it is done, 540 by default. 0 passed, 1 failed, 2 not done yet
 #   scripts/ci.sh errors <run>                     what went wrong, and what the checks said
-#   scripts/ci.sh pictures <build|mac|phone> <folder>    the latest pictures and recordings
+#   scripts/ci.sh pictures <build|mac|phone> <folder>    the latest pictures and recordings, and of what. After only some parts it is try-mac or try-phone
 set -uo pipefail
 REPO=${REPO:-repos/ka-fuachie/goose}
 api() { timeout 40 gh api "$@"; }
@@ -21,7 +23,10 @@ push() {
 
 start() {
   local workflow=$1 branch=$2 inputs=() before run; shift 2
-  for one in "$@"; do inputs+=(-f "inputs[${one%%=*}]=${one#*=}"); done
+  for one in "$@"; do
+    case ${one#*=} in @*) [ -s "${one#*=@}" ] || { echo "There is nothing in ${one#*=@}" >&2; exit 1; }; one="${one%%=*}=$(cat "${one#*=@}")" ;; esac
+    inputs+=(-f "inputs[${one%%=*}]=${one#*=}")
+  done
   local newest="$REPO/actions/workflows/$workflow.yml/runs?per_page=1&event=workflow_dispatch"
   before=$(api "$newest" --jq '.workflow_runs[0].id // 0')
   api -X POST "$REPO/actions/workflows/$workflow.yml/dispatches" -f ref="$branch" ${inputs[@]+"${inputs[@]}"} || exit 1
@@ -80,11 +85,11 @@ errors() {
 
 pictures() {
   mkdir -p "$2"
-  git fetch -q --depth 1 origin screens && git archive FETCH_HEAD "$1" | tar -x -C "$2" && ls "$2/$1"
+  git fetch -q --depth 1 origin screens && git archive FETCH_HEAD "$1" | tar -x -C "$2" && ls "$2/$1" && cat "$2/$1/from.txt"
 }
 
 case ${1:-} in
   push|merge|start|errors|pictures) "$@" ;;
   wait) shift; wait_ "$@" ;;
-  *) sed -n '2,9s/^# \{0,1\}//p' "$0"; exit 1 ;;
+  *) sed -n '2,11s/^# \{0,1\}//p' "$0"; exit 1 ;;
 esac
