@@ -139,6 +139,26 @@ open_ $ONE; sleep 3
 check "what is left out stays open" 'in_app $ONE'
 open_ com.android.settings; sleep 3
 check "so does Settings" 'in_app com.android.settings'
+# An app that Android leaves out of the app drawer, like Digital Wellbeing on a Samsung. It is not in the picker, so nothing may close it.
+# Other apps only see a system app like that, or one that is installed as if it were.
+BARE=dev.kwabena.bare
+bare() {
+  local tools; tools=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1); local at; at=$(mktemp -d)
+  cat > "$at/AndroidManifest.xml" <<X
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="$BARE" android:versionCode="1">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="33"/>
+  <application android:hasCode="false" android:label="No icon"><activity android:name="android.app.Activity" android:exported="true">
+    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.INFO"/></intent-filter>
+  </activity></application>
+</manifest>
+X
+  "$tools/aapt2" link -o "$at/bare.apk" --manifest "$at/AndroidManifest.xml" -I "$(ls -d "$ANDROID_HOME"/platforms/android-* | tail -1)/android.jar" &&
+    "$tools/apksigner" sign --ks app/debug.keystore --ks-pass pass:android "$at/bare.apk" && adb install -r --force-queryable "$at/bare.apk" >/dev/null
+}
+check "there is an app without an icon" 'bare && sh_ pm list packages | grep -qx "package:$BARE"'
+sh_ am start -n $BARE/android.app.Activity >/dev/null; sleep 4; shot rest-no-icon
+check "it is left alone" 'in_app $BARE && ! state $BARE | grep -q "$BARE=" '
+adb uninstall $BARE >/dev/null
 open_ $TWO; until_ blocked 8
 adb emu gsm call 5551234 >/dev/null; sleep 6; shot call
 adb emu gsm accept 5551234 >/dev/null; sleep 5; shot call-answered
