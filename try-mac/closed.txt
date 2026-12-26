@@ -1,0 +1,6 @@
+2026-12-26T05:14:37Z mac:com.apple.TextEdit 8 s after the notice, longest without looking 1 s
+2026-12-26T05:14:40Z mac:com.apple.TextEdit without a notice, longest without looking 1 s
+2026-12-26T05:15:37Z site:example.com 8 s after the notice, longest without looking 1 s
+2026-12-26T05:15:40Z site:example.com without a notice, longest without looking 1 s
+2026-12-26T05:17:16Z mac:com.apple.TextEdit 8 s after the notice, longest without looking 1 s
+2026-12-26T05:18:05Z site:example.com 8 s after the notice, longest without looking 3 s

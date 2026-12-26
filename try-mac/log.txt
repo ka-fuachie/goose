@@ -1,0 +1,41 @@
+1798262058.884849 pages ready
+1798262064.411998 seen ["mac:com.microsoft.edgemac"]
+1798262064.534107 at about:blank
+1798262069.4420838 seen ["mac:com.apple.TextEdit"]
+1798262069.4487991 warn mac:com.apple.TextEdit
+1798262077.567785 block mac:com.apple.TextEdit
+1798262077.796032 seen []
+1798262080.211206 seen ["mac:com.apple.TextEdit"]
+1798262080.2121 block mac:com.apple.TextEdit
+1798262080.337616 seen []
+1798262080.33914 seen ["mac:com.microsoft.edgemac"]
+1798262129.183533 at https://example.com/
+1798262129.1839151 seen ["site:example.com"]
+1798262129.184424 warn site:example.com
+1798262137.206986 turn away site:example.com
+1798262137.7676501 at http://127.0.0.1:46673/4df92aa9a7874c14915d15e2f47ff647/site%3Aexample%2Ecom/example.com
+1798262137.767877 seen ["mac:com.microsoft.edgemac"]
+1798262140.885087 at https://example.com/again
+1798262140.885312 seen ["site:example.com"]
+1798262140.8861861 turn away site:example.com
+1798262141.964149 at https://example.org/
+1798262141.964638 seen ["mac:com.microsoft.edgemac"]
+1798262224.833404 at https://example.org/slow
+1798262227.871753 browser: -1712 Microsoft Edge got an error: AppleEvent timed out.
+1798262228.1485581 seen []
+1798262228.201796 seen ["mac:com.apple.TextEdit"]
+1798262228.20259 warn mac:com.apple.TextEdit
+1798262230.193857 browser: -1712 Microsoft Edge got an error: AppleEvent timed out.
+1798262232.74614 browser: -1712 Microsoft Edge got an error: AppleEvent timed out.
+1798262234.8029618 browser: -1712 Microsoft Edge got an error: AppleEvent timed out.
+1798262236.240618 block mac:com.apple.TextEdit
+1798262236.376449 seen []
+1798262236.855037 browser: -1712 Microsoft Edge got an error: AppleEvent timed out.
+1798262276.618898 seen ["mac:com.microsoft.edgemac"]
+1798262277.115555 at https://example.com/slow
+1798262277.1158671 seen ["site:example.com"]
+1798262277.1170201 warn site:example.com
+1798262285.142099 turn away site:example.com
+1798262287.610323 at http://127.0.0.1:46673/4df92aa9a7874c14915d15e2f47ff647/site%3Aexample%2Ecom/example.com
+1798262287.610611 seen ["mac:com.microsoft.edgemac"]
+1798262288.567385 at https://example.org/

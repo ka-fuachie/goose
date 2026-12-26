@@ -1,0 +1,16 @@
+
+ ⛅️ wrangler 4.177.0
+────────────────────
+Your Worker has access to the following bindings:
+Binding                      Resource                  Mode
+env.HOME (Home)              Durable Object            local
+env.KEY ("(hidden)")         Environment Variable      local
+env.OLDEST ("(hidden)")      Environment Variable      local
+
+⎔ Starting local server...
+[wrangler:info] Ready on http://127.0.0.1:8787
+[wrangler:info] GET /live 426 Upgrade Required (196ms)
+[wrangler:info] POST /sync 426 Upgrade Required (195ms)
+[wrangler:info] GET / 200 OK (4ms)
+[wrangler:info] POST /sync 426 Upgrade Required (6ms)
+[wrangler:info] POST /sync 426 Upgrade Required (5ms)

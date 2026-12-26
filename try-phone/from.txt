@@ -1,0 +1,1 @@
+run 51903956502, commit 7f4d3a1 :white_check_mark: (phone): check an app that is not in the app drawer

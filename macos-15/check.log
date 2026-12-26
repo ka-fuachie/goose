@@ -1,0 +1,259 @@
++ 0 allow mine kTCCServiceAppleEvents dev.kwabena.goose 0 com.microsoft.edgemac
++ 0 mine 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAppleEvents'\'', '\''dev.kwabena.goose'\'', 0, 2, 3, 1, 0, '\''com.microsoft.edgemac'\'', 0)'
++ 0 sqlite3 '/Users/runner/Library/Application Support/com.apple.TCC/TCC.db' 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAppleEvents'\'', '\''dev.kwabena.goose'\'', 0, 2, 3, 1, 0, '\''com.microsoft.edgemac'\'', 0)'
++ 0 for who in /bin/bash /usr/bin/osascript
++ 0 allow mine kTCCServiceAppleEvents /bin/bash 1 com.microsoft.edgemac
++ 0 mine 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAppleEvents'\'', '\''/bin/bash'\'', 1, 2, 3, 1, 0, '\''com.microsoft.edgemac'\'', 0)'
++ 0 sqlite3 '/Users/runner/Library/Application Support/com.apple.TCC/TCC.db' 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAppleEvents'\'', '\''/bin/bash'\'', 1, 2, 3, 1, 0, '\''com.microsoft.edgemac'\'', 0)'
++ 0 allow mine kTCCServiceAppleEvents /bin/bash 1 com.apple.systemevents
++ 0 mine 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAppleEvents'\'', '\''/bin/bash'\'', 1, 2, 3, 1, 0, '\''com.apple.systemevents'\'', 0)'
++ 0 sqlite3 '/Users/runner/Library/Application Support/com.apple.TCC/TCC.db' 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAppleEvents'\'', '\''/bin/bash'\'', 1, 2, 3, 1, 0, '\''com.apple.systemevents'\'', 0)'
++ 0 allow all kTCCServiceAccessibility /bin/bash 1
++ 0 all 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAccessibility'\'', '\''/bin/bash'\'', 1, 2, 3, 1, 0, '\''UNUSED'\'', 0)'
++ 0 sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAccessibility'\'', '\''/bin/bash'\'', 1, 2, 3, 1, 0, '\''UNUSED'\'', 0)'
++ 0 allow all kTCCServiceScreenCapture /bin/bash 1
++ 0 all 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceScreenCapture'\'', '\''/bin/bash'\'', 1, 2, 3, 1, 0, '\''UNUSED'\'', 0)'
++ 0 sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceScreenCapture'\'', '\''/bin/bash'\'', 1, 2, 3, 1, 0, '\''UNUSED'\'', 0)'
++ 0 for who in /bin/bash /usr/bin/osascript
++ 0 allow mine kTCCServiceAppleEvents /usr/bin/osascript 1 com.microsoft.edgemac
++ 0 mine 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAppleEvents'\'', '\''/usr/bin/osascript'\'', 1, 2, 3, 1, 0, '\''com.microsoft.edgemac'\'', 0)'
++ 0 sqlite3 '/Users/runner/Library/Application Support/com.apple.TCC/TCC.db' 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAppleEvents'\'', '\''/usr/bin/osascript'\'', 1, 2, 3, 1, 0, '\''com.microsoft.edgemac'\'', 0)'
++ 0 allow mine kTCCServiceAppleEvents /usr/bin/osascript 1 com.apple.systemevents
++ 0 mine 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAppleEvents'\'', '\''/usr/bin/osascript'\'', 1, 2, 3, 1, 0, '\''com.apple.systemevents'\'', 0)'
++ 0 sqlite3 '/Users/runner/Library/Application Support/com.apple.TCC/TCC.db' 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAppleEvents'\'', '\''/usr/bin/osascript'\'', 1, 2, 3, 1, 0, '\''com.apple.systemevents'\'', 0)'
++ 0 allow all kTCCServiceAccessibility /usr/bin/osascript 1
++ 0 all 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAccessibility'\'', '\''/usr/bin/osascript'\'', 1, 2, 3, 1, 0, '\''UNUSED'\'', 0)'
++ 0 sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAccessibility'\'', '\''/usr/bin/osascript'\'', 1, 2, 3, 1, 0, '\''UNUSED'\'', 0)'
++ 0 allow all kTCCServiceScreenCapture /usr/bin/osascript 1
++ 0 all 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceScreenCapture'\'', '\''/usr/bin/osascript'\'', 1, 2, 3, 1, 0, '\''UNUSED'\'', 0)'
++ 0 sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceScreenCapture'\'', '\''/usr/bin/osascript'\'', 1, 2, 3, 1, 0, '\''UNUSED'\'', 0)'
++ 0 sudo killall tccd
++ 0 killall tccd
+++ 0 settings
+++ 0 cat
+++ 0 tr -d '\n'
++ 0 sqlite3 /tmp/goose-check/goose.db 'CREATE TABLE kept (name TEXT PRIMARY KEY, at INTEGER NOT NULL, value TEXT NOT NULL) WITHOUT ROWID; INSERT INTO kept VALUES ('\''note settings'\'', 0, '\''{"list":[{"from":0,"config":{"groups":[{"id":"social","name":"Social","apps":["mac:com.apple.TextEdit","site:example.com"]}],"limits":[{"id":"social-visit","counts":"social","closes":"social","allow":8000,"away":10000},{"id":"social-day","counts":"social","closes":"social","allow":2700000}],"gate":{"on":false,"closes":[],"focus":600000,"early":7200000},"passes":{"perWeek":2,"length":8000},"focusCloses":["social"],"focusLength":60000,"dayStartHour":4}}]}'\''); INSERT INTO kept VALUES ('\''task t1'\'', 0, '\''{"at":1,"body":{"title":"LeetCode, one easy problem","next":"Try problem 167 without hints","minutes":10,"goal":null,"place":1,"done":null}}'\'')'
++ 0 defaults write dev.kwabena.goose.test met -bool true
++ 0 echo hello
++ 0 open -g -b com.apple.TextEdit /tmp/note.txt
++ 2 sleep 3
++ 5 osascript -e 'tell application "System Events" to set visible of (first process whose bundle identifier is "com.apple.TextEdit") to false'
++ 5 perl -e 'alarm 8; exec @ARGV' /usr/bin/osascript -e 'tell application "System Events" to set visible of (first process whose bundle identifier is "com.apple.TextEdit") to false'
++ 6 xattr -dr com.apple.quarantine '/Applications/Microsoft Edge.app'
++ 7 sleep 9
++ 7 open -g -b com.microsoft.edgemac --args --no-first-run --no-default-browser-check about:blank
++ 16 FILM=5766
++ 16 screencapture -x -v -V 110 /Users/runner/work/goose/goose/mac/build/check/check.mov
++ 16 sleep 1
++ 18 goose
++ 18 open -n --env GOOSE_DATA=/tmp/goose-check --env GOOSE_LOG=1 --stderr /tmp/goose-check.log /Users/runner/work/goose/goose/mac/build/Goose.app
++ 18 until_ 15 said 'pages ready'
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
++ 19 return 0
++ 19 ok 'starts and serves its page'
++ 19 echo 'ok   starts and serves its page'
++ 19 sleep 1
++ 20 mark
+++ 20 wc -l
++ 20 FROM=4
++ 20 open -b com.apple.TextEdit
++ 20 until_ 5 said 'seen.*com.apple.TextEdit'
++ 20 return 0
++ 20 ok 'sees an app'
++ 20 echo 'ok   sees an app'
++ 20 until_ 6 said 'warn mac:com.apple.TextEdit'
++ 20 return 0
++ 20 ok 'says it closes soon'
++ 20 echo 'ok   says it closes soon'
++ 20 picture warning
++ 20 screencapture -x /Users/runner/work/goose/goose/mac/build/check/warning.png
++ 21 until_ 14 said 'block mac:com.apple.TextEdit'
++ 29 return 0
++ 29 ok 'closes an app'
++ 29 echo 'ok   closes an app'
++ 29 sleep 1.5
++ 30 hidden com.apple.TextEdit
+++ 30 osascript -e 'tell application "System Events" to get visible of (first process whose bundle identifier is "com.apple.TextEdit")'
+++ 30 perl -e 'alarm 8; exec @ARGV' /usr/bin/osascript -e 'tell application "System Events" to get visible of (first process whose bundle identifier is "com.apple.TextEdit")'
++ 30 '[' false = false ']'
++ 30 ok 'the app is out of sight'
++ 30 echo 'ok   the app is out of sight'
++ 30 picture wall
++ 30 screencapture -x /Users/runner/work/goose/goose/mac/build/check/wall.png
++ 31 mark
+++ 31 wc -l
++ 31 FROM=9
++ 31 open -b com.apple.TextEdit
++ 31 until_ 5 said 'block mac:com.apple.TextEdit'
++ 31 return 0
++ 31 ok 'closes it again'
++ 31 echo 'ok   closes it again'
++ 31 sleep 13
++ 44 mark
+++ 44 wc -l
++ 44 FROM=12
++ 44 picture wall-open
++ 44 screencapture -x /Users/runner/work/goose/goose/mac/build/check/wall-open.png
++ 45 go https://example.com/
++ 45 open -b com.microsoft.edgemac https://example.com/
++ 45 until_ 8 said 'seen.*site:example.com'
++ 49 return 0
++ 49 ok 'sees a website'
++ 49 echo 'ok   sees a website'
++ 49 until_ 16 said 'turn away site:example.com'
++ 54 return 0
++ 54 ok 'closes a website'
++ 54 echo 'ok   closes a website'
++ 54 until_ 6 said 'at http://127.0.0.1:46673'
++ 55 return 0
++ 55 ok 'the browser shows the page'
++ 55 echo 'ok   the browser shows the page'
++ 55 sleep 2
++ 57 picture page
++ 57 screencapture -x /Users/runner/work/goose/goose/mac/build/check/page.png
++ 58 mark
+++ 58 wc -l
++ 58 FROM=18
++ 58 go https://example.com/again
++ 58 open -b com.microsoft.edgemac https://example.com/again
++ 58 until_ 6 said 'turn away'
++ 58 return 0
++ 58 ok 'closes it again'
++ 58 echo 'ok   closes it again'
++ 58 mark
+++ 58 wc -l
++ 58 FROM=21
++ 58 go https://example.org/
++ 58 open -b com.microsoft.edgemac https://example.org/
++ 59 until_ 5 said 'at https://example.org'
++ 59 return 0
++ 59 sleep 3
++ 62 said 'turn away'
++ 62 tail -n +21 /tmp/goose-check.log
++ 62 grep -q 'turn away'
++ 62 ok 'other sites stay open'
++ 62 echo 'ok   other sites stay open'
++ 62 picture other
++ 62 screencapture -x /Users/runner/work/goose/goose/mac/build/check/other.png
++ 63 KEY='a key that is only for tests, and long enough'
++ 63 cd server
++ 63 npm ci --silent
++ 81 scripts/local.sh start
++ 86 phone join http://127.0.0.1:8787 'a key that is only for tests, and long enough'
++ 86 KIND=phone
++ 86 node scripts/mac.mjs join http://127.0.0.1:8787 'a key that is only for tests, and long enough'
++ 86 open -a /Users/runner/work/goose/goose/mac/build/Goose.app 'goose://join?server=http%3A%2F%2F127.0.0.1%3A8787&key=a%20key%20that%20is%20only%20for%20tests,%20and%20long%20enough'
++ 87 sleep 3
++ 90 picture join
++ 90 screencapture -x /Users/runner/work/goose/goose/mac/build/check/join.png
++ 90 press Share
++ 90 /usr/bin/swift - Share
++ 105 until_ 15 said joined
++ 106 return 0
++ 106 ok joins
++ 106 echo 'ok   joins'
++ 106 sleep 3
++ 109 picture devices
++ 109 screencapture -x /Users/runner/work/goose/goose/mac/build/check/devices.png
++ 109 sleep 8
++ 117 mark
+++ 117 wc -l
++ 117 FROM=25
++ 117 phone use mac:com.apple.TextEdit 8
++ 117 KIND=phone
++ 117 node scripts/mac.mjs use mac:com.apple.TextEdit 8
++ 117 open -b com.apple.TextEdit
++ 118 until_ 8 said 'block mac:com.apple.TextEdit'
++ 118 return 0
++ 118 ok 'time on the phone closes it here'
++ 118 echo 'ok   time on the phone closes it here'
++ 118 picture wall-phone
++ 118 screencapture -x /Users/runner/work/goose/goose/mac/build/check/wall-phone.png
++ 118 sleep 12
++ 130 open -b com.apple.TextEdit
++ 130 sleep 3
++ 133 mark
+++ 133 wc -l
++ 133 FROM=30
++ 133 phone focus start
++ 133 KIND=phone
++ 133 node scripts/mac.mjs focus start
++ 133 until_ 6 said 'block mac:com.apple.TextEdit'
++ 135 return 0
++ 135 ok 'focus on the phone closes it here'
++ 135 echo 'ok   focus on the phone closes it here'
++ 135 sleep 1
++ 136 picture wall-focus
++ 136 screencapture -x /Users/runner/work/goose/goose/mac/build/check/wall-focus.png
++ 136 phone focus stop
++ 136 KIND=phone
++ 136 node scripts/mac.mjs focus stop
+++ 137 phone saw mac:com.apple.TextEdit
+++ 137 KIND=phone
+++ 137 node scripts/mac.mjs saw mac:com.apple.TextEdit
++ 137 seconds=13
++ 137 '[' 13 -ge 8 ']'
++ 137 ok 'the phone hears what was used here (13 s)'
++ 137 echo 'ok   the phone hears what was used here (13 s)'
++ 137 cp /tmp/goose-server.log /Users/runner/work/goose/goose/mac/build/check/server.log
++ 137 scripts/local.sh stop
+++ 137 pgrep -f /Users/runner/work/goose/goose/mac/build/Goose.app/Contents/MacOS/Goose
++ 137 PID=5776
++ 137 go https://example.org/quiet
++ 137 open -b com.microsoft.edgemac https://example.org/quiet
++ 137 sleep 6
+++ 143 busy
+++ 143 awk -F: '{print $1 * 60 + $2}'
+++ 143 ps -o time= -p 5776
++ 143 was=3.14
++ 143 sleep 30
+++ 173 bc -l
+++ 173 cut -c1-5
++++ 173 busy
++++ 173 ps -o time= -p 5776
++++ 173 awk -F: '{print $1 * 60 + $2}'
+++ 173 echo '(3.39 - 3.14) / 30 * 100'
++ 173 echo 'uses .8333% of a processor at rest'
++ 173 ps -o rss=,time=,%cpu= -p 5776
++ 173 awk '{print "uses " $1/1024 " MB, " $2 " of processor time"}'
++ 173 footprint 5776
++ 173 grep -i footprint
++ 173 head -2
++ 173 kill 5776
++ 173 wait 5766
++ 173 cat /tmp/goose-check.log
++ 173 avconvert -s /Users/runner/work/goose/goose/mac/build/check/check.mov -o /Users/runner/work/goose/goose/mac/build/check/check.mp4 -p Preset1920x1080
++ 175 rm /Users/runner/work/goose/goose/mac/build/check/check.mov
++ 175 AGENT=/Users/runner/Library/LaunchAgents/dev.kwabena.goose.plist
++ 175 ditto /Users/runner/work/goose/goose/mac/build/Goose.app /Applications/Goose.app
++ 175 open /Applications/Goose.app
++ 176 sleep 6
++ 182 one
+++ 182 pgrep -f /Applications/Goose.app/Contents/MacOS/Goose
+++ 182 wc -l
++ 182 '[' '       1' -eq 1 ']'
++ 182 grep -q 'state = running'
+++ 182 id -u
++ 182 launchctl print gui/501/dev.kwabena.goose
++ 182 ok 'macOS keeps it running'
++ 182 echo 'ok   macOS keeps it running'
++ 182 picture first-run
++ 182 screencapture -x /Users/runner/work/goose/goose/mac/build/check/first-run.png
++ 182 pkill -9 -f /Applications/Goose.app/Contents/MacOS/Goose
++ 182 sleep 1
++ 183 until_ 20 one
++ 186 return 0
++ 186 ok 'comes back after it was stopped'
++ 186 echo 'ok   comes back after it was stopped'
+++ 186 id -u
++ 186 launchctl bootout gui/501/dev.kwabena.goose
++ 186 sleep 1
++ 187 one
+++ 187 wc -l
+++ 187 pgrep -f /Applications/Goose.app/Contents/MacOS/Goose
++ 187 '[' '       0' -eq 1 ']'
++ 187 ok 'can be taken away'
++ 187 echo 'ok   can be taken away'
++ 187 rm -rf /Users/runner/Library/LaunchAgents/dev.kwabena.goose.plist /Applications/Goose.app
++ 187 '[' 0 = 0 ']'
++ 187 exit 0

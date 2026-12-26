@@ -1,0 +1,1 @@
+run 51902176621, commit 4d47426 :bug: (mac): see and close apps while a browser is slow to answer

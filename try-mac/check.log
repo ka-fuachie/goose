@@ -1,0 +1,291 @@
++ 0 allow mine kTCCServiceAppleEvents dev.kwabena.goose 0 com.microsoft.edgemac
++ 0 mine 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAppleEvents'\'', '\''dev.kwabena.goose'\'', 0, 2, 3, 1, 0, '\''com.microsoft.edgemac'\'', 0)'
++ 0 sqlite3 '/Users/runner/Library/Application Support/com.apple.TCC/TCC.db' 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAppleEvents'\'', '\''dev.kwabena.goose'\'', 0, 2, 3, 1, 0, '\''com.microsoft.edgemac'\'', 0)'
+Error: unable to open database "/Users/runner/Library/Application Support/com.apple.TCC/TCC.db": unable to open database file
++ 1 for who in /bin/bash /usr/bin/osascript
++ 1 allow mine kTCCServiceAppleEvents /bin/bash 1 com.microsoft.edgemac
++ 1 mine 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAppleEvents'\'', '\''/bin/bash'\'', 1, 2, 3, 1, 0, '\''com.microsoft.edgemac'\'', 0)'
++ 1 sqlite3 '/Users/runner/Library/Application Support/com.apple.TCC/TCC.db' 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAppleEvents'\'', '\''/bin/bash'\'', 1, 2, 3, 1, 0, '\''com.microsoft.edgemac'\'', 0)'
+Error: unable to open database "/Users/runner/Library/Application Support/com.apple.TCC/TCC.db": unable to open database file
++ 1 allow mine kTCCServiceAppleEvents /bin/bash 1 com.apple.systemevents
++ 1 mine 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAppleEvents'\'', '\''/bin/bash'\'', 1, 2, 3, 1, 0, '\''com.apple.systemevents'\'', 0)'
++ 1 sqlite3 '/Users/runner/Library/Application Support/com.apple.TCC/TCC.db' 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAppleEvents'\'', '\''/bin/bash'\'', 1, 2, 3, 1, 0, '\''com.apple.systemevents'\'', 0)'
+Error: unable to open database "/Users/runner/Library/Application Support/com.apple.TCC/TCC.db": unable to open database file
++ 1 allow all kTCCServiceAccessibility /bin/bash 1
++ 1 all 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAccessibility'\'', '\''/bin/bash'\'', 1, 2, 3, 1, 0, '\''UNUSED'\'', 0)'
++ 1 sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAccessibility'\'', '\''/bin/bash'\'', 1, 2, 3, 1, 0, '\''UNUSED'\'', 0)'
++ 1 allow all kTCCServiceScreenCapture /bin/bash 1
++ 1 all 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceScreenCapture'\'', '\''/bin/bash'\'', 1, 2, 3, 1, 0, '\''UNUSED'\'', 0)'
++ 1 sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceScreenCapture'\'', '\''/bin/bash'\'', 1, 2, 3, 1, 0, '\''UNUSED'\'', 0)'
++ 1 for who in /bin/bash /usr/bin/osascript
++ 1 allow mine kTCCServiceAppleEvents /usr/bin/osascript 1 com.microsoft.edgemac
++ 1 mine 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAppleEvents'\'', '\''/usr/bin/osascript'\'', 1, 2, 3, 1, 0, '\''com.microsoft.edgemac'\'', 0)'
++ 1 sqlite3 '/Users/runner/Library/Application Support/com.apple.TCC/TCC.db' 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAppleEvents'\'', '\''/usr/bin/osascript'\'', 1, 2, 3, 1, 0, '\''com.microsoft.edgemac'\'', 0)'
+Error: unable to open database "/Users/runner/Library/Application Support/com.apple.TCC/TCC.db": unable to open database file
++ 1 allow mine kTCCServiceAppleEvents /usr/bin/osascript 1 com.apple.systemevents
++ 1 mine 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAppleEvents'\'', '\''/usr/bin/osascript'\'', 1, 2, 3, 1, 0, '\''com.apple.systemevents'\'', 0)'
++ 1 sqlite3 '/Users/runner/Library/Application Support/com.apple.TCC/TCC.db' 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAppleEvents'\'', '\''/usr/bin/osascript'\'', 1, 2, 3, 1, 0, '\''com.apple.systemevents'\'', 0)'
+Error: unable to open database "/Users/runner/Library/Application Support/com.apple.TCC/TCC.db": unable to open database file
++ 1 allow all kTCCServiceAccessibility /usr/bin/osascript 1
++ 1 all 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAccessibility'\'', '\''/usr/bin/osascript'\'', 1, 2, 3, 1, 0, '\''UNUSED'\'', 0)'
++ 1 sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAccessibility'\'', '\''/usr/bin/osascript'\'', 1, 2, 3, 1, 0, '\''UNUSED'\'', 0)'
++ 1 allow all kTCCServiceScreenCapture /usr/bin/osascript 1
++ 1 all 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceScreenCapture'\'', '\''/usr/bin/osascript'\'', 1, 2, 3, 1, 0, '\''UNUSED'\'', 0)'
++ 1 sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceScreenCapture'\'', '\''/usr/bin/osascript'\'', 1, 2, 3, 1, 0, '\''UNUSED'\'', 0)'
++ 1 hands
++ 1 swiftc -o /tmp/goose-press -
++ 24 allow all kTCCServiceAccessibility /tmp/goose-press 1
++ 24 all 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAccessibility'\'', '\''/tmp/goose-press'\'', 1, 2, 3, 1, 0, '\''UNUSED'\'', 0)'
++ 24 sudo sqlite3 '/Library/Application Support/com.apple.TCC/TCC.db' 'INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('\''kTCCServiceAccessibility'\'', '\''/tmp/goose-press'\'', 1, 2, 3, 1, 0, '\''UNUSED'\'', 0)'
++ 24 sudo killall tccd
++ 24 killall tccd
++ 24 part picker
++ 24 '[' ' limits sites slow ' = '  ' ']'
++ 24 [[  limits sites slow  == *\ \p\i\c\k\e\r\ * ]]
+++ 24 settings
+++ 24 cat
+++ 24 tr -d '\n'
++ 24 sqlite3 /tmp/goose-check/goose.db 'CREATE TABLE kept (name TEXT PRIMARY KEY, at INTEGER NOT NULL, value TEXT NOT NULL) WITHOUT ROWID; INSERT INTO kept VALUES ('\''note settings'\'', 0, '\''{"list":[{"from":0,"config":{"groups":[{"id":"social","name":"Social","apps":["mac:com.apple.TextEdit","site:example.com"]}],"limits":[{"id":"social-visit","counts":"social","closes":"social","allow":8000,"away":10000},{"id":"social-day","counts":"social","closes":"social","allow":2700000}],"gate":{"on":false,"closes":[],"focus":600000,"early":7200000},"passes":{"perWeek":2,"length":8000},"focusCloses":["social"],"focusLength":60000,"dayStartHour":4}}]}'\''); INSERT INTO kept VALUES ('\''task t1'\'', 0, '\''{"at":1,"body":{"title":"LeetCode, one easy problem","next":"Try problem 167 without hints","minutes":10,"goal":null,"place":1,"done":null}}'\'')'
++ 25 defaults write dev.kwabena.goose.test met -bool true
++ 25 echo hello
++ 25 open -g -b com.apple.TextEdit /tmp/note.txt
++ 25 sleep 3
++ 28 osascript -e 'tell application "System Events" to set visible of (first process whose bundle identifier is "com.apple.TextEdit") to false'
++ 28 perl -e 'alarm 8; exec @ARGV' /usr/bin/osascript -e 'tell application "System Events" to set visible of (first process whose bundle identifier is "com.apple.TextEdit") to false'
++ 30 xattr -dr com.apple.quarantine '/Applications/Microsoft Edge.app'
++ 31 sleep 9
++ 31 open -g -b com.microsoft.edgemac --args --no-first-run --no-default-browser-check --disable-features=Translate about:blank
++ 41 goose
++ 41 open -n --env GOOSE_DATA=/tmp/goose-check --env GOOSE_LOG=1 --stderr /tmp/goose-check.log /Users/runner/work/goose/goose/mac/build/Goose.app
++ 43 until_ 15 said 'pages ready'
++ 43 return 0
++ 43 ok 'starts and serves its page'
++ 43 echo 'ok   starts and serves its page'
+++ 43 sw_vers -productVersion
+++ 43 cut -d. -f1
++ 44 '[' 27 -lt 27 ']'
++ 44 sleep 3
++ 47 allow_
++ 47 /tmp/goose-press --allow
++ 49 sleep 1
++ 50 picture asked
++ 50 screencapture -x /Users/runner/work/goose/goose/mac/build/check/asked.png
++ 51 sleep 1
++ 52 mark
+++ 52 wc -l
++ 52 FROM=4
++ 52 part limits
++ 52 '[' ' limits sites slow ' = '  ' ']'
++ 52 [[  limits sites slow  == *\ \l\i\m\i\t\s\ * ]]
++ 52 film limits 42
++ 52 FILM=9369
++ 52 FILMED=limits
++ 52 sleep 1
++ 52 screencapture -x -v -V 42 /Users/runner/work/goose/goose/mac/build/check/limits.mov
++ 53 open -b com.apple.TextEdit
++ 53 until_ 5 said 'seen.*com.apple.TextEdit'
++ 53 return 0
++ 53 ok 'sees an app'
++ 53 echo 'ok   sees an app'
++ 53 until_ 6 said 'warn mac:com.apple.TextEdit'
++ 53 return 0
++ 53 ok 'says it closes soon'
++ 53 echo 'ok   says it closes soon'
++ 53 picture warning
++ 53 screencapture -x /Users/runner/work/goose/goose/mac/build/check/warning.png
++ 54 until_ 14 said 'block mac:com.apple.TextEdit'
++ 61 return 0
++ 61 ok 'closes an app'
++ 61 echo 'ok   closes an app'
++ 61 sleep 1.5
++ 63 hidden com.apple.TextEdit
+++ 63 osascript -e 'tell application "System Events" to get visible of (first process whose bundle identifier is "com.apple.TextEdit")'
+++ 63 perl -e 'alarm 8; exec @ARGV' /usr/bin/osascript -e 'tell application "System Events" to get visible of (first process whose bundle identifier is "com.apple.TextEdit")'
++ 63 '[' false = false ']'
++ 63 ok 'the app is out of sight'
++ 63 echo 'ok   the app is out of sight'
++ 63 picture wall
++ 63 screencapture -x /Users/runner/work/goose/goose/mac/build/check/wall.png
++ 64 mark
+++ 64 wc -l
++ 64 FROM=8
++ 64 open -b com.apple.TextEdit
++ 64 until_ 5 said 'block mac:com.apple.TextEdit'
++ 64 return 0
++ 64 ok 'closes it again'
++ 64 echo 'ok   closes it again'
++ 64 sleep 13
++ 77 picture wall-open
++ 77 screencapture -x /Users/runner/work/goose/goose/mac/build/check/wall-open.png
++ 77 grep mac:com.apple.TextEdit /tmp/goose-check/closed.txt
++ 77 head -1
++ 77 grep -q '[78] s after the notice'
++ 77 ok 'writes down when the notice came'
++ 77 echo 'ok   writes down when the notice came'
++ 77 keep
++ 77 wait 9369
++ 108 avconvert -s /Users/runner/work/goose/goose/mac/build/check/limits.mov -o /Users/runner/work/goose/goose/mac/build/check/limits.mp4 -p Preset1920x1080
++ 110 rm /Users/runner/work/goose/goose/mac/build/check/limits.mov
++ 110 part sites
++ 110 '[' ' limits sites slow ' = '  ' ']'
++ 110 [[  limits sites slow  == *\ \s\i\t\e\s\ * ]]
++ 110 film sites 45
++ 110 FILM=12091
++ 110 FILMED=sites
++ 110 sleep 1
++ 110 screencapture -x -v -V 45 /Users/runner/work/goose/goose/mac/build/check/sites.mov
++ 112 mark
+++ 112 wc -l
++ 112 FROM=12
++ 112 go https://example.com/
++ 112 open -b com.microsoft.edgemac https://example.com/
++ 112 until_ 8 said 'seen.*site:example.com'
++ 113 return 0
++ 113 ok 'sees a website'
++ 113 echo 'ok   sees a website'
++ 113 until_ 16 said 'turn away site:example.com'
++ 121 return 0
++ 121 ok 'closes a website'
++ 121 echo 'ok   closes a website'
++ 121 until_ 6 said 'at http://127.0.0.1:46673'
++ 121 return 0
++ 121 ok 'the browser shows the page'
++ 121 echo 'ok   the browser shows the page'
++ 121 sleep 2
++ 123 picture page
++ 123 screencapture -x /Users/runner/work/goose/goose/mac/build/check/page.png
++ 124 mark
+++ 124 wc -l
++ 124 FROM=18
++ 124 go https://example.com/again
++ 124 open -b com.microsoft.edgemac https://example.com/again
++ 124 until_ 6 said 'turn away'
++ 125 return 0
++ 125 ok 'closes it again'
++ 125 echo 'ok   closes it again'
++ 125 mark
+++ 125 wc -l
++ 125 FROM=21
++ 125 go https://example.org/
++ 125 open -b com.microsoft.edgemac https://example.org/
++ 125 until_ 5 said 'at https://example.org'
++ 126 return 0
++ 126 sleep 3
++ 129 said 'turn away'
++ 129 tail -n +21 /tmp/goose-check.log
++ 129 grep -q 'turn away'
++ 129 ok 'other sites stay open'
++ 129 echo 'ok   other sites stay open'
++ 129 picture other
++ 129 screencapture -x /Users/runner/work/goose/goose/mac/build/check/other.png
++ 129 keep
++ 129 wait 12091
++ 204 avconvert -s /Users/runner/work/goose/goose/mac/build/check/sites.mov -o /Users/runner/work/goose/goose/mac/build/check/sites.mp4 -p Preset1920x1080
++ 206 rm /Users/runner/work/goose/goose/mac/build/check/sites.mov
++ 206 part slow
++ 206 '[' ' limits sites slow ' = '  ' ']'
++ 206 [[  limits sites slow  == *\ \s\l\o\w\ * ]]
++ 206 film slow 50
++ 206 FILM=16099
++ 206 FILMED=slow
++ 206 sleep 1
++ 206 screencapture -x -v -V 50 /Users/runner/work/goose/goose/mac/build/check/slow.mov
++ 207 go https://example.org/slow
++ 207 open -b com.microsoft.edgemac https://example.org/slow
++ 207 until_ 10 said 'at https://example.org/slow'
++ 208 return 0
++ 208 ok 'knows the page of a browser'
++ 208 echo 'ok   knows the page of a browser'
++ 208 answers STOP
++ 208 pkill -STOP -x 'Microsoft Edge'
++ 209 sleep 3
++ 212 mark
+++ 212 wc -l
++ 212 FROM=25
++ 212 open -b com.apple.TextEdit
++ 212 until_ 5 said 'seen.*com.apple.TextEdit'
++ 212 return 0
++ 212 ok 'sees an app beside a browser that does not answer'
++ 212 echo 'ok   sees an app beside a browser that does not answer'
++ 212 picture slow
++ 212 screencapture -x /Users/runner/work/goose/goose/mac/build/check/slow.png
++ 212 until_ 14 said 'block mac:com.apple.TextEdit'
++ 220 return 0
++ 220 ok 'and closes it in time'
++ 220 echo 'ok   and closes it in time'
++ 220 sleep 1.5
++ 221 hidden com.apple.TextEdit
+++ 221 osascript -e 'tell application "System Events" to get visible of (first process whose bundle identifier is "com.apple.TextEdit")'
+++ 221 perl -e 'alarm 8; exec @ARGV' /usr/bin/osascript -e 'tell application "System Events" to get visible of (first process whose bundle identifier is "com.apple.TextEdit")'
++ 222 '[' false = false ']'
++ 222 ok 'and it is out of sight'
++ 222 echo 'ok   and it is out of sight'
++ 222 picture slow-wall
++ 222 screencapture -x /Users/runner/work/goose/goose/mac/build/check/slow-wall.png
++ 222 answers CONT
++ 222 pkill -CONT -x 'Microsoft Edge'
++ 222 keep
++ 222 wait 16099
++ 257 avconvert -s /Users/runner/work/goose/goose/mac/build/check/slow.mov -o /Users/runner/work/goose/goose/mac/build/check/slow.mp4 -p Preset1920x1080
++ 259 rm /Users/runner/work/goose/goose/mac/build/check/slow.mov
++ 259 film slow-site 45
++ 259 FILM=18560
++ 259 FILMED=slow-site
++ 259 sleep 1
++ 259 screencapture -x -v -V 45 /Users/runner/work/goose/goose/mac/build/check/slow-site.mov
++ 260 SLOW=18564
++ 260 mark
+++ 260 wc -l
++ 260 FROM=34
++ 260 go https://example.com/slow
++ 260 open -b com.microsoft.edgemac https://example.com/slow
++ 260 until_ 30 said 'turn away site:example.com'
++ 269 return 0
++ 269 ok 'closes a website in a slow browser'
++ 269 echo 'ok   closes a website in a slow browser'
++ 269 kill 18564
++ 269 sleep 2
+mac/check.sh: line 88: 18564 Terminated: 15          { while sleep 0.3; do
+    answers STOP; sleep 1.5; answers CONT;
+done; } 2> /dev/null
++ 271 answers CONT
++ 271 pkill -CONT -x 'Microsoft Edge'
++ 271 until_ 6 said 'at http://127.0.0.1:46673'
++ 271 return 0
++ 271 ok 'and it shows the page'
++ 271 echo 'ok   and it shows the page'
++ 271 picture slow-page
++ 271 screencapture -x /Users/runner/work/goose/goose/mac/build/check/slow-page.png
++ 272 mark
+++ 272 wc -l
++ 272 FROM=41
++ 272 go https://example.org/
++ 272 open -b com.microsoft.edgemac https://example.org/
++ 272 until_ 5 said 'at https://example.org'
++ 272 return 0
++ 272 ok 'and is heard again'
++ 272 echo 'ok   and is heard again'
++ 272 keep
++ 272 wait 18560
++ 324 avconvert -s /Users/runner/work/goose/goose/mac/build/check/slow-site.mov -o /Users/runner/work/goose/goose/mac/build/check/slow-site.mp4 -p Preset1920x1080
++ 326 rm /Users/runner/work/goose/goose/mac/build/check/slow-site.mov
++ 326 part share
++ 326 '[' ' limits sites slow ' = '  ' ']'
++ 326 [[  limits sites slow  == *\ \s\h\a\r\e\ * ]]
+++ 326 pgrep -f /Users/runner/work/goose/goose/mac/build/Goose.app/Contents/MacOS/Goose
++ 326 PID=9232
++ 326 part idle
++ 326 '[' ' limits sites slow ' = '  ' ']'
++ 326 [[  limits sites slow  == *\ \i\d\l\e\ * ]]
++ 326 part picker
++ 326 '[' ' limits sites slow ' = '  ' ']'
++ 326 [[  limits sites slow  == *\ \p\i\c\k\e\r\ * ]]
++ 326 '[' -n '' ']'
++ 326 kill 9232
++ 326 cat /tmp/goose-check.log
++ 326 cp /tmp/goose-check/closed.txt /Users/runner/work/goose/goose/mac/build/check/
++ 326 part update
++ 326 '[' ' limits sites slow ' = '  ' ']'
++ 326 [[  limits sites slow  == *\ \u\p\d\a\t\e\ * ]]
++ 326 '[' 0 = 0 ']'
++ 326 exit 0
