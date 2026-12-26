@@ -41,6 +41,11 @@ fun Context.fixed(): List<String> = listOfNotNull(dialer(), "com.android.setting
 
 fun Context.essentials(): List<String> = (listOfNotNull(dialer(), Telephony.Sms.getDefaultSmsPackage(this)) + clocks()).distinct()
 
+private fun launcher() = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+
+/** Whether [app] is in the app drawer. Android's own way to open an app also finds some that are not, like Samsung's Digital Wellbeing. */
+fun Context.hasIcon(app: String): Boolean = packageManager.queryIntentActivities(launcher().setPackage(app), 0).isNotEmpty()
+
 private fun Context.dialer() = getSystemService(TelecomManager::class.java)?.defaultDialerPackage
 
 private fun Context.clocks() = packageManager.queryIntentActivities(Intent(AlarmClock.ACTION_SHOW_ALARMS), 0).map { it.activityInfo.packageName }.distinct()
@@ -73,7 +78,7 @@ class InstalledApps(private val context: Context) : Apps {
 
     override fun elsewhere(): List<String> = others.values.filter { !here(it.app) }.sortedBy { it.name.lowercase() }.map { it.app }
     override fun alike(app: String): String = if (others.isEmpty()) app else twins[app] ?: app
-    private fun here(app: String) = packages.getLaunchIntentForPackage(app) != null
+    private fun here(app: String) = context.hasIcon(app)
 
     override val version get() = SiteIcons.version.intValue
 
@@ -84,8 +89,7 @@ class InstalledApps(private val context: Context) : Apps {
 
     override fun all(): List<String> {
         val fixed = fixed()
-        val open = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        return packages.queryIntentActivities(open, 0).map { it.activityInfo.packageName }.distinct()
+        return packages.queryIntentActivities(launcher(), 0).map { it.activityInfo.packageName }.distinct()
             .filter { it != context.packageName && it !in fixed }
             .sortedBy { name(it).lowercase() }
     }
