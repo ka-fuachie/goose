@@ -29,6 +29,14 @@ Issues that are open and labelled `ready`, the lowest number first, unless the p
    scripts/ci.sh pictures mac /tmp/pictures   # look at every screen that changed
    ```
 
+   Read the issue again after every `wait` that is done, and once more right before merging. A comment there is the only way to tell a run something once it has started:
+
+   ```sh
+   gh api --paginate repos/ka-fuachie/goose/issues/12/comments --jq '.[] | select(.user.login == "ka-fuachie") | .created_at, .body, ""'
+   ```
+
+   What the owner's account says there counts like the prompt, but it does not change what is under Never. Say in a comment what you do with it. When it says to stop, stop as after three tries.
+
 5. When all of them have passed, get the latest `main` and put the commits on top of it. Check again what the new commits there touched too. Then make a pull request and merge it, without squashing, because the commits are the notes of a release:
 
    ```sh
