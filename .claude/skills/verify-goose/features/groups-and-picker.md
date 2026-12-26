@@ -8,6 +8,7 @@ Limits belong to groups. A group is made of apps, websites and other groups, and
 - Breaks, a time every hour and a daily total, each or together.
 - The picker finds apps by name, takes the address of a website, and shows what is only on the other device below the rest.
 - An app on both devices is one app to pick.
+- The list of groups shows what was picked, with the same icons and number on both devices. When some of it starts at 04:00 the list says so.
 - Stricter starts now and looser waits until 04:00, and Changes says what changed.
 
 ## How somebody gets there
@@ -44,6 +45,7 @@ press "@"; type_ "news.ycombinator.com"; press "news.ycombinator.com"; shot pick
 - Only long lists went wrong in the picker, and only while the window was drawn again: 83 apps on the Mac and 75 on the phone. A Mac at GitHub has about 70 and no phone. `Goose --scroll` makes up the rest.
 - macOS 26 and 27 draw lists differently. Check anything about scrolling on both.
 - A change that is looser does not show in what is closed until 04:00. A group made today is free to change, so a new group shows a change at once.
+- The picker counts a group inside as one. The icons next to it, and those in the list, are of the apps in it.
 - Several things can have the same name. On the Mac `press "Social#2"` is the second.
 
 Only on the owner's devices: his real list, with icons that arrive late.
