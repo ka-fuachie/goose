@@ -23,6 +23,8 @@ run=$(scripts/ci.sh start mac $branch parts="sites" os=macos-26)    # one part, 
 scripts/ci.sh wait $run                                             # again as long as it says that it is not done yet
 ```
 
+For a bug on the Mac start with `os=xcode-27`, which is macOS 27 and what the owner has. Without `os` it is macOS 26.
+
 Without `parts` everything runs: 20 minutes for the phone, 12 for the Mac. Do that once, before merging. While working on it, one part is enough.
 
 GitHub builds the app from the branch and starts it with settings of its own: limits of seconds in place of minutes, and nothing left from before. On the phone `fresh` does that, with what `Remote.kt` knows. On the Mac `mac/check.sh` writes them down before Goose starts. Goose is ready when the phone says `on=true`, and when the Mac's log says `pages ready`. The checks wait for both.
@@ -35,8 +37,8 @@ When something looks wrong, first see whether it was worth looking at:
 scripts/ci.sh errors $run        # what was ok and what was not, and why it did not build
 ```
 
-- `from.txt` with the pictures says which commit they are of. Somebody else's run can have come after yours.
-- On the Mac, `ok   starts and serves its page` is the first line. Without it, nothing after it means anything. `log.txt` is what Goose said and `check.log` every command with the second it ran at.
+- `from.txt` with the pictures says which commit they are of. Somebody else's run can have come after yours, and so can your own on another macOS: only the pictures of the last one that finished are kept.
+- On the Mac, `ok   starts and serves its page` is the first line. Without it, nothing after it means anything. `log.txt` is what Goose said, with the time of each line, and `check.log` every command with the second it ran at. Both come with the pictures (`scripts/ci.sh pictures`). The artifacts of a run have them too, but a scheduled run cannot download those.
 - On the phone, look for `on=true` in the first failure. With `on=false` Android turned the service off, and it is the emulator and not Goose.
 - `no button called ..., trusted: false` means that macOS did not let the check press anything.
 - Run it once more before believing one failure. Twice the same is real.
@@ -89,9 +91,9 @@ The pictures stay on the `screens` branch until the next run of the same kind, a
 
 ## Cleanup
 
-GitHub throws the phone and the Mac away, so nothing is left there. Of yours, stop what is not needed any more, and only that: `gh api -X POST repos/ka-fuachie/goose/actions/runs/$run/cancel`. A new run of the Mac on the same branch stops the one before it by itself. Free Macs are few.
+GitHub throws the phone and the Mac away, so nothing is left there. Of yours, stop what is not needed any more, and only that: `gh api -X POST repos/ka-fuachie/goose/actions/runs/$run/cancel`. A new run of the Mac on the same branch and the same macOS stops the one before it by itself. Free Macs are few.
 
-Steps that will be needed again belong in a part, as a `check` or an `ok`, and not in a comment.
+Steps that will be needed again belong in a part, as a `check` or an `ok`, and not in a comment. For a bug, commit the new part first and run it before the fix is there: it is on the branch, so `parts` knows it, and its failure is the proof.
 
 ## Rules
 
