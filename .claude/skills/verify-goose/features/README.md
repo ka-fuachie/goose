@@ -1,0 +1,15 @@
+# What Goose does
+
+Each page has the same four parts: what belongs to it, how somebody gets there, how to check it, and what goes wrong while checking.
+
+| Page | Phone | Mac | When this changes |
+| --- | --- | --- | --- |
+| [Closing an app](closing-an-app.md) | `visits window split restart focus` | `limits` | `rules`, `Watcher`, `WatchService`, `Watch.swift`, the block screen, the notice |
+| [Closing a website](closing-a-website.md) | `sites`, `demo-site` | `sites` | `Browsers`, `Sites.kt`, the block page |
+| [Groups and the app picker](groups-and-picker.md) | `groups rest`, `demo-group demo-rest` | `picker` | `Config`, `Changes`, `Draft`, `Picking`, the Limits screens |
+| [Joining and sharing](joining-and-sharing.md) | `share`, `demo-join demo-share` | `share` | `server`, `share`, `Wire`, `Desk`, the Devices screens |
+| [Updating](updating.md) | `update screens`, `demo-update` | `update` | `Updates`, `goose.json`, signing, a new kind of table or column |
+
+Use, `idle` on the Mac, says how much processor and memory Goose takes when nothing happens. Run it when something is done again and again, or more often than before.
+
+No page of their own yet: tasks and the focus timer, usage, passes, the menu bar panel. The part `focus` on the phone does focus, the gate and passes, and every screen is drawn by `:app:testDebugUnitTest` and `Goose --shots`.

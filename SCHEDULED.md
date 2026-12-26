@@ -18,7 +18,7 @@ Issues that are open and labelled `ready`, one at a time, unless the prompt name
 ## Each issue
 
 1. Put the label `working` on it, and say in a comment that a run has started.
-2. For a bug, see it go wrong first, on what the owner has (below): a test that fails, or a recording from a check. Fixing what was only guessed does not count. If it cannot be made to go wrong, say what was tried, and make it `discuss`.
+2. Read [verify-goose](.claude/skills/verify-goose/SKILL.md) and its page about the feature. Run only the parts it names while you work, and everything once before merging. For a bug, see it go wrong first, on what the owner has (below): a test that fails, or a recording from a check. Fixing what was only guessed does not count. If it cannot be made to go wrong, say what was tried, and make it `discuss`.
 3. Make the change as small as it can be, in small commits. The last one says `Fixes #12`.
 4. Check it on a branch that is named as AGENTS.md says, like `fix/picker-scroll`. There is no Android or Mac here, so GitHub does it:
 
@@ -30,7 +30,7 @@ Issues that are open and labelled `ready`, one at a time, unless the prompt name
    run=$(scripts/ci.sh start phone $branch)   # when app, shared or rules changed. Twenty minutes
    scripts/ci.sh wait $run                    # nine minutes at most. Again as long as it says that it is not done yet
    scripts/ci.sh errors $run
-   scripts/ci.sh pictures mac /tmp/pictures   # look at every screen that changed
+   scripts/ci.sh pictures mac /tmp/pictures   # look at every screen that changed. try-mac after only some parts
    ```
 
    Read the issue again after every `wait` that is done, and once more right before merging. A comment there is the only way to tell a run something once it has started:
@@ -60,7 +60,7 @@ After three tries that do not work, stop. Say what was found and what is in the 
 - A Mac with an M2 and macOS 27.2, a Retina screen and Microsoft Edge.
 - A Samsung Galaxy Note 20, which stays on an old Android.
 
-The Mac check runs on macOS 26 when nothing else is said. For a bug on the Mac, start on 27, because some things only go wrong there: `scripts/ci.sh start mac $branch os=xcode-27`. The checks that close real apps and sites do not all pass on that one yet, so what is merged has to pass on 26.
+The Mac check runs on macOS 26 when nothing else is said. For a bug on the Mac, start on 27, because some things only go wrong there: `scripts/ci.sh start mac $branch os=xcode-27`. What is merged has to pass on 26 too.
 
 ## Never
 
