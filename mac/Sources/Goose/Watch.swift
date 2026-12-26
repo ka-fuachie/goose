@@ -17,8 +17,14 @@ final class Watch: Hands {
     private var last: [Seen] = []
     private var resting = false
     private var asleep = false
-    /// Which look is the latest, because browsers answer later.
-    private var round = 0
+    /// What could be seen at the last look.
+    private var sights: [Eyes.Sight] = []
+    /// What each browser on the screen said last and when, or when it came there if it has not said anything yet.
+    private var told: [String: (at: TimeInterval, pages: [Browsers.Page]?)] = [:]
+    /// Browsers that have not answered yet, and are not asked again before they do.
+    private var asked: Set<String> = []
+    /// How long a browser may take before it counts as an app without a page.
+    private static let patience = 5.0
     /// The page each website was on, to send the right window somewhere else.
     private var places: [String: (browser: String, window: Int, host: String)] = [:]
     private var warning: Warning?
@@ -55,8 +61,9 @@ final class Watch: Hands {
     private func rest() {
         guard !resting else { return }
         resting = true
-        round += 1
         last = []
+        sights = []
+        told = [:]
         ticking?.cancel()
         watcher.rest()
         model.changed()
@@ -85,45 +92,59 @@ final class Watch: Hands {
             return schedule(3)
         }
         resting = false
-        round += 1
-        let mine = round, sights = Eyes.look(), face = model.face
-        var asked = 0
-        var found: [[Seen]] = Array(repeating: [], count: sights.count)
-        func finish() {
-            guard mine == round else { return }
-            // Beside what is in front, only what has a limit counts.
-            var seen: [Seen] = []
-            for (sight, list) in zip(sights, found) { for one in list where (sight.front || face.ruled(app: one.app)) && !seen.contains(one) { seen.append(one) } }
-            tell(seen)
-        }
-        for (index, sight) in sights.enumerated() {
-            let id = sight.app.bundleIdentifier!, app = macApp + id
-            guard Browsers.has(id), face.looksAtSites else {
-                found[index] = [Seen(app: app, floating: false, browser: nil)]
-                continue
-            }
-            asked += 1
-            browsers.pages(id) { [weak self] pages in
-                guard let self else { return }
-                asked -= 1
-                model.answers(id, pages != nil)
-                // The front page of the window in front, and of others that show.
-                let shown = pages?.enumerated().filter { place, page in (place == 0 && sight.front) || sight.frames.contains { self.close($0, page.frame) } }.map(\.element) ?? []
-                var list: [Seen] = []
-                for page in shown {
-                    if page.address != self.at { self.at = page.address; log("at \(page.address)") }
-                    for one in face.seen(browser: app, address: page.address) where !list.contains(one) {
-                        list.append(one)
-                        if one.browser != nil { self.places[one.app] = (id, page.window, URL(string: page.address)?.host() ?? "") }
-                    }
-                }
-                found[index] = list.isEmpty ? [Seen(app: app, floating: false, browser: nil)] : list
-                if asked == 0 { finish() }
-            }
-        }
-        if asked == 0 { finish() }
+        sights = Eyes.look()
+        let ids = Set(sights.map { $0.app.bundleIdentifier! }.filter(Browsers.has))
+        told = told.filter { ids.contains($0.key) }
+        if model.face.looksAtSites { ids.forEach(ask) }
+        tell()
         // Nobody says when a tab or the size of a window changes, so keep looking.
-        schedule(sights.contains { Browsers.has($0.app.bundleIdentifier!) } && face.looksAtSites ? 1 : 3)
+        schedule(!ids.isEmpty && model.face.looksAtSites ? 1 : 3)
+    }
+
+    private var uptime: TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+    /// Nothing waits for the answer. When it comes, what is seen is worked out again.
+    private func ask(_ id: String) {
+        if told[id] == nil { told[id] = (uptime, nil) }
+        guard asked.insert(id).inserted else { return }
+        browsers.pages(id) { [weak self] pages, late in
+            guard let self else { return }
+            asked.remove(id)
+            model.answers(id, pages != nil)
+            // It may be out of sight by now. When it was only late, what it said before still stands for a while.
+            guard told[id] != nil, !late else { return }
+            told[id] = (uptime, pages ?? [])
+            tell()
+        }
+    }
+
+    /// Works out what is seen from the last look and what browsers said last.
+    private func tell() {
+        let face = model.face
+        var seen: [Seen] = []
+        for sight in sights {
+            // Beside what is in front, only what has a limit counts.
+            for one in apps(sight) where (sight.front || face.ruled(app: one.app)) && !seen.contains(one) { seen.append(one) }
+        }
+        tell(seen)
+    }
+
+    private func apps(_ sight: Eyes.Sight) -> [Seen] {
+        let id = sight.app.bundleIdentifier!, app = macApp + id, plain = [Seen(app: app, floating: false, browser: nil)]
+        guard Browsers.has(id), model.face.looksAtSites, let (when, pages) = told[id], uptime - when < Watch.patience else { return plain }
+        // Not known yet. It could be a page that is always open, so it is not called anything.
+        guard let pages else { return [] }
+        // The front page of the window in front, and of others that show.
+        let shown = pages.enumerated().filter { place, page in (place == 0 && sight.front) || sight.frames.contains { close($0, page.frame) } }.map(\.element)
+        var list: [Seen] = []
+        for page in shown {
+            if page.address != self.at { self.at = page.address; log("at \(page.address)") }
+            for one in model.face.seen(browser: app, address: page.address) where !list.contains(one) {
+                list.append(one)
+                if one.browser != nil { places[one.app] = (id, page.window, URL(string: page.address)?.host() ?? "") }
+            }
+        }
+        return list.isEmpty ? plain : list
     }
 
     private func close(_ a: CGRect, _ b: CGRect) -> Bool { abs(a.minX - b.minX) < 12 && abs(a.minY - b.minY) < 12 && abs(a.width - b.width) < 24 && abs(a.height - b.height) < 24 }
@@ -184,6 +205,8 @@ final class Watch: Hands {
             log("home")
             for one in last where model.isClosed(one.app) { running(one.browser ?? one.app)?.hide() }
             last = []
+            // It has to say again where it is.
+            told = [:]
             lookSoon()
         }
     }
