@@ -21,6 +21,7 @@ import dev.kwabena.focus.rules.rebase
 import dev.kwabena.focus.rules.recent
 import dev.kwabena.focus.rules.strictest
 import dev.kwabena.focus.rules.wanted
+import dev.kwabena.focus.share.Server
 import dev.kwabena.focus.share.Elsewhere
 import dev.kwabena.focus.watch.Keeper
 
@@ -307,18 +308,18 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
     /** The settings, if the others do not have them, and the version they were made from. */
     private fun unshared(): Agreed? {
         val now = now()
-        val mine = configs.recent(now)
-        return if (home == null || arrived != null || agreed?.list?.recent(now) == mine) null else Agreed(agreed?.seq ?: 0, mine)
+        val mine = configs.recent(now, rules.days(config))
+        return if (home == null || arrived != null || agreed?.list?.recent(now, rules.days(config)) == mine) null else Agreed(agreed?.seq ?: 0, mine)
     }
 
     private fun settle() {
         val theirs = arrived ?: return
         val now = now()
-        val mine = configs.recent(now)
+        val mine = configs.recent(now, rules.days(config))
         val before = agreed
         val changed = when {
-            theirs.list.recent(now) == mine -> false
-            before != null -> before.list.recent(now) != mine
+            theirs.list.recent(now, rules.days(config)) == mine -> false
+            before != null -> before.list.recent(now, rules.days(config)) != mine
             else -> rows.getValue("edit").isNotEmpty()
         }
         val both = if (changed) rebase(before?.list?.wanted() ?: Config.first(), mine.wanted(), theirs.list.wanted()) else theirs.list.wanted()
@@ -357,6 +358,7 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
     /** Stops sharing. Time from other devices stays, because it was used. */
     fun leave() {
         home = null
+        stuck = null
         since = 0
         agreed = null
         arrived = null
@@ -401,6 +403,8 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
     } ?: Unit
 
     private var asked = emptyMap<String, Long>()
+    /** The settings are too large to send. */
+    private var large = false
 
     /** What to send to /sync. */
     fun ask(): String {
@@ -411,7 +415,8 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
             val row = rows.getValue(kind)[id] ?: disk.one(key)?.let(Json::body)?.let { Row(it.time("at"), it.inner("body")) }
             mapOf("kind" to kind, "id" to id, "at" to (row?.at ?: Json.body(disk.one("unsent $key")!!).time("at")), "body" to row?.body)
         }
-        val settings = unshared()
+        val settings = unshared()?.takeIf { Json.write(it.list.toBody()).length < Server.LARGEST_SETTINGS }
+        large = settings == null && unshared() != null
         return Json.write(mapOf("since" to since, "rows" to list + listOfNotNull(settings?.let {
             mapOf("kind" to "config", "id" to "config", "at" to now(), "was" to it.seq, "body" to it.list.toBody())
         })))
@@ -419,6 +424,10 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
 
     /** The server's clock, from the last [answer]. */
     var serverTime = 0L
+        private set
+
+    /** Why this Mac is not in step with the others although the server answers, or null. */
+    var stuck: String? = null
         private set
 
     /** Takes over what the server said to [ask]. Returns whether to ask again right away. */
@@ -436,8 +445,11 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
         since = answer.time("seq")
         note("since", mapOf("seq" to since))
         settle()
-        val stuck = refused.any { it.key == "config config" && it.value != "changed" }
-        return answer["more"] == true || (asked.size == PAGE && "clock" !in refused.values) || (unshared() != null && !stuck)
+        val settings = refused["config config"].let { it != null && it != "changed" } || large
+        val was = stuck
+        stuck = Server.stuck(settings, "clock" in refused.values, "Mac")
+        if (stuck != was) version++
+        return answer["more"] == true || (asked.size == PAGE && "clock" !in refused.values) || (unshared() != null && !settings)
     }
 
     private fun take(row: Body, home: Home) {

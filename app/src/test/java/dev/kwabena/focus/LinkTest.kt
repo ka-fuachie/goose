@@ -110,6 +110,23 @@ class LinkTest {
         return a to b
     }
 
+    @Test fun `it says when the server does not take the settings`() = test {
+        val (a, b) = together()
+        assertNull(a.link.stuck.value)
+        // More than it takes, which nobody picks by hand.
+        val social = a.core.config.find(Config.SOCIAL)!!
+        a.core.change(a.core.config.copy(groups = a.core.config.groups + Group("big", "Big", (0 until 3_000).map { "an.app." + "with.a.long.name.".repeat(26) + it }.toSet())))
+        soon("a says so") { a.link.stuck.value != null }
+        // The rest goes on.
+        assertEquals(Link.Status.Live, a.link.status.value)
+        a.store.addTask("LeetCode", 10, "")
+        soon("b has the task") { b.data.tasks.any { it.title == "LeetCode" } }
+        assertNull(b.link.stuck.value)
+        a.core.change(a.core.data.configs.wanted().without("big"))
+        soon("and stops") { a.link.stuck.value == null && a.core.unshared() == null }
+        assertEquals(social, b.core.config.find(Config.SOCIAL))
+    }
+
     @Test fun `time on one closes the other, also from before it joined`() = test {
         val a = phone()
         a.store.addUses(listOf(Use(LOOPS, Span(time.wall - 4 * MINUTE, time.wall - MINUTE))))

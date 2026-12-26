@@ -13,6 +13,16 @@ object Server {
     const val JOIN_TOO_OLD = "This Goose is too old for your server. Update it first."
     const val UPDATE = "Update to keep sharing"
 
+    /** Settings that are longer than this stay here. The server does not take them, and may refuse what goes along with them too. */
+    const val LARGEST_SETTINGS = 1024 * 1024
+
+    /** Why a device is not in step although the server answers, or null when it is. [here] is "phone" or "Mac". */
+    fun stuck(settings: Boolean, clock: Boolean, here: String): String? = when {
+        settings -> "Not in step. The server did not take the last change to your limits, so this $here goes on with its own."
+        clock -> "Not in step. The clock of this $here is off, so what is used here does not get to the others."
+        else -> null
+    }
+
     /** [others] are the kinds of the other devices, "phone" or "mac", and [since] a time or a day. */
     fun missing(others: List<String>, since: String): String = "Your limits still work here, but nothing has come from ${name(others)} since $since."
 

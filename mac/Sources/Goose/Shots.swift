@@ -117,6 +117,10 @@ enum Shots {
         shot("panel-old", nil, PanelView {})
         desk.tooOld(yes: false)
         shot("devices-together", home, HomeView())
+        _ = desk.ask()
+        _ = try! desk.answer(text: #"{"now":1,"seq":1,"more":false,"rows":[],"refused":[{"kind":"config","id":"config","why":"bad"}]}"#)
+        shot("devices-stuck", home, HomeView())
+        _ = try! desk.answer(text: #"{"now":1,"seq":1,"more":false,"rows":[],"refused":[]}"#)
         shot("devices-add", home, HStack(spacing: 0) { DevicesPage(); Side(width: 380) { Adding(given: Code(code: "K7M4QX2P", until: then.time + 272_000)) {} } }.glowing())
         desk.leave()
         model.place = .settings

@@ -8,6 +8,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -103,6 +104,30 @@ class DeskTest {
 
     private fun Desk.join(kind: String) = Json.body(post("/join", Json.write(mapOf("name" to kind, "kind" to kind, "key" to KEY)))).let { join(server, it.text("device"), it.text("token")) }
     private fun Desk.sync() { while (home != null && answer(post("/sync", ask(), home!!.token))) Unit }
+
+    @Test fun `it says when the server did not take something`() {
+        val desk = desk(Paper())
+        desk.join("https://goose.example", "here", "t")
+        fun answer(refused: String) { desk.ask(); desk.answer("""{"now":1,"seq":1,"more":false,"rows":[],"refused":[$refused]}""") }
+        // Somebody else was quicker, which sorts itself out.
+        answer("""{"kind":"config","id":"config","why":"changed"}""")
+        assertNull(desk.stuck)
+        answer("""{"kind":"config","id":"config","why":"bad"}""")
+        assertTrue(desk.stuck!!, "limits" in desk.stuck!!)
+        answer("""{"kind":"used","id":"1","why":"clock"}""")
+        assertTrue(desk.stuck!!, "clock" in desk.stuck!!)
+        answer("")
+        assertNull(desk.stuck)
+        // Too large to send, so only the rest goes.
+        desk.change(desk.wanted.copy(groups = desk.wanted.groups + Group("big", "Big", (0 until 3_000).map { "with.a.long.name.".repeat(26) + it }.toSet())))
+        assertFalse("\"kind\":\"config\"" in desk.ask())
+        answer("")
+        assertNotNull(desk.stuck)
+        desk.change(desk.wanted.without("big"))
+        assertTrue("\"kind\":\"config\"" in desk.ask())
+        answer("")
+        assertNull(desk.stuck)
+    }
 
     @Test fun `two of them share everything`() {
         assumeTrue(server.isNotEmpty())
