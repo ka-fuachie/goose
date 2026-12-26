@@ -117,6 +117,34 @@ class FaceTest {
         assertEquals(setOf(Config.SOCIAL), outer.group.groups)
     }
 
+    @Test fun `a list of groups shows what the picker does`() {
+        desk.join("https://goose.example", "here", "t")
+        desk.answer("""{"now":1,"seq":1,"refused":[],"more":false,"rows":[{"kind":"app","id":"there:com.discord","at":1,"body":{"name":"Discord","icon":null}}]}""")
+        assertEquals("mac:discord", face.alike("com.discord"))
+        social("com.discord", "mac:discord", "mac:chess")
+        fun social() = face.now().standings.first { it.id == Config.SOCIAL }
+        // On two devices, and one app.
+        assertEquals(setOf("mac:discord", "mac:chess"), social().apps.toSet())
+        assertEquals("2 chosen", Picking(face.draft(Config.SOCIAL, ""), face).count)
+        assertFalse(social().waits)
+        // Letting go of one waits, and the list shows it like the picker.
+        time = at(10, 0, day = 23)
+        val draft = face.draft(Config.SOCIAL, "")
+        Picking(draft, face).apply { toggle("mac:chess"); done("") }
+        draft.save()
+        assertEquals("1 chosen", Picking(face.draft(Config.SOCIAL, ""), face).count)
+        assertEquals(listOf("mac:discord"), social().apps)
+        assertTrue(social().about, social().waits && social().about.endsWith("Changes at 04:00"))
+        assertFalse(face.now().standings.first { it.id == Config.ESSENTIALS }.waits)
+        time = at(4, 0, day = 24)
+        assertFalse(social().waits)
+        // A group inside is one to pick, and shows as what is in it.
+        val outer = face.draft(null, "outer")
+        Picking(outer, face).apply { toggle("group:social"); toggle("mac:chess"); assertEquals("2 chosen", count); done("") }
+        outer.save()
+        assertEquals(2, face.now().standings.first { it.id == "outer" }.apps.size)
+    }
+
     @Test fun `a website is the browser, itself or both`() {
         social(INSTA)
         assertTrue(face.looksAtSites)

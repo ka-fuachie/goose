@@ -363,14 +363,13 @@ struct AppStack: View {
     var ring = Ink.cardEnd
 
     var body: some View {
-        HStack(spacing: -size * 0.28) {
-            // How many more there are takes the place of an icon.
-            let fit = apps.count > show ? show - 1 : show
-            ForEach(Array(apps.prefix(fit).enumerated()), id: \.element) { index, app in
+        // As many icons as on the phone, so they are closer together when there are more.
+        HStack(spacing: -size * (apps.count > show ? 0.46 : 0.28)) {
+            ForEach(Array(apps.prefix(show).enumerated()), id: \.element) { index, app in
                 AppIcon(app: app, size: size, closed: closed).padding(2).background(ring, in: RoundedRectangle(cornerRadius: size * 0.3)).zIndex(Double(-index))
             }
             if apps.count > show {
-                Text("+\(apps.count - fit)").strong(size * 0.42, Ink.muted).frame(width: size, height: size).background(Ink.raised, in: RoundedRectangle(cornerRadius: size * 0.26)).padding(2).background(ring, in: RoundedRectangle(cornerRadius: size * 0.3)).zIndex(-9)
+                Text("+\(apps.count - show)").strong(size * 0.42, Ink.muted).padding(.leading, size * 0.3).frame(width: size * 1.25, height: size).background(Ink.raised, in: RoundedRectangle(cornerRadius: size * 0.26)).padding(2).background(ring, in: RoundedRectangle(cornerRadius: size * 0.3)).zIndex(-9)
             }
         }
         .accessibilityElement(children: .combine)

@@ -47,7 +47,7 @@ struct LimitsPage: View {
             Text(title).muted().padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 4)
             ForEach(list, id: \.id) { one in
                 Button { other = nil; model.edit(one.id) } label: {
-                    GroupLine(standing: one).padding(.horizontal, 14).frame(minHeight: 64).background(other == nil && model.editing?.id == one.id ? Ink.raised : .clear, in: RoundedRectangle(cornerRadius: 14))
+                    GroupLine(standing: one, full: true).padding(.horizontal, 14).frame(minHeight: 64).background(other == nil && model.editing?.id == one.id ? Ink.raised : .clear, in: RoundedRectangle(cornerRadius: 14))
                 }.buttonStyle(Press())
             }
         }

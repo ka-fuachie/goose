@@ -206,7 +206,7 @@ class Face(private val desk: Desk) {
         val left = desk.rules.gateLeft(config, desk.history(), now)
         return Now(
             fullDate(now, desk.zone), clockTime(now, desk.zone), timer(tasks), tasks.filter { it.doneAt == null }, tasks.filter { it.doneAt != null },
-            standings(desk.rules, config, desk.history(), desk.zone, now), desk.passesLeft,
+            standings(desk.rules, config, desk.history(), desk.zone, now, desk.wanted, ::alike), desk.passesLeft,
             if (left > 0 && config.gate.closes.isNotEmpty()) "Opens after ${minutes((left + MINUTE - 1) / MINUTE)} of focus" else null, desk.waiting,
         )
     }

@@ -36,5 +36,11 @@ fun Config.describe(group: String): String {
     }
 }
 
+/** Whether [group] will be something else once [later] starts. */
+fun Config.differs(later: Config, group: String): Boolean {
+    fun Config.about() = listOf(find(group)?.kind, apps(group), limits.filter { it.closes == group }.toSet(), group in focusCloses, gate.on && group in gate.closes)
+    return about() != later.about()
+}
+
 /** What to show for a group: its apps, or one sign for all of them. */
 fun Config.shown(group: String): List<String> = if (find(group)?.kind == Kind.Everything) listOf(EVERYTHING) else apps(group).sorted()
