@@ -44,6 +44,8 @@ allow mine kTCCServiceAppleEvents $ID 0 $EDGE
 for who in /bin/bash /usr/bin/osascript; do allow mine kTCCServiceAppleEvents $who 1 $EDGE; allow mine kTCCServiceAppleEvents $who 1 com.apple.systemevents; allow all kTCCServiceAccessibility $who 1; allow all kTCCServiceScreenCapture $who 1; done
 sudo killall tccd 2>/dev/null; killall tccd 2>/dev/null
 
+"$APP/Contents/MacOS/Goose" --scroll "$OUT" && ok "the app picker can be scrolled to its end" || no "the app picker can be scrolled to its end"
+
 # Eight seconds of use, ten seconds closed.
 settings() { cat <<J
 {"list":[{"from":0,"config":{"groups":[{"id":"social","name":"Social","apps":["mac:$EDIT","site:example.com"]}],

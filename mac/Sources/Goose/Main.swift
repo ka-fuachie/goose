@@ -16,6 +16,8 @@ final class Goose: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let words = CommandLine.arguments
         if words.count == 3, words[1] == "--shots" { return Shots.take(URL(fileURLWithPath: words[2])) }
         if words.count == 3, words[1] == "--icon" { return Shots.icon(URL(fileURLWithPath: words[2])) }
+        if words.count == 3, words[1] == "--scroll" { exit(Scroll.take(URL(fileURLWithPath: words[2])) ? 0 : 1) }
+        if words.count == 5, words[1] == "--over" { return print(Scroll.over(pid_t(words[2]) ?? 0, Double(words[3]) ?? 0, Double(words[4]) ?? 0)) }
         let app = NSApplication.shared, goose = Goose()
         app.delegate = goose
         app.setActivationPolicy(.accessory)
