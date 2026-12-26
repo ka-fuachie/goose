@@ -8,6 +8,7 @@ The phone and the Mac share one history and the same settings through the owner'
 - What was used before joining is shared too.
 - Time, focus, tasks and settings go across within seconds.
 - Without a connection each goes on by itself, says so, and catches up later.
+- When the server does not take the settings, or the clock is off, Devices says why this device is not in step. Everything else still goes across.
 - An app that is too old for the server says that, and its limits go on.
 - Taking a device out waits until 04:00, unless it joined today.
 
@@ -37,5 +38,7 @@ A change to the server also needs `(cd server && npm test)`, and `scripts/ci.sh 
 - Something can look shared because both have the same settings from the start. Ask `saw`, or change something first.
 - The page with the first code asks for the key of the server. The checks have a key of their own. The real one never goes into a check, a log or a picture.
 - The Mac only knows after a few seconds that the server is away. Wait for it, up to 40 seconds.
+
+- No part here makes the server refuse something, because nobody can pick that much by hand. `LinkTest` does it with the real server, and the picture `devices-stuck` of both apps shows what it looks like.
 
 Only on the owner's devices: his own server at Cloudflare, scanning a code with a camera, and a night of sleep with both.
