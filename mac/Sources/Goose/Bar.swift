@@ -133,7 +133,7 @@ struct PanelView: View {
             let groups = now.closed + now.open
             if !groups.isEmpty {
                 Rule()
-                ForEach(groups.prefix(4), id: \.id) { GroupLine(standing: $0, wide: 84) }
+                ForEach(groups.prefix(4), id: \.id) { GroupLine(standing: $0, wide: 98) }
             }
             UpdateLine { close(); model.open(.settings) }
             HStack(spacing: 0) {
@@ -168,7 +168,9 @@ struct Controls: View {
 struct GroupLine: View {
     @EnvironmentObject private var model: Model
     let standing: Standing
-    var wide: CGFloat = 92
+    var wide: CGFloat = 98
+    /// In a list of groups there is room to say that something about it waits.
+    var full = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -178,7 +180,7 @@ struct GroupLine: View {
             }.frame(width: wide, alignment: .leading)
             VStack(alignment: .leading, spacing: 1) {
                 Text(standing.name).strong().lineLimit(1)
-                Text(standing.closed ? standing.line : standing.limits).muted(13).lineLimit(2)
+                Text(standing.closed ? standing.line + (full && standing.waits ? ". Changes at 04:00" : "") : full ? standing.about : standing.limits).muted(13).lineLimit(2)
             }
             Spacer(minLength: 4)
             if let countdown = standing.countdown { Dots(text: countdown, height: 15) }

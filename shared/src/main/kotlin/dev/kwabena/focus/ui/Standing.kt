@@ -25,10 +25,15 @@ data class Standing(
     val leftOf: String,
     /** Nothing closes it, so it is only there for other groups or to stay open. */
     val quiet: Boolean = false,
-)
+    /** Something about it was changed and starts at 04:00. [apps] are what was picked, so they are the ones the picker shows. */
+    val waits: Boolean = false,
+) {
+    /** What it is limited to, for a list of groups. */
+    val about: String get() = if (waits) "$limits. Changes at 04:00" else limits
+}
 
-/** Where every group stands. */
-fun standings(rules: Rules, config: Config, history: History, zone: Zone, now: Long): List<Standing> {
+/** Where every group stands. [wanted] is what [config] will be from 04:00 on, and [alike] what an app of another device is called here. */
+fun standings(rules: Rules, config: Config, history: History, zone: Zone, now: Long, wanted: Config = config, alike: (String) -> String = { it }): List<Standing> {
     return config.groups.map { group ->
         val status = rules.group(group.id, config, history, now)
         val reason = status.closed
@@ -37,7 +42,7 @@ fun standings(rules: Rules, config: Config, history: History, zone: Zone, now: L
         Standing(
             id = group.id,
             name = group.name,
-            apps = config.shown(group.id),
+            apps = (if (wanted.find(group.id) != null) wanted else config).shown(group.id).map(alike).distinct(),
             closed = reason != null,
             line = when (reason) {
                 null -> if (status.passUntil != null) "open on a pass until ${clockTime(status.passUntil!!, zone)}" else "open"
@@ -53,6 +58,7 @@ fun standings(rules: Rules, config: Config, history: History, zone: Zone, now: L
             left = status.dayLeft ?: allow?.takeIf { reason == null }?.let { minOf(it, status.left ?: it) },
             leftOf = if (status.dayLeft != null) "left today" else "left for now",
             quiet = !config.closes(group.id),
+            waits = config.differs(wanted, group.id),
         )
     }
 }

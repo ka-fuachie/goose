@@ -129,7 +129,7 @@ class FlowTest {
         see("This is looser, so it starts at 04:00.")
         tap("Save")
         see("Your looser change starts at 04:00.")
-        see("5 min on, 5 off, 45 a day")
+        see("5 min on, 5 off, 45 a day. Changes at 04:00")
     }
 
     @Test fun `a stricter limit starts at once`() {

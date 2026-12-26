@@ -81,6 +81,8 @@ class Draft(private val desk: Desk, private val face: Face, val id: String) {
     /** Groups this one is in, or null. Its kind cannot change then. */
     val partOf: String? get() = config.groups.filter { id in it.groups }.map { it.name }.takeIf { it.isNotEmpty() }?.let { "Part of ${it.together()}" }
     val picked: List<String> get() = config.apps(id).sorted()
+    /** The same, with an app that is on two devices only once. */
+    private val own get() = picked.map(face::alike).distinct()
 
     private val visit get() = config.visit(id)?.let { whole(it.allow) to whole((it.back as Back.Break).away) }
     private val window get() = config.window(id)?.let { whole(it.allow) to whole((it.back as Back.Window).length) }
@@ -114,7 +116,7 @@ class Draft(private val desk: Desk, private val face: Face, val id: String) {
         val window = window
         val day = day
         val kind = group.kind
-        fun picks(text: String) = Piece(Piece.Kind.Picks, text, apps = picked)
+        fun picks(text: String) = Piece(Piece.Kind.Picks, text, apps = own)
         val members = if (kind == Kind.Everything) Piece(Piece.Kind.All, "everything")
         else picks(if (picked.isEmpty()) "Pick apps" else group.name.trim().ifEmpty { "these" })
         if (kind == Kind.Open) return listOf(listOf(Piece.word("Never close"), members))
@@ -131,7 +133,7 @@ class Draft(private val desk: Desk, private val face: Face, val id: String) {
                 if (window != null) Piece.word("and") else Piece.word("No more than").takeIf { visit != null },
                 Piece.number("day", "$day min"), Piece.word("a day"), Piece.remove("day", "the daily total"),
             ))
-            if (kind == Kind.Everything) add(listOf(Piece.word("except"), picks(when (picked.size) { 0 -> "nothing"; 1 -> face.name(picked[0]); else -> "${picked.size} apps" })))
+            if (kind == Kind.Everything) add(listOf(Piece.word("except"), picks(own.let { when (it.size) { 0 -> "nothing"; 1 -> face.name(it[0]); else -> "${it.size} apps" } })))
         }
     }
 
