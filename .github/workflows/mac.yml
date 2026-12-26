@@ -7,14 +7,20 @@ on:
   workflow_dispatch:
     inputs:
       os:
-        description: "macos-26, or macos-15 for the oldest one Goose runs on"
+        description: "macos-26, macos-15 for the oldest one Goose runs on, or xcode-27 for macOS 27"
         default: macos-26
+      parts:
+        description: "Only these parts: limits sites picker share idle update, or none"
+        default: ""
+      steps:
+        description: "What else to do, with what is in mac/hands.sh"
+        default: ""
 
 permissions:
   contents: write
 
 concurrency:
-  group: mac-${{ github.ref }}
+  group: mac-${{ github.ref }}-${{ inputs.os }}
   cancel-in-progress: true
 
 jobs:
@@ -52,15 +58,20 @@ jobs:
           mac/sign.sh "$PWD/mac/build/newer/Goose.app"
           (cd mac/build/newer && ditto -c -k --keepParent Goose.app goose-mac.zip)
           echo '{"mac":[{"version":"0.4.9","news":[{"fix":true,"text":"Scrolling the app list no longer jumps back"},{"fix":false,"text":"Say when there is a newer version"}]}]}' > mac/build/newer/goose.json
-      - run: mac/check.sh 2> mac/build/check.log
+      - run: mac/check.sh $PARTS 2> mac/build/check.log
         if: success() || failure()
-        timeout-minutes: 10
+        timeout-minutes: 12
+        env:
+          PARTS: ${{ inputs.parts }}
+          STEPS: ${{ inputs.steps }}
       - name: Keep the pictures
         if: always()
         run: |
           mkdir -p mac/build/all
           cp mac/build/shots/* mac/build/check/* mac/build/*.log mac/build/icon.png mac/build/all/ 2>/dev/null || true
-          scripts/screens.sh mac/build/all mac
+          scripts/screens.sh mac/build/all "${ONLY:+try-}mac"
+        env:
+          ONLY: ${{ inputs.parts }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

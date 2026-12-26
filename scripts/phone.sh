@@ -1,28 +1,23 @@
 #!/usr/bin/env bash
 # Checks the installed debug build on a connected phone or emulator, with limits of seconds in place of minutes.
 # Name parts to run only those: visits focus groups rest sites window split restart screens update share
+# "none" runs only the steps in $STEPS, which are written with what is here and in hands.sh, and run at the end.
 # It changes the app's settings and clears its data, so do not run it on a phone you use.
 set -u
 
-CODE=dev.kwabena.focus
-APP=$CODE.debug
+. "$(dirname "$0")/hands.sh"
 # Not the phone, the clock or Settings, because those are never closed.
 ONE=com.google.android.contacts
 TWO=${TWO:-com.google.android.calendar}
-OUT=${OUT:-build/phone}
 FAILED=0
-mkdir -p "$OUT"
 ONLY=" $* "
 part() { [ "$ONLY" = "  " ] || [[ "$ONLY" == *" $1 "* ]]; }
 
-sh_() { adb shell "$@" 2>/dev/null | tr -d '\r'; }
 ask() { sh_ am broadcast -n $APP/$CODE.Remote "$@" | sed -n 's/.*data="\(.*\)"/\1/p'; }
 state() { ask --es app "${1:-$ONE}"; }
 used() { local n; n=$(state | grep -o "$1=[0-9]*" | cut -d= -f2); echo "${n:-0}"; }
 top() { sh_ dumpsys activity activities | grep -m1 -E 'topResumedActivity|ResumedActivity' | grep -oE '[a-zA-Z0-9_.]+/[a-zA-Z0-9_.$]+' | head -1; }
-open_() { sh_ monkey -p "$1" -c android.intent.category.LAUNCHER 1 >/dev/null; }
 said() { adb logcat -d -s Watch:I | grep -q "$1"; }
-home() { sh_ input keyevent KEYCODE_HOME; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 ok() { echo "  ok    $1"; }
 bad() { echo "  FAIL  $1"; shot "fail-$(echo "$1" | tr -c 'a-z0-9\n' - | cut -c1-40)"; FAILED=$((FAILED + 1)); }
@@ -30,6 +25,11 @@ check() { if eval "$2"; then ok "$1"; else bad "$1 ($2) top=$(top) $(state)"; fi
 until_() { for _ in $(seq 1 $(($2 * 4))); do if eval "$1"; then return 0; fi; sleep 0.25; done; return 1; }
 blocked() { top | grep -q BlockActivity; }
 in_app() { top | grep -q "^$1/"; }
+press() {
+  local at; for _ in 1 2 3; do at=$(place "$1") && [ -n "$at" ] && break; sleep 2; done
+  [ -n "$at" ] || { bad "there is something called $1"; return 1; }
+  sh_ input tap $at; sleep "${2:-1.5}"
+}
 
 fresh() {
   adb logcat -c
@@ -148,12 +148,10 @@ fi
 
 if part sites; then
 echo "websites"
-WEB=com.android.chrome
 SITE=site:example.com
 sh_ "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"
 sh_ am set-debug-app --persistent $WEB >/dev/null
 sh_ pm grant $WEB android.permission.POST_NOTIFICATIONS
-go() { sh_ am start -a android.intent.action.VIEW -d "$1" -p $WEB >/dev/null; }
 site() { local n; n=$(state $SITE | grep -o "$SITE=[0-9]*" | cut -d= -f2); echo "${n:-0}"; }
 go https://www.iana.org; sleep 15; home
 APPS=$SITE fresh --ei visit 25 --ei away 60 --ei focus 20
@@ -247,6 +245,7 @@ check "and opens ($WAS, now $(info versionName))" 'in_app $CODE'
 check "it is an update and not a new app" '[ -n "$SINCE" ] && [ "$(info firstInstallTime)" = "$SINCE" ]'
 check "what was there is still there" 'sh_ "sqlite3 $DB \"SELECT title FROM task\"" | grep -q "Water the plants"'
 check "it is still allowed to watch" 'until_ "sh_ dumpsys accessibility | grep \"Bound services\" | grep -q Service" 20'
+sh_ dumpsys accessibility | grep -E "(Bound|Enabled|Binding|Crashed) services" | cut -c1-160
 if [ -f "${FORGED:-}" ]; then
   ANSWER=$(adb install -r -d "$FORGED" 2>&1)
   check "one signed with only the old key is refused" 'echo "$ANSWER" | grep -q INSTALL_FAILED_UPDATE_INCOMPATIBLE'
@@ -286,6 +285,11 @@ check "what was used without a connection arrives later" 'until_ "[ \$(mac saw $
 open_ $APP; sleep 4; shot share-today
 adb logcat -d -s Link:V | tail -12 | cut -c1-200
 scripts/local.sh stop
+fi
+
+if [ -n "${STEPS:-}" ]; then
+echo "steps"
+eval "$STEPS"
 fi
 
 home
