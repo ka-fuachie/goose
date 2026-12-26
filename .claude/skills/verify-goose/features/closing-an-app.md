@@ -24,6 +24,7 @@ By opening an app that is in a group. Nothing in Goose has to be open.
 | Phone | `focus` | the gate closes it, a pass opens it, focus closes it |
 | Phone | `window split restart` | closes there too, and the break is the same after a restart |
 | Mac | `limits` | `closes an app` and `the app is out of sight`, and `closed.txt` says how long before it the notice came |
+| Mac | `slow` | `sees an app beside a browser that does not answer`, `and closes it in time`, with Edge stopped while its window still shows |
 
 Pictures: `warning` and `limit` on the phone, `warning` and `wall` on the Mac. The film of the Mac is `limits.mp4`.
 

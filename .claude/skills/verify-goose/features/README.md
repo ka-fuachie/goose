@@ -4,8 +4,8 @@ Each page has the same four parts: what belongs to it, how somebody gets there, 
 
 | Page | Phone | Mac | When this changes |
 | --- | --- | --- | --- |
-| [Closing an app](closing-an-app.md) | `visits window split restart focus` | `limits` | `rules`, `Watcher`, `WatchService`, `Watch.swift`, the block screen, the notice |
-| [Closing a website](closing-a-website.md) | `sites`, `demo-site` | `sites` | `Browsers`, `Sites.kt`, the block page |
+| [Closing an app](closing-an-app.md) | `visits window split restart focus` | `limits slow` | `rules`, `Watcher`, `WatchService`, `Watch.swift`, the block screen, the notice |
+| [Closing a website](closing-a-website.md) | `sites`, `demo-site` | `sites slow` | `Browsers`, `Sites.kt`, the block page |
 | [Groups and the app picker](groups-and-picker.md) | `groups rest`, `demo-group demo-rest` | `picker` | `Config`, `Changes`, `Draft`, `Picking`, the Limits screens |
 | [Joining and sharing](joining-and-sharing.md) | `share`, `demo-join demo-share` | `share` | `server`, `share`, `Wire`, `Desk`, the Devices screens |
 | [Updating](updating.md) | `update screens`, `demo-update` | `update` | `Updates`, `goose.json`, signing, a new kind of table or column |
