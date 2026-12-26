@@ -16,7 +16,7 @@ enum Scroll {
         let picking: Picking
         var body: some View {
             let _ = model.now
-            Ink.page.frame(width: 1000, height: 680).sheet(isPresented: .constant(true)) { PickerSheet(picking: picking) {}.environmentObject(model).environmentObject(model.pictures) }
+            Ink.page.frame(width: 1000, height: 680).sheet(isPresented: .constant(true)) { PickerSheet(picking: picking) {}.equatable().environmentObject(model).environmentObject(model.pictures) }
         }
     }
 

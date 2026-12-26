@@ -407,3 +407,33 @@ struct Flow: Layout {
         for (view, frame) in zip(subviews, place(bounds.width, subviews).1) { view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: .unspecified) }
     }
 }
+
+/// Columns of the same width. Measures all that is in it, where a LazyVGrid guesses: when the window draws again, two of those
+/// in one list guess again, and then the list goes back or puts the one over the other.
+struct Columns: Layout {
+    let count: Int
+    let gap: CGFloat
+    let lines: CGFloat
+
+    private func wide(_ width: CGFloat) -> CGFloat { max(0, (width - gap * CGFloat(count - 1)) / CGFloat(count)) }
+    /// How high each line is.
+    private func highs(_ width: CGFloat, _ views: Subviews) -> [CGFloat] {
+        stride(from: 0, to: views.count, by: count).map { from in views[from..<min(from + count, views.count)].map { $0.sizeThatFits(ProposedViewSize(width: wide(width), height: nil)).height }.max() ?? 0 }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 600, height: 0)).width, highs = highs(width, subviews)
+        return CGSize(width: width, height: highs.reduce(0, +) + lines * CGFloat(max(0, highs.count - 1)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let wide = wide(bounds.width)
+        var y = bounds.minY
+        for (line, high) in highs(bounds.width, subviews).enumerated() {
+            for (column, view) in subviews[(line * count)..<min((line + 1) * count, subviews.count)].enumerated() {
+                view.place(at: CGPoint(x: bounds.minX + CGFloat(column) * (wide + gap), y: y), proposal: ProposedViewSize(width: wide, height: high))
+            }
+            y += high + lines
+        }
+    }
+}

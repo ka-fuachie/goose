@@ -152,7 +152,7 @@ struct GroupPage: View {
         }
         .onAppear { name = draft.group.name }
         .sheet(isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } })) {
-            if let picking { PickerSheet(picking: picking) { self.picking = nil; turn += 1 }.environmentObject(model).environmentObject(model.pictures) }
+            if let picking { PickerSheet(picking: picking) { self.picking = nil; turn += 1 }.equatable().environmentObject(model).environmentObject(model.pictures) }
         }
     }
 
@@ -196,13 +196,15 @@ struct GroupPage: View {
     }
 }
 
-struct PickerSheet: View {
-    @EnvironmentObject private var model: Model
+struct PickerSheet: View, Equatable {
     let picking: Picking
     let done: () -> Void
     @State private var search = ""
     @State private var turn = 0
     @FocusState private var typing: Bool
+
+    /// All the apps are there at once, so they are not drawn again every second when nothing about them changed.
+    nonisolated static func == (one: PickerSheet, other: PickerSheet) -> Bool { MainActor.assumeIsolated { one.picking === other.picking } }
 
     var body: some View {
         let _ = turn
@@ -228,7 +230,7 @@ struct PickerSheet: View {
     }
 
     private func grid(_ picks: [Pick]) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 7), spacing: 18) {
+        Columns(count: 7, gap: 8, lines: 18) {
             ForEach(picks, id: \.key) { pick in
                 Button {
                     picking.toggle(key: pick.key)
@@ -258,8 +260,8 @@ struct Bundle4: View {
     let size: CGFloat
     var body: some View {
         let cell = size * 0.36
-        LazyVGrid(columns: [GridItem(.fixed(cell), spacing: size * 0.08), GridItem(.fixed(cell))], spacing: size * 0.08) { ForEach(apps.prefix(4), id: \.self) { AppIcon(app: $0, size: cell) } }
-            .frame(width: size, height: size).background(Ink.raised, in: RoundedRectangle(cornerRadius: size * 0.26))
+        Columns(count: 2, gap: size * 0.08, lines: size * 0.08) { ForEach(apps.prefix(4), id: \.self) { AppIcon(app: $0, size: cell) } }
+            .frame(width: cell * 2 + size * 0.08).frame(width: size, height: size).background(Ink.raised, in: RoundedRectangle(cornerRadius: size * 0.26))
     }
 }
 
