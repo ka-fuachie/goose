@@ -55,6 +55,8 @@ The spec is about the first version. After it came groups of any number, and the
 
 ## Checks
 
+The skill [verify-goose](.claude/skills/verify-goose/SKILL.md) says how to see a change work on a phone and a Mac at GitHub, feature by feature. Use it for every bug and every change to an app or the server, and correct its pages when they are wrong or a feature is new.
+
 ```sh
 ./gradlew :rules:jvmTest :shared:jvmTest   # rules, wording and what a Mac knows
 ./gradlew :app:testDebugUnitTest       # storage, watcher, and a picture of every screen in app/build/screens
@@ -66,7 +68,7 @@ scripts/phone.sh                       # blocking on an emulator, with limits of
 ```
 
 GitHub runs the first two on every push, and the Mac ones when `mac`, `shared` or `rules` changes. The phone checks only run when started by hand, because they are slow.
-The latest pictures are on the `screens` branch.
+The latest pictures are on the `screens` branch. Both checks can run only some parts, or steps of your own.
 
 ## Releases
 
