@@ -169,6 +169,27 @@ test("a pass can only get shorter", async () => {
   expect((await phone.sync(long)).refused[0]?.why).toBe("bad");
 });
 
+test("a break can end early, and a group that was closed stays closed", async () => {
+  const phone = await Pretend.join("Phone");
+  const start = Date.now();
+  const [rest, shut] = [crypto.randomUUID(), crypto.randomUUID()];
+  const row = (kind: string, id: string, stop: number, more = {}): Sent => ({ kind, id, at: start, body: { start, stop, ...more } });
+  const social = { group: "social" };
+  for (const minutes of [5, 2, 30]) {
+    await phone.sync(row("rest", rest, start + minutes * MINUTE), row("shut", shut, start + minutes * 10 * MINUTE, social));
+  }
+  const other = await Pretend.join("Mac", "mac");
+  await other.sync();
+  expect(other.rows.get(`rest ${rest}`)).toMatchObject({ stop: start + 2 * MINUTE });
+  expect(other.rows.get(`shut ${shut}`)).toMatchObject({ ...social, stop: start + 50 * MINUTE });
+  const why = async (one: Sent) => (await phone.sync({ ...one, id: crypto.randomUUID() })).refused[0]?.why;
+  expect(await why(row("rest", "", start + 5 * 60 * MINUTE))).toBe("bad");
+  expect(await why(row("shut", "", start + 25 * 60 * MINUTE, social))).toBe("bad");
+  expect(await why(row("shut", "", start + MINUTE))).toBe("bad");
+  // Neither can be taken back.
+  expect((await phone.sync({ kind: "shut", id: shut, at: start, body: null })).refused[0]?.why).toBe("bad");
+});
+
 test("the latest change to a task wins, whenever it arrives", async () => {
   const [phone, mac] = [await Pretend.join("Phone"), await Pretend.join("Mac", "mac")];
   const now = Date.now();
