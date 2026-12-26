@@ -23,6 +23,8 @@ final class Browsers {
     /// Browsers can take a while to answer, so nothing waits for them on the main thread.
     private let queue = DispatchQueue(label: "browsers", qos: .userInitiated)
     private var scripts: [String: NSAppleScript] = [:]
+    /// Those that macOS lets it ask.
+    private var allowed: Set<String> = []
 
     private func run(_ source: String, keep: Bool) -> NSAppleEventDescriptor? {
         let script = scripts[source] ?? NSAppleScript(source: source)
@@ -37,6 +39,8 @@ final class Browsers {
     func pages(_ id: String, then: @escaping @MainActor ([Page]?) -> Void) {
         let tab = Browsers.safari.contains(id) ? "current tab" : "active tab"
         queue.async {
+            // The question below gives up after two seconds, and what macOS asks the user would go away with it. This waits for them.
+            if !self.allowed.contains(id), Browsers.permission(id, ask: true) == .allowed { self.allowed.insert(id) }
             let answer = self.run("""
             with timeout of 2 seconds
               tell application id "\(id)" to return {id of windows, bounds of windows, URL of \(tab) of windows}
