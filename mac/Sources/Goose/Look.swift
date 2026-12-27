@@ -330,10 +330,24 @@ struct AppIcon: View {
     var size: CGFloat = 28
     var closed = false
     var marks = false
+    var corner: CGFloat = 0.26
 
     var body: some View {
+        // A website that was picked by itself. Like on the phone it looks the same when it is closed.
+        if marks && app.hasPrefix(SitesKt.SITE) { SiteWindow(size: size) { AppIcon(app: app, size: size * 0.5, corner: 0.2) } }
+        else {
+            plain.overlay(alignment: .bottomTrailing) {
+                if marks && model.face.marked(app: app) {
+                    Icon(glyph: .site, size: size * 0.27, line: 1.6).frame(width: size * 0.38, height: size * 0.38).background(Ink.raised, in: Circle()).overlay(Circle().strokeBorder(Ink.page, lineWidth: 1.5)).offset(x: 3, y: 3)
+                }
+            }
+            .accessibilityElement().accessibilityLabel(model.face.name(app: app))
+        }
+    }
+
+    private var plain: some View {
         let face = model.face, image = pictures.icon(app, hash: face.iconOf(app: app), site: face.siteFor(app: app))
-        ZStack {
+        return ZStack {
             if app == "*" { Icon(glyph: .everything, size: size * 0.5, color: Ink.muted).frame(width: size, height: size).background(Ink.raised, in: shape) }
             else if let image {
                 // Icons on a Mac have room around them, and others do not.
@@ -343,15 +357,27 @@ struct AppIcon: View {
             }
         }
         .frame(width: size, height: size).saturation(closed ? 0.35 : 1).opacity(closed ? 0.6 : 1)
-        .overlay(alignment: .bottomTrailing) {
-            if marks && face.marked(app: app) {
-                Icon(glyph: .site, size: size * 0.27, line: 1.6).frame(width: size * 0.38, height: size * 0.38).background(Ink.raised, in: Circle()).overlay(Circle().strokeBorder(Ink.page, lineWidth: 1.5)).offset(x: 3, y: 3)
-            }
-        }
-        .accessibilityElement().accessibilityLabel(face.name(app: app))
     }
 
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: size * 0.26) }
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: size * corner) }
+}
+
+/// A small browser window with the icon of a website in it, with the sizes it has on the phone.
+struct SiteWindow<Inside: View>: View {
+    let size: CGFloat
+    @ViewBuilder let icon: Inside
+    private let edge = Color(red: 0x6B / 255, green: 0x64 / 255, blue: 0x5A / 255)
+
+    var body: some View {
+        let line = size * 0.024, shape = RoundedRectangle(cornerRadius: size * 0.19)
+        VStack(spacing: 0) {
+            HStack(spacing: size * 0.045) { ForEach(0..<3, id: \.self) { _ in Circle().fill(Ink.muted).frame(width: size * 0.062, height: size * 0.062) } }
+                .padding(.leading, size * 0.1).frame(width: size, height: size * 0.21, alignment: .leading)
+            Rectangle().fill(edge).frame(height: line)
+            icon.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(width: size, height: size).background(Ink.cardTop, in: shape).overlay(shape.strokeBorder(edge, lineWidth: line)).clipShape(shape)
+    }
 }
 
 /// A few icons over each other, and how many more there are.
@@ -366,7 +392,7 @@ struct AppStack: View {
         // As many icons as on the phone, so they are closer together when there are more.
         HStack(spacing: -size * (apps.count > show ? 0.46 : 0.28)) {
             ForEach(Array(apps.prefix(show).enumerated()), id: \.element) { index, app in
-                AppIcon(app: app, size: size, closed: closed).padding(2).background(ring, in: RoundedRectangle(cornerRadius: size * 0.3)).zIndex(Double(-index))
+                AppIcon(app: app, size: size, closed: closed, marks: app.hasPrefix(SitesKt.SITE)).padding(2).background(ring, in: RoundedRectangle(cornerRadius: size * 0.3)).zIndex(Double(-index))
             }
             if apps.count > show {
                 Text("+\(apps.count - show)").strong(size * 0.42, Ink.muted).padding(.leading, size * 0.3).frame(width: size * 1.25, height: size).background(Ink.raised, in: RoundedRectangle(cornerRadius: size * 0.26)).padding(2).background(ring, in: RoundedRectangle(cornerRadius: size * 0.3)).zIndex(-9)

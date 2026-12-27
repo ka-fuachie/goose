@@ -13,7 +13,7 @@ struct WallView: View {
         let _ = model.now, wall = model.face.wall(app: app)
         VStack(spacing: 0) {
             Spacer()
-            AppIcon(app: app, size: 72, closed: wall.closed)
+            AppIcon(app: app, size: 72, closed: wall.closed, marks: true)
             Text(wall.quiet).headline(50, Ink.muted).padding(.top, 24)
             Text(wall.loud).headline(50)
             if let clock = wall.clock { Dots(text: clock, height: 80).padding(.top, 30) }
