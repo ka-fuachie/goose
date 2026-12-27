@@ -17,6 +17,7 @@ import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import dev.kwabena.focus.AskActivity
 import dev.kwabena.focus.BlockActivity
 import dev.kwabena.focus.BuildConfig
 import dev.kwabena.focus.MainActivity
@@ -131,6 +132,8 @@ class WatchService : AccessibilityService(), Hands {
                 else -> websites(app, window)
             }
         }.distinct()
+        // What is behind our own question can be seen and not used, except for a video in a small window.
+        if (AskActivity.asking) apps = apps.filter { it.floating }
         // Android leaves out an app that is behind a permission question, but it is still the one in use.
         if (asking) apps = (apps + last).distinct()
         // Moving to another page in a browser tells nobody, so keep looking while one is open.
@@ -199,6 +202,12 @@ class WatchService : AccessibilityService(), Hands {
         } catch (_: ActivityNotFoundException) {
             block(app)
         }
+    }
+
+    override fun ask(app: String): Boolean {
+        Log.i(TAG, "ask $app")
+        AskActivity.open(this, app)
+        return true
     }
 
     override fun home() {

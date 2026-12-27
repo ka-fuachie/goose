@@ -27,6 +27,7 @@ fun rebase(base: Config, mine: Config, theirs: Config): Config {
         focusCloses = pick(base.focusCloses, mine.focusCloses, theirs.focusCloses) intersect ids,
         focusLength = pick(base.focusLength, mine.focusLength, theirs.focusLength),
         dayStartHour = pick(base.dayStartHour, mine.dayStartHour, theirs.dayStartHour),
+        sorted = pick(base.sorted, mine.sorted, theirs.sorted),
     ).tidy()
 }
 

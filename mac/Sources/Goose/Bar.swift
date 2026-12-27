@@ -97,7 +97,9 @@ final class Panel: NSPanel {
         makeKeyAndOrderFront(nil)
     }
 
-    override func cancelOperation(_ sender: Any?) { orderOut(nil) }
+    /// What Escape does, when that is more than putting it away.
+    var onCancel: (() -> Void)?
+    override func cancelOperation(_ sender: Any?) { if let onCancel { onCancel() } else { orderOut(nil) } }
 }
 
 struct PanelView: View {

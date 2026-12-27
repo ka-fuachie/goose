@@ -1,5 +1,6 @@
 package dev.kwabena.focus.desk
 
+import dev.kwabena.focus.rules.Answer
 import dev.kwabena.focus.rules.Config
 import dev.kwabena.focus.rules.MINUTE
 import dev.kwabena.focus.watch.Seen
@@ -195,5 +196,64 @@ class FaceTest {
         assertEquals("Tuesday 22 December", log.single().day)
         assertTrue(log.single().entries.single().lines.contains("Social: added Discord"))
         assertNotNull(face.now().date)
+    }
+
+    /** Everything but Chess, a quarter of an hour at a time. */
+    private fun counting() {
+        social("mac:discord")
+        face.draft(null, "all").run {
+            name("Counting")
+            become(1)
+            pick(setOf("mac:chess"), emptySet())
+            save()
+        }
+    }
+
+    @Test fun `an app nobody sorted is asked about`() {
+        social("mac:discord")
+        assertNull(face.question(EDGE))
+        counting()
+        assertNull(face.question("mac:chess"))
+        assertNull(face.question("mac:discord"))
+        assertNull(face.question("mac:finder"))
+        val open = face.question(EDGE)!!
+        assertEquals("Should Microsoft Edge count?", open.title)
+        assertEquals("*Counting* has everything you did not leave out, so it has Microsoft Edge too.", open.why)
+        assertEquals("In Counting, 15 min an hour" to "Counting does not close it", open.count to open.leave)
+        use(EDGE, 15)
+        val closed = face.question(EDGE)!!
+        assertEquals("Microsoft Edge was never sorted", closed.title)
+        assertEquals("*Counting* is closed until 11:00, and Microsoft Edge with it.", closed.why)
+        assertEquals("Closed until 11:00" to "Opens now", closed.count to closed.leave)
+        assertTrue(face.wall(EDGE).closed)
+        face.answer(EDGE, Answer.Leave)
+        assertNull(face.question(EDGE))
+        assertFalse(face.wall(EDGE).closed)
+        assertTrue(face.log().first().entries.any { "Counting: left out Microsoft Edge" in it.lines })
+    }
+
+    @Test fun `the question says why it is closed`() {
+        counting()
+        desk.change(desk.wanted.run { copy(focusCloses = focusCloses + "all", gate = gate.copy(on = true, closes = setOf("all"))) })
+        assertEquals("Closed until your morning focus", face.question(EDGE)!!.count)
+        desk.startFocus(null)
+        time += 10 * MINUTE
+        assertEquals("*Counting* is closed until you stop, and Microsoft Edge with it.", face.question(EDGE)!!.why)
+        face.answer(EDGE, Answer.Count)
+        assertNull(face.question(EDGE))
+        assertTrue(face.wall(EDGE).closed)
+    }
+
+    @Test fun `closing the question is not an answer`() {
+        counting()
+        assertTrue(desk.asks(EDGE, desk.now()))
+        desk.letBe(EDGE)
+        assertFalse(desk.asks(EDGE, desk.now()))
+        assertNotNull(face.question(EDGE))
+        time += MINUTE
+        assertTrue(desk.asks(EDGE, desk.now()))
+        face.answer(EDGE, Answer.Essential)
+        assertFalse(desk.asks(EDGE, desk.now()))
+        assertEquals("Essentials", desk.config.opener(EDGE)!!.name)
     }
 }

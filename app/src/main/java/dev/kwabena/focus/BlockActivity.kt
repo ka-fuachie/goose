@@ -79,8 +79,9 @@ class BlockActivity : ComponentActivity() {
     companion object {
         private const val APP = "app"
 
-        /** Shows why [app] is closed. While the timer runs that is the timer itself, with nothing to press first. */
+        /** Shows why [app] is closed. While the timer runs that is the timer itself, with nothing to press first. An app nobody sorted is asked about first. */
         fun open(context: Context, app: String) {
+            if (context.core.unsorted(app)) return AskActivity.open(context, app)
             val running = context.core.data.history.session?.running == true
             val screen = if (running) Intent(context, MainActivity::class.java) else Intent(context, BlockActivity::class.java).putExtra(APP, app)
             context.startActivity(screen.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))

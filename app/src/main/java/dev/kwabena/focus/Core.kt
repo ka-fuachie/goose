@@ -14,17 +14,22 @@ import dev.kwabena.focus.data.Clock
 import dev.kwabena.focus.data.Data
 import dev.kwabena.focus.data.Store
 import dev.kwabena.focus.data.zone
+import dev.kwabena.focus.rules.Answer
 import dev.kwabena.focus.rules.Config
 import dev.kwabena.focus.rules.Group
 import dev.kwabena.focus.rules.HOUR
 import dev.kwabena.focus.rules.Rules
 import dev.kwabena.focus.rules.Slack
 import dev.kwabena.focus.rules.Status
+import dev.kwabena.focus.rules.answer
 import dev.kwabena.focus.rules.at
 import dev.kwabena.focus.rules.change
+import dev.kwabena.focus.rules.known
 import dev.kwabena.focus.rules.rebase
 import dev.kwabena.focus.rules.recent
 import dev.kwabena.focus.rules.strictest
+import dev.kwabena.focus.rules.unanswer
+import dev.kwabena.focus.rules.unsorted
 import dev.kwabena.focus.rules.wanted
 import dev.kwabena.focus.share.Agreed
 import dev.kwabena.focus.share.Link
@@ -33,6 +38,7 @@ import dev.kwabena.focus.share.Updates
 import dev.kwabena.focus.share.Wire
 import dev.kwabena.focus.ui.essentials
 import dev.kwabena.focus.ui.fixed
+import dev.kwabena.focus.watch.LET_BE
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -66,6 +72,38 @@ class Core(
     fun change(wanted: Config) {
         val now = clock.now()
         store.change(wanted, now, rules.days(config).next(now), slack(wanted, now))
+    }
+
+    // Apps nobody ever said anything about, which a group with everything in it closes all the same.
+
+    /** When the question about an app was closed without an answer. */
+    private val letBe = HashMap<String, Long>()
+    /** The apps that were answered for last, for as long as that can be undone. */
+    private var answered = emptySet<String>()
+
+    fun unsorted(apps: Collection<String>): Set<String> = config.unsorted(data.configs.wanted().unsorted(apps))
+    fun unsorted(app: String): Boolean = unsorted(listOf(app)).isNotEmpty()
+
+    fun asks(app: String, now: Long): Boolean = unsorted(app) && now - (letBe[app] ?: Long.MIN_VALUE / 2) > LET_BE
+
+    /** The question about [app] was closed. It is asked again the next time the app is opened. */
+    fun letBe(app: String) { letBe[app] = clock.now() }
+
+    /** What somebody says about [apps]. It applies at once, but only to those that were never sorted. */
+    fun answer(apps: Set<String>, answer: Answer) {
+        answered = unsorted(apps)
+        if (answered.isEmpty()) return
+        val now = clock.now()
+        val wanted = data.configs.wanted().answer(answered, answer)
+        store.change(wanted, now, rules.days(config).next(now), slack(wanted, now).copy(answered = answered))
+    }
+
+    /** Takes back the last answer, and nothing else. */
+    fun undo() {
+        val now = clock.now()
+        val wanted = data.configs.wanted().unanswer(answered)
+        store.change(wanted, now, rules.days(config).next(now), slack(wanted, now).copy(undone = answered))
+        answered = emptySet()
     }
 
     /** What [change] would make of [wanted] today. */
@@ -116,7 +154,9 @@ class Core(
             else -> data.edits.isNotEmpty() || mine.wanted().groups.any { it.kind != Group.Kind.Open && !it.empty }
         }
         val both = if (changed) rebase(agreed?.list?.wanted() ?: Config.first(), mine.wanted(), theirs.list.wanted()) else theirs.list.wanted()
-        val configs = if (both == theirs.list.wanted()) theirs.list else theirs.list.change(both, now, rules.days(both).next(now), slack(both, now))
+        // What was answered here a moment ago goes on being so.
+        val answered = config.known()
+        val configs = if (both == theirs.list.wanted()) theirs.list else theirs.list.change(both, now, rules.days(both).next(now), slack(both, now).copy(answered = answered))
         store.settle(configs, theirs)
         keepOpen()
     }

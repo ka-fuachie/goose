@@ -10,6 +10,8 @@ final class Goose: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var home: NSWindow?
     private var wall: NSWindow?
     private var shownAt = Date.distantPast
+    /// The question about an app, and which one that is. When the app is closed, macOS still has to bring another one to the front.
+    private var asking: (app: String, panel: Panel, at: Date, leaving: Bool)?
     private var elsewhere: Any?
 
     static func main() {
@@ -34,10 +36,16 @@ final class Goose: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.onChange = { [weak self] in self?.bar.draw() }
         model.onWall = { [weak self] app in self?.show(wall: app) }
         model.onOpen = { [weak self] _ in self?.showHome() }
-        model.watched = { [weak self] in self.map { $0.bar.isOpen || $0.home?.occlusionState.contains(.visible) == true || $0.wall?.isVisible == true } ?? false }
+        model.onAsk = { [weak self] app, frame in self?.ask(app, over: frame) }
+        model.asking = { [weak self] in self?.asking != nil }
+        model.watched = { [weak self] in self.map { $0.bar.isOpen || $0.asking != nil || $0.home?.occlusionState.contains(.visible) == true || $0.wall?.isVisible == true } ?? false }
         // Going on to something else puts it away. Hiding the closed app also brings another to the front, but right away.
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in MainActor.assumeIsolated {
-            guard let self, self.wall != nil, let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, app.processIdentifier != getpid() else { return }
+            guard let self, let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, app.processIdentifier != getpid() else { return }
+            if let asking = self.asking, app.activationPolicy == .regular, macApp + (app.bundleIdentifier ?? "") != asking.app {
+                if asking.leaving { self.asking?.leaving = false } else if Date().timeIntervalSince(asking.at) > 1.5 { self.putAway() }
+            }
+            guard self.wall != nil else { return }
             if app.activationPolicy == .regular, Date().timeIntervalSince(self.shownAt) > 1.5 { self.show(wall: nil) }
         } }
         model.start()
@@ -105,6 +113,44 @@ final class Goose: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         model.changed()
+    }
+
+    private func ask(_ app: String, over frame: CGRect?) {
+        // An app that is still starting can need a second try to go away.
+        if asking?.app == app { return }
+        putAway()
+        show(wall: nil)
+        let panel = Panel(AskView(app: app) { [weak self] in self?.answered(app, $0) }.environmentObject(model).environmentObject(model.pictures))
+        panel.onCancel = { [weak self] in self?.answered(app, nil) }
+        // macOS counts from the top of the first screen, and windows from its bottom.
+        let size = panel.contentView!.fittingSize, screen = (Eyes.screen() ?? NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+        let middle = frame.map { CGPoint(x: $0.midX, y: NSScreen.screens[0].frame.maxY - $0.midY) } ?? CGPoint(x: screen.midX, y: screen.midY)
+        let x = min(max(middle.x - size.width / 2, screen.minX + 8), screen.maxX - size.width - 8), y = min(max(middle.y - size.height / 2, screen.minY + 8), screen.maxY - size.height - 8)
+        panel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
+        panel.title = "Question"
+        asking = (app, panel, Date(), model.isClosed(app))
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    private func putAway() {
+        asking?.panel.orderOut(nil)
+        asking = nil
+    }
+
+    /// Without an answer the app counts, and is asked about again the next time it is opened.
+    private func answered(_ app: String, _ answer: Answer?) {
+        let closed = model.isClosed(app)
+        putAway()
+        guard let answer else { return model.desk.letBe(app: app) }
+        model.act { $0.face.answer(app: app, answer: answer) }
+        guard closed else { return }
+        if model.isClosed(app) { return show(wall: app) }
+        // Only what is in front may bring something else to the front, and the question never took that place.
+        let id = String(app.dropFirst(macApp.count))
+        NSApp.activate(ignoringOtherApps: true)
+        NSRunningApplication.runningApplications(withBundleIdentifier: id).first?.unhide()
+        NSApp.yieldActivation(toApplicationWithBundleIdentifier: id)
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) { NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) }
     }
 
     func windowWillClose(_ notification: Notification) { if notification.object as? NSWindow === home { NSApp.setActivationPolicy(.accessory) } }

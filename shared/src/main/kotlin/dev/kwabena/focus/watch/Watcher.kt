@@ -10,6 +10,9 @@ import dev.kwabena.focus.rules.Status
  */
 data class Seen(val app: String, val floating: Boolean = false, val browser: String? = null)
 
+/** Coming back to an app this soon after its question was closed is not opening it again. */
+const val LET_BE = 5 * SECOND
+
 /** What the watcher can do to the phone. */
 interface Hands {
     /** Opens the block screen over [app]. */
@@ -21,6 +24,8 @@ interface Hands {
     fun dismiss(app: String)
     fun warn(app: String)
     fun unwarn()
+    /** Asks whether [app] should count, over the app. False when nothing new came up, because it cannot now or is still asking. */
+    fun ask(app: String): Boolean
     /** Asks for [Watcher.tick] after [delay], in place of any earlier request. */
     fun wake(delay: Long)
 }
@@ -29,6 +34,8 @@ interface Hands {
 interface Keeper {
     fun now(): Long
     fun status(app: String, now: Long): Status?
+    /** Whether [app] is open and nobody ever said that it counts. Not right after somebody closed the question. */
+    fun asks(app: String, now: Long): Boolean
     /** Returns a key for [extendUse] and [endUse]. */
     fun startUse(app: String, now: Long): Int
     fun extendUse(key: Int, now: Long)
@@ -44,6 +51,9 @@ class Watcher(private val keeper: Keeper, private val hands: Hands) {
     private var seen = emptyList<Seen>()
     private val uses = mutableMapOf<String, Int>()
     private val blockedAt = mutableMapOf<String, Long>()
+    /** What there is nothing to ask about any more, until it is opened again. */
+    private val met = mutableSetOf<String>()
+    private val askedAt = mutableMapOf<String, Long>()
     private var warned: String? = null
     private var savedAt = 0L
 
@@ -57,6 +67,7 @@ class Watcher(private val keeper: Keeper, private val hands: Hands) {
         val gone = uses.keys - seen.map { it.app }.toSet()
         gone.forEach { end(it, now) }
         blockedAt.keys.retainAll(seen.map { it.app }.toSet())
+        met.retainAll(seen.map { it.app }.toSet())
 
         var next = now + CALM
         for (one in seen) {
@@ -69,6 +80,17 @@ class Watcher(private val keeper: Keeper, private val hands: Hands) {
                 continue
             }
             if (one.app !in uses) uses[one.app] = keeper.startUse(one.app, now)
+            // A website is never asked about, and a small video window is not opened by anybody.
+            if (one.app !in met && one.browser == null && !one.floating) {
+                // Many apps open a second screen right after the first, and that covers the question. Then it is asked again.
+                val again = (askedAt[one.app] ?: Long.MIN_VALUE / 2) + SECOND
+                if (!keeper.asks(one.app, now)) met += one.app
+                else if (now < again) next = minOf(next, again)
+                else if (hands.ask(one.app)) {
+                    askedAt[one.app] = now
+                    next = minOf(next, now + SECOND)
+                }
+            }
             if (status == null) continue
 
             next = minOf(next, now + BUSY, status.next)

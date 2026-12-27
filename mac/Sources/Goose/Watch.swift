@@ -181,12 +181,23 @@ final class Watch: Hands {
 
     private func running(_ app: String) -> NSRunningApplication? { NSRunningApplication.runningApplications(withBundleIdentifier: String(app.dropFirst(macApp.count))).first }
 
+    /// An app that is still starting does not listen, so it is told again for as long as it is closed and there.
+    private func hide(_ app: String, tries: Int = 8) {
+        running(app)?.hide()
+        guard tries > 0 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in MainActor.assumeIsolated {
+            guard let self, self.model.isClosed(app), self.running(app)?.isHidden == false else { return }
+            self.hide(app, tries: tries - 1)
+        } }
+    }
+
     nonisolated func block(app: String) {
         MainActor.assumeIsolated {
             log("block \(app)")
             diary.closed(app)
-            running(app)?.hide()
-            model.showWall(app)
+            let place = frame(app)
+            hide(app)
+            if model.face.question(app: app) != nil { log("ask \(app)"); model.onAsk(app, place) } else { model.showWall(app) }
         }
     }
 
@@ -221,6 +232,18 @@ final class Watch: Hands {
             warning = Warning(model, app)
         }
     }
+
+    /// Only about what is in front, because that is what somebody opened.
+    nonisolated func ask(app: String) -> Bool {
+        MainActor.assumeIsolated {
+            guard !model.asking(), let front = sights.first(where: \.front), macApp + front.app.bundleIdentifier! == app else { return false }
+            log("ask \(app)")
+            model.onAsk(app, frame(app))
+            return true
+        }
+    }
+
+    private func frame(_ app: String) -> CGRect? { sights.first { macApp + $0.app.bundleIdentifier! == app }?.frames.first }
 
     nonisolated func unwarn() {
         MainActor.assumeIsolated {

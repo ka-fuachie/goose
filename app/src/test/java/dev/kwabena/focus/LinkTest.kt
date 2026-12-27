@@ -2,6 +2,7 @@ package dev.kwabena.focus
 
 import dev.kwabena.focus.data.Clock
 import dev.kwabena.focus.data.Store
+import dev.kwabena.focus.rules.Answer
 import dev.kwabena.focus.rules.Config
 import dev.kwabena.focus.rules.Group
 import dev.kwabena.focus.rules.MINUTE
@@ -281,5 +282,22 @@ class LinkTest {
         a.store.addTask("While it was gone")
         soon("it notices") { a.link.status.value == Link.Status.Offline }
         assertEquals("${address.substringAfter("://")} did not answer.", phone().link.join(Invite(address, "key", KEY), "Phone"))
+    }
+
+    @Test fun `an answer about an app counts on the other phone at once`() = test {
+        val counting = testConfig().limited(Group("all", "Counting", emptySet(), kind = Group.Kind.Everything), null, 15 * MINUTE to 60 * MINUTE, null)
+        val a = phone(counting).join()
+        val b = phone().join()
+        val apps = listOf("docs", "mail", "code")
+        soon("both have the group") { a.core.unsorted(apps).size == 3 && b.core.unsorted(apps).size == 3 }
+        a.core.answer(setOf("docs"), Answer.Count)
+        a.core.answer(setOf("mail"), Answer.Leave)
+        soon("the answers are there") { b.core.unsorted(apps) == setOf("code") }
+        assertNotNull(b.core.status("docs"))
+        assertNull(b.core.status("mail"))
+        // Both say something at the same time.
+        a.core.answer(setOf("code"), Answer.Leave)
+        b.core.answer(setOf("chat"), Answer.Leave)
+        soon("both answers are on both") { listOf(a, b).all { it.core.status("code") == null && it.core.status("chat") == null } }
     }
 }
