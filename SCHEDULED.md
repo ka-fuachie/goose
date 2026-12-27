@@ -52,6 +52,12 @@ Issues that are open and labelled `ready`, one at a time, unless the prompt name
    `notes.md` says what was wrong, what is different for someone who uses it, and which runs checked it, with links. GitHub deletes the branch.
 6. Look whether what runs on `main` passes too. Take it back if it does not and there is no quick fix.
 7. Say in a comment on the issue which pull request it was. Take off `working`. The commit has closed the issue.
+8. Keep what shows the change, for the owner to look at: a recording where something moves or is pressed, and pictures of the screens that are different. The next check replaces its pictures, so take them out right after the one that passed. Two to six are enough for an issue. Put its number in front, look at each, and leave out any where something else covers what it is about:
+
+   ```sh
+   cp /tmp/pictures/try-mac/sort.mp4 /tmp/night/29-mac-popup.mp4
+   scripts/screens.sh /tmp/night night        # all of this night, again after each issue
+   ```
 
 An issue gets 90 minutes from the comment that says it has started, with the waiting for GitHub in it. One that is labelled `enhancement` gets three hours. Look at the time after every `wait`. When they are over, go on only if the change is made and what is left is its last check. Otherwise put what there is on its branch, say in a comment what was found, what was tried and what to do next, take off `working`, leave `ready`, and take the next issue. When it is the second run that ran out of time on it, make it `discuss`.
 
