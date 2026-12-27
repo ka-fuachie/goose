@@ -69,12 +69,14 @@ enum Shots {
         model.place = .limits
         shot("limits-first", home, HomeView())
 
+        let site = ImageRenderer(content: Text("e").strong(84, Ink.page).frame(width: 128, height: 128).background(Ink.mint))
+        model.pictures.keep(NSBitmapImageRep(cgImage: site.cgImage!).representation(using: .png, properties: [:])!, "example.com")
         let social = face.draft(group: "social", newId: "")
         social.pick(apps: ["mac:com.apple.MobileSMS", "com.instagram.android", "com.twitter.android", "mac:com.apple.FaceTime"], groups: [])
         social.save()
         let rest = face.draft(group: nil, newId: "rest")
         rest.name(text: "Video")
-        rest.pick(apps: ["com.google.android.youtube", "mac:com.apple.TV", "mac:com.apple.news"], groups: [])
+        rest.pick(apps: ["com.google.android.youtube", "site:example.com", "mac:com.apple.TV", "mac:com.apple.news"], groups: [])
         rest.save()
         for title in ["LeetCode, one easy problem", "System design, rate limiters", "Clear the kitchen"] { desk.addTask(title: title) }
         desk.nameTask(id: desk.tasks[0].id, title: desk.tasks[0].title, next: "Try problem 167 without hints")
@@ -97,6 +99,9 @@ enum Shots {
         model.update = UpdateState(newer: Newer(version: "0.5.1", news: news, line: "Three fixes"))
         shot("panel-closed", nil, PanelView {})
         shot("wall", NSSize(width: 860, height: 640), WallView(app: "mac:com.apple.MobileSMS") {})
+        use("site:example.com", 22)
+        shot("wall-site", NSSize(width: 860, height: 640), WallView(app: "site:example.com") {})
+        shot("panel-site", nil, PanelView {})
         let soon = Warning.Ending()
         soon.until = Date().addingTimeInterval(48)
         shot("warning", nil, WarningView(app: "mac:com.apple.MobileSMS", ending: soon))
@@ -105,6 +110,7 @@ enum Shots {
         model.editing!.change(part: "visit", up: true)
         shot("limits-changed", home, HomeView())
         shot("picker", NSSize(width: 720, height: 600), PickerSheet(picking: Picking(draft: face.draft(group: "social", newId: ""), face: face)) {})
+        shot("picker-site", NSSize(width: 720, height: 600), PickerSheet(picking: Picking(draft: face.draft(group: "rest", newId: ""), face: face)) {})
         shot("mornings", NSSize(width: 640, height: 640), MorningsPage {}.glowing())
         shot("changes", NSSize(width: 640, height: 640), ChangesPage().glowing())
         model.place = .usage
