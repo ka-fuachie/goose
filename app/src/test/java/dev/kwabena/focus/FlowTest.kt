@@ -1,6 +1,10 @@
 package dev.kwabena.focus
 
 import android.content.ComponentName
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.ui.test.assertIsDisplayed
@@ -23,6 +27,7 @@ import dev.kwabena.focus.rules.wanted
 import dev.kwabena.focus.watch.WatchService
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -31,6 +36,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config as Device
 
 /** Taps through the real app. */
@@ -306,5 +312,75 @@ class FlowTest {
         see("Around it")
         app.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         see("What is one\nsmall thing?")
+    }
+
+    /** An app in the app drawer. */
+    private fun install(app: String, name: String) {
+        val packages = shadowOf(context.packageManager)
+        packages.installPackage(PackageInfo().apply {
+            packageName = app
+            applicationInfo = ApplicationInfo().apply { packageName = app; nonLocalizedLabel = name }
+        })
+        val icon = ComponentName(app, "$app.Main")
+        packages.addActivityIfNotPresent(icon)
+        packages.addIntentFilterForActivity(icon, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+    }
+
+    /** Everything but Maps counts, from before today. */
+    private fun counting() {
+        for ((app, name) in listOf("app.docs" to "Docs", "app.mail" to "Mail", "app.code" to "Code", MAPS to "Maps")) install(app, name)
+        settled()
+        core.store.reset(core.config.limited(Group("all", "Counting", emptySet(), kind = Group.Kind.Everything), null, 15 * MINUTE to 60 * MINUTE, null))
+    }
+
+    @Test fun `apps nobody sorted go down to none`() {
+        press("Limits")
+        rule.onNodeWithText("Sort your apps").assertDoesNotExist()
+        counting()
+        see("3 left")
+        tap("Sort your apps")
+        see("3 apps left\nto sort")
+        press("Docs")
+        press("Mail")
+        tap("Leave out")
+        see("2 apps are left out")
+        see("1 app left\nto sort")
+        assertNull(core.status("app.docs"))
+        tap("Undo")
+        see("3 apps left\nto sort")
+        assertNotNull(core.status("app.docs"))
+        press("Docs")
+        tap("Essential")
+        see("Docs is essential")
+        assertEquals("Essentials", core.config.opener("app.docs")!!.name)
+        press("Mail")
+        press("Code")
+        tap("Count")
+        see("That was\nall of them")
+        assertNotNull(core.status("app.mail"))
+        assertEquals(core.config, core.data.configs.wanted())
+        press("Back")
+        rule.onNodeWithText("Sort your apps").assertDoesNotExist()
+    }
+
+    private fun ask(app: String) = ActivityScenario.launch<AskActivity>(Intent(context, AskActivity::class.java).putExtra("app", app))
+
+    @Test fun `the question over an app`() {
+        counting()
+        ask("app.docs").use {
+            see("Should Docs count?")
+            see("In Counting, 15 min an hour")
+            tap("Leave it out")
+        }
+        assertNull(core.status("app.docs"))
+        val now = core.clock.now()
+        core.store.addUses(listOf(Use("app.mail", Span(now - 15 * MINUTE, now))))
+        ask("app.mail").use {
+            see("Mail was never sorted")
+            see("Opens now")
+            tap("Let it count")
+        }
+        assertNotNull(core.status("app.mail")!!.closed)
+        assertFalse(core.unsorted("app.mail"))
     }
 }

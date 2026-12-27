@@ -54,6 +54,8 @@ data class LimitsState(
     val live: Boolean = true,
     /** The server answers and still did not take something. */
     val stuck: Boolean = false,
+    /** Apps a group with everything in it has, and nobody said anything about. */
+    val unsorted: Int = 0,
 )
 
 class LimitsActions(
@@ -65,6 +67,7 @@ class LimitsActions(
     val setup: () -> Unit,
     val changes: () -> Unit,
     val devices: () -> Unit,
+    val sort: () -> Unit = {},
 )
 
 @Composable
@@ -91,6 +94,7 @@ fun LimitsScreen(state: LimitsState, actions: LimitsActions) = Page {
             quiet.forEach { GroupRow(it) { actions.group(it.id) } }
         }
         Muted("Around it", Modifier.padding(top = 26.dp, bottom = 2.dp))
+        if (state.unsorted > 0) Setting("Sort your apps", "Say which of them count", "${state.unsorted} left", actions.sort)
         val gate = config.gate
         val waiting = config.names(gate.closes)
         Setting(

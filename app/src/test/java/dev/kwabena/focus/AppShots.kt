@@ -30,6 +30,7 @@ import dev.kwabena.focus.ui.SetupActions
 import dev.kwabena.focus.ui.SetupScreen
 import dev.kwabena.focus.ui.SetupState
 import dev.kwabena.focus.ui.GroupEditor
+import dev.kwabena.focus.ui.SortScreen
 import dev.kwabena.focus.ui.Standing
 import dev.kwabena.focus.ui.StoppedScreen
 import dev.kwabena.focus.ui.TaskActions
@@ -37,6 +38,7 @@ import dev.kwabena.focus.ui.TasksScreen
 import dev.kwabena.focus.ui.TodayActions
 import dev.kwabena.focus.ui.TodayScreen
 import dev.kwabena.focus.ui.TodayState
+import dev.kwabena.focus.ui.Unsorted
 import dev.kwabena.focus.ui.UpdateActions
 import dev.kwabena.focus.ui.UpdateNote
 import dev.kwabena.focus.ui.UpdateScreen
@@ -137,6 +139,10 @@ LimitsScreen(LimitsState(listOf(standing.copy(apps = social + listOf("Tube", "Ne
         PickerScreen(Picks(Group.Kind.Picked, setOf("Arcade", "Maps"), setOf("video"), others = listOf(withVideo.groups[0] to social, withVideo.groups[1] to listOf("Tube", "News")), open = mapOf("Maps" to "Essentials"))) { _, _ -> }
     }
     @Test fun pickerMac() = shot("picker-mac", FakeMac) { PickerScreen(Picks(Group.Kind.Picked, social.toSet() + setOf("mac:Loops", "mac:Chess", "Code"))) { _, _ -> } }
+    @Test fun sort() = shot("sort", FakeMac) { SortScreen(Unsorted(listOf("Docs", "Maps", "Mail", "Bazaar", "Code", "Arcade", "News", "Messages", "Pics"), listOf("mac:Terminal", "mac:Chess")), "2 apps are left out", { _, _ -> }, {}, {}) }
+    @Test fun sortDone() = shot("sort-done") { SortScreen(Unsorted(), "Docs counts now", { _, _ -> }, {}, {}) }
+    @Test fun limitsUnsorted() = shot("limits-unsorted") { LimitsScreen(LimitsState(listOf(standing, rest, essentials), withRest, false, 2, unsorted = 20), limitsActions) }
+
     @Test fun pickerOpen() = shot("picker-open") { PickerScreen(Picks(Group.Kind.Open, open.apps)) { _, _ -> } }
     @Test fun pickerExcept() = shot("picker-except") { PickerScreen(Picks(Group.Kind.Everything, setOf("Code", "Docs"), open = mapOf("Maps" to "Essentials"))) { _, _ -> } }
 
