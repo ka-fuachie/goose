@@ -89,6 +89,8 @@ class Watcher(private val keeper: Keeper, private val hands: Hands) {
                 else if (hands.ask(one.app)) {
                     askedAt[one.app] = now
                     next = minOf(next, now + SECOND)
+                    // Its time stands still now, so there is nothing to warn about.
+                    continue
                 }
             }
             if (status == null) continue

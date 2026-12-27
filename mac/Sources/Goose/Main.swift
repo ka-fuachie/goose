@@ -37,7 +37,7 @@ final class Goose: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.onWall = { [weak self] app in self?.show(wall: app) }
         model.onOpen = { [weak self] _ in self?.showHome() }
         model.onAsk = { [weak self] app, frame in self?.ask(app, over: frame) }
-        model.asking = { [weak self] in self?.asking != nil }
+        model.asked = { [weak self] in self?.asking?.app }
         model.watched = { [weak self] in self.map { $0.bar.isOpen || $0.asking != nil || $0.home?.occlusionState.contains(.visible) == true || $0.wall?.isVisible == true } ?? false }
         // Going on to something else puts it away. Hiding the closed app also brings another to the front, but right away.
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in MainActor.assumeIsolated {
@@ -116,8 +116,8 @@ final class Goose: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func ask(_ app: String, over frame: CGRect?) {
-        // An app that is still starting can need a second try to go away.
-        if asking?.app == app { return }
+        // An app that is still starting can need a second try to go away. It can also have closed while it was asked about.
+        if asking?.app == app { asking?.leaving = model.isClosed(app); return }
         putAway()
         show(wall: nil)
         let panel = Panel(AskView(app: app) { [weak self] in self?.answered(app, $0) }.environmentObject(model).environmentObject(model.pictures))
@@ -133,8 +133,11 @@ final class Goose: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func putAway() {
-        asking?.panel.orderOut(nil)
+        guard let asked = asking else { return }
+        asked.panel.orderOut(nil)
         asking = nil
+        // Its time goes on from here, once what was said about it is known.
+        DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.model.watch?.lookSoon() } }
     }
 
     /// Without an answer the app counts, and is asked about again the next time it is opened.

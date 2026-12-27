@@ -121,10 +121,12 @@ final class Watch: Hands {
     /// Works out what is seen from the last look and what browsers said last.
     private func tell() {
         let face = model.face
+        // Time stands still for what is asked about. When it closes meanwhile, it still has to go away.
+        let asked = model.asked().flatMap { model.isClosed($0) ? nil : $0 }
         var seen: [Seen] = []
         for sight in sights {
             // Beside what is in front, only what has a limit counts.
-            for one in apps(sight) where (sight.front || face.ruled(app: one.app)) && !seen.contains(one) { seen.append(one) }
+            for one in apps(sight) where (sight.front || face.ruled(app: one.app)) && one.app != asked && !seen.contains(one) { seen.append(one) }
         }
         tell(seen)
     }
@@ -236,9 +238,11 @@ final class Watch: Hands {
     /// Only about what is in front, because that is what somebody opened.
     nonisolated func ask(app: String) -> Bool {
         MainActor.assumeIsolated {
-            guard !model.asking(), let front = sights.first(where: \.front), macApp + front.app.bundleIdentifier! == app else { return false }
+            guard model.asked() == nil, let front = sights.first(where: \.front), macApp + front.app.bundleIdentifier! == app else { return false }
             log("ask \(app)")
             model.onAsk(app, frame(app))
+            // Not from in here, because the watcher is in the middle of looking.
+            DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.tell() } }
             return true
         }
     }
