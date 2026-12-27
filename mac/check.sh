@@ -1,7 +1,7 @@
 #!/bin/bash
 # mac/check.sh [parts]: runs the app that mac/build.sh made and sees whether it closes what it should. Only for a Mac on GitHub: it
 # gives Goose permissions behind the back of macOS, which a normal Mac does not allow. Pictures and films are in mac/build/check.
-# Name parts to run only those: limits sites slow picker share idle update. "none" runs only the steps in $STEPS, which are written
+# Name parts to run only those: limits sites slow picker share idle clock update. "none" runs only the steps in $STEPS, which are written
 # with what is in mac/hands.sh and run at the end, with Goose open, eight seconds of use allowed and ten seconds closed.
 cd "$(dirname "$0")/.."
 [ -n "${CI:-}" ] || { echo "Only for GitHub"; exit 1; }
@@ -130,6 +130,30 @@ press "Done"; picture picker-group; press "Save" 2; picture picker-saved
 kept() { sqlite3 "$DATA/goose.db" "SELECT value FROM kept WHERE name = 'note settings'"; }
 kept | grep -q '"News"' && kept | grep -q "site:example.net" && ok "a group that is made is kept" || no "a group that is made is kept"
 mark; go https://example.net/; until_ 8 said "seen.*site:example.net" && ok "and its site counts" || no "and its site counts"
+keep
+fi
+
+if part clock; then
+# Typing draws the page of a group again and again. Running a command in the middle of that has macOS draw again inside of it, and
+# then Goose can quit. In these 36 seconds it has to hear that the network does not set the clock any more.
+anchor() { defaults read dev.kwabena.goose.test clock.offset; }
+later() { sudo date "$(date "-v$1" +%m%d%H%M%Y.%S)"; }
+film clock 75
+sudo systemsetup -setusingnetworktime off
+window; press "Limits"; press "New group"; press "Name it"
+sudo sample "$PID" 36 1 -file "$OUT/clock-sample.txt" >/dev/null & LOOKS=$!
+for _ in $(seq 100); do kill -0 $LOOKS 2>/dev/null || break; type_ "drawn again and again "; done; wait $LOOKS; picture clock
+sudo chown "$USER" "$OUT/clock-sample.txt"
+drawing() { awk '/^ +[0-9]+ Thread_/ { on = /main-thread|Main Thread/ } on' "$OUT/clock-sample.txt"; }
+drawing | grep -q "NSApplication run" && ! drawing | grep -q "waitUntilExit" && ok "runs no command while it draws" || no "runs no command while it draws"
+kill -0 "$PID" && ok "and goes on" || no "and goes on"
+# Set by hand, five minutes on, which would be the end of a break of ten seconds.
+WAS=$(anchor); mark; open -b $EDIT; until_ 14 said "block mac:$EDIT" || no "closes an app before the clock is changed"
+later +5M; mark; open -b $EDIT; until_ 5 said "block mac:$EDIT" && ok "a clock that is changed by hand opens nothing" || no "a clock that is changed by hand opens nothing"; picture clock-changed
+kill "$PID"; sleep 1; mark; goose; until_ 15 said "pages ready"; sleep 1
+[ -n "$WAS" ] && [ "$(anchor)" = "$WAS" ] && ok "also not right after Goose starts" || no "also not right after Goose starts"
+PID=$(pgrep -f "$APP/Contents/MacOS/Goose")
+later -5M; sudo systemsetup -setusingnetworktime on
 keep
 fi
 

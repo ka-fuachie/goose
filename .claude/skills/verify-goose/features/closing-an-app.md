@@ -25,6 +25,7 @@ By opening an app that is in a group. Nothing in Goose has to be open.
 | Phone | `window split restart` | closes there too, and the break is the same after a restart |
 | Mac | `limits` | `closes an app` and `the app is out of sight`, and `closed.txt` says how long before it the notice came |
 | Mac | `slow` | `sees an app beside a browser that does not answer`, `and closes it in time`, with Edge stopped while its window still shows |
+| Mac | `clock` | `a clock that is changed by hand opens nothing`, and Goose runs no command in the middle of drawing |
 
 Pictures: `warning` and `limit` on the phone, `warning` and `wall` on the Mac. The film of the Mac is `limits.mp4`.
 
@@ -43,6 +44,7 @@ With less than a minute allowed the notice comes at once. That is right.
 - `$ONE` is Contacts and `$TWO` Calendar, because the phone, the clock and Settings are never closed.
 - Looking at the screen with `press` or `names` stops the accessibility service for a moment. Do not do it while time has to be counted.
 - On the Mac a hidden app is a closed one. TextEdit has to be opened, not only started.
+- A Mac at GitHub starts with the network's clock turned off. `clock-sample.txt` has what the main thread did, and "Main Thread" in it is what counts.
 - The emulator is slow. A few seconds late is not a bug. The history says what was really counted: `used $ONE`.
 
 Only on the owner's devices: how Samsung treats an app in the background for days, a real call during a break, and the notice while the Mac's screen is full.
