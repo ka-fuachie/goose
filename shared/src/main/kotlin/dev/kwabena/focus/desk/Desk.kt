@@ -1,6 +1,7 @@
 package dev.kwabena.focus.desk
 
 import dev.kwabena.focus.data.Task
+import dev.kwabena.focus.rules.Answer
 import dev.kwabena.focus.rules.Config
 import dev.kwabena.focus.rules.Dated
 import dev.kwabena.focus.rules.Group
@@ -15,15 +16,19 @@ import dev.kwabena.focus.rules.Status
 import dev.kwabena.focus.rules.Stop
 import dev.kwabena.focus.rules.Use
 import dev.kwabena.focus.rules.Zone
+import dev.kwabena.focus.rules.answer
 import dev.kwabena.focus.rules.at
 import dev.kwabena.focus.rules.change
+import dev.kwabena.focus.rules.known
 import dev.kwabena.focus.rules.rebase
 import dev.kwabena.focus.rules.recent
 import dev.kwabena.focus.rules.strictest
+import dev.kwabena.focus.rules.unsorted
 import dev.kwabena.focus.rules.wanted
 import dev.kwabena.focus.share.Server
 import dev.kwabena.focus.share.Elsewhere
 import dev.kwabena.focus.watch.Keeper
+import dev.kwabena.focus.watch.LET_BE
 
 /** Keeps text under a name. What it is told is on disk before the next thing it is told. */
 interface Disk {
@@ -267,6 +272,23 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
 
     private fun slack(wanted: Config, now: Long) = Slack(configs.at(rules.days(config).start(now)))
 
+    /** When the question about an app was closed without an answer. */
+    private val letBe = HashMap<String, Long>()
+
+    /** Whether nobody ever said anything about [app], and a group with everything in it has it. */
+    fun unsorted(app: String): Boolean = config.unsorted(app) && wanted.unsorted(app)
+
+    override fun asks(app: String, now: Long): Boolean = unsorted(app) && now - (letBe[app] ?: Long.MIN_VALUE / 2) > LET_BE
+
+    /** The question about [app] was closed. It is asked again the next time the app is opened. */
+    fun letBe(app: String) { letBe[app] = now() }
+
+    /** What somebody says about [apps], which are the same one on different devices. It applies at once. */
+    fun answer(apps: Set<String>, answer: Answer) {
+        val open = apps.filter(::unsorted).toSet()
+        if (open.isNotEmpty()) change(wanted.answer(open, answer), open)
+    }
+
     /** What [change] would make of [wanted] today. */
     fun today(wanted: Config): Config = now().let { strictest(configs.at(it), wanted, slack(wanted, it)) }
 
@@ -277,11 +299,13 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
     }
 
     /** Stricter parts apply now, looser ones the next day. */
-    fun change(wanted: Config) {
+    fun change(wanted: Config) = change(wanted, emptySet())
+
+    private fun change(wanted: Config, answered: Set<String>) {
         val now = now()
         val before = this.wanted
         val later = rules.days(config).next(now)
-        settings(configs.change(wanted, now, later, slack(wanted, now)))
+        settings(configs.change(wanted, now, later, slack(wanted, now).copy(answered = answered)))
         if (before == wanted) return
         val stop = stops().lastOrNull()?.takeIf { now - it.time < HOUR / 2 }
         put("edit", computer.newId(), mapOf(
@@ -322,8 +346,10 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
             before != null -> before.list.recent(now, rules.days(config)) != mine
             else -> rows.getValue("edit").isNotEmpty()
         }
+        // What was answered here a moment ago goes on being so.
+        val answered = config.known()
         val both = if (changed) rebase(before?.list?.wanted() ?: Config.first(), mine.wanted(), theirs.list.wanted()) else theirs.list.wanted()
-        val list = if (both == theirs.list.wanted()) theirs.list else theirs.list.change(both, now, rules.days(both).next(now), slack(both, now))
+        val list = if (both == theirs.list.wanted()) theirs.list else theirs.list.change(both, now, rules.days(both).next(now), slack(both, now).copy(answered = answered))
         agreed = theirs
         arrived = null
         settings(list)

@@ -2,6 +2,7 @@ package dev.kwabena.focus.desk
 
 import dev.kwabena.focus.data.Task
 import dev.kwabena.focus.page.blockPage
+import dev.kwabena.focus.rules.Answer
 import dev.kwabena.focus.rules.AppUse
 import dev.kwabena.focus.rules.Config
 import dev.kwabena.focus.rules.DAY
@@ -18,6 +19,7 @@ import dev.kwabena.focus.ui.ANYTHING
 import dev.kwabena.focus.ui.Blocked
 import dev.kwabena.focus.ui.DotFont
 import dev.kwabena.focus.ui.EVERYTHING
+import dev.kwabena.focus.ui.Question
 import dev.kwabena.focus.ui.Standing
 import dev.kwabena.focus.ui.blocked
 import dev.kwabena.focus.ui.clockTime
@@ -29,6 +31,7 @@ import dev.kwabena.focus.ui.fullDate
 import dev.kwabena.focus.ui.headline
 import dev.kwabena.focus.ui.minutes
 import dev.kwabena.focus.ui.minutesUp
+import dev.kwabena.focus.ui.question
 import dev.kwabena.focus.ui.since
 import dev.kwabena.focus.ui.standings
 import dev.kwabena.focus.ui.weekday
@@ -231,6 +234,12 @@ class Face(private val desk: Desk) {
             if (reason != null && !focusing && state.passesLeft > 0) "Use a pass, ${state.passesLeft} left" else null, reason != null,
         )
     }
+
+    /** What to ask about [app], or null when there is nothing to ask. */
+    fun question(app: String): Question? = if (desk.unsorted(app)) question(app, name(app), desk.rules, desk.config, desk.history(), desk.zone, desk.now()) else null
+
+    /** Answers it, for the same app on other devices too. */
+    fun answer(app: String, answer: Answer) = desk.answer(others.let { other -> other.keys.filter { alike(it) == app }.toSet() + app }, answer)
 
     /** The same as a web page, for when [app] was open in a browser at [host]. */
     fun page(app: String, host: String): String = blockPage(blocked(app), name(app), host)

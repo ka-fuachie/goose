@@ -46,6 +46,50 @@ struct WallView: View {
     }
 }
 
+/// Asks whether an app nobody ever sorted should count.
+struct AskView: View {
+    @EnvironmentObject private var model: Model
+    let app: String
+    /// With nothing when it was closed without an answer.
+    let done: (Answer?) -> Void
+
+    var body: some View {
+        // Looks again every second, because it can open or close in the meantime.
+        let _ = model.now
+        if let question = model.face.question(app: app) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 16) {
+                    AppIcon(app: app, size: 54)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(question.title).headline(30).fixedSize(horizontal: false, vertical: true)
+                        Text(question.brief).muted().fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                }.padding(.trailing, 14)
+                HStack(alignment: .top, spacing: 10) {
+                    choice(.clock, "Let it count", question.count, .count)
+                    choice(.unlock, "Leave it out", question.leave, .leave)
+                }.padding(.top, 22).fixedSize(horizontal: false, vertical: true)
+                TextButton(text: "It is essential, never close it") { done(.essential) }.frame(maxWidth: .infinity).padding(.top, 10).padding(.bottom, -8)
+            }
+            .padding(26).frame(width: 460)
+            .background(LinearGradient(colors: [Color(red: 0x26 / 255, green: 0x23 / 255, blue: 0x1F / 255), Color(red: 0x18 / 255, green: 0x16 / 255, blue: 0x13 / 255)], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 24))
+            .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(LinearGradient(colors: [.white.opacity(0.1), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom)))
+            .overlay(alignment: .topTrailing) { IconButton(glyph: .cross, name: "Close", size: 12) { done(nil) }.padding(8) }
+        } else { Color.clear.frame(width: 460, height: 1).onAppear { done(nil) } }
+    }
+
+    private func choice(_ glyph: Glyph, _ name: String, _ about: String, _ answer: Answer) -> some View {
+        Button { done(answer) } label: {
+            VStack(alignment: .leading, spacing: 12) {
+                Icon(glyph: glyph, size: 15).frame(width: 34, height: 34).background(.white.opacity(0.07), in: Circle())
+                VStack(alignment: .leading, spacing: 2) { Text(name).strong(16); Text(about).muted().fixedSize(horizontal: false, vertical: true) }
+                Spacer(minLength: 0)
+            }.padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(Ink.raised, in: RoundedRectangle(cornerRadius: 14))
+        }.buttonStyle(Press())
+    }
+}
+
 /// Says that something closes in a minute or less, in the corner, without getting in the way.
 @MainActor
 final class Warning {

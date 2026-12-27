@@ -36,6 +36,9 @@ interface Apps {
     val version: Int get() = 0
 }
 
+/** [app] here, and the same one on other devices. */
+fun Apps.same(app: String): Set<String> = elsewhere().filter { alike(it) == app }.toSet() + app
+
 /** Settings has to stay open too, because that is where this app is turned off. */
 fun Context.fixed(): List<String> = listOfNotNull(dialer(), "com.android.settings") + clocks()
 

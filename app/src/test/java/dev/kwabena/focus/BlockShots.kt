@@ -8,9 +8,11 @@ import dev.kwabena.focus.data.Task
 import dev.kwabena.focus.rules.MINUTE
 import dev.kwabena.focus.rules.Reason
 import dev.kwabena.focus.rules.SECOND
+import dev.kwabena.focus.ui.AskScreen
 import dev.kwabena.focus.ui.BlockActions
 import dev.kwabena.focus.ui.BlockScreen
 import dev.kwabena.focus.ui.Blocked
+import dev.kwabena.focus.ui.Question
 import dev.kwabena.focus.watch.WarningCard
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,4 +50,9 @@ class BlockShots {
     @Test fun gateStarted() = take("block-gate-started", blocked.copy(reason = Reason.Gate(6 * MINUTE), tasks = emptyList(), opensAt = null))
 
     @Test fun warning() = shot("warning") { Box(Modifier.background(Color(0xFF574A68))) { WarningCard({}, {}) } }
+
+    private val open = Question("Docs", "Should Docs count?", "*Counting* has everything you did not leave out, so it has Docs too.", "", "In Counting, 15 min an hour", "Counting does not close it", closed = false)
+    private fun ask(name: String, question: Question) = shot(name) { Box(Modifier.background(Color(0xFF574A68))) { AskScreen(question, {}, {}) } }
+    @Test fun ask() = ask("ask", open)
+    @Test fun askClosed() = ask("ask-closed", open.copy(title = "Docs was never sorted", why = "*Counting* is closed until 10:41, and Docs with it.", count = "Closed until 10:41", leave = "Opens now", closed = true))
 }

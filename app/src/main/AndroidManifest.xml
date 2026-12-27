@@ -78,6 +78,14 @@
             android:launchMode="singleTask"
             android:taskAffinity=".block" />
 
+        <activity
+            android:name=".AskActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity=".ask"
+            android:theme="@style/Theme.Focus.Over" />
+
         <receiver
             android:name=".Ring"
             android:exported="false" />

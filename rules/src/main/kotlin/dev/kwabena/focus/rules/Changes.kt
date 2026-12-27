@@ -7,8 +7,11 @@ import dev.kwabena.focus.rules.Group.Kind
  *
  * [before] is how the day started. A group made since then can be changed freely, and an app that nothing closed then
  * can be kept open: neither ends up looser than the day began. [fresh] are apps that are new on the phone.
+ *
+ * [answered] are apps that somebody was just asked about. The answer counts at once for those that were never sorted, and only
+ * for those. [undone] are apps whose answer is taken back right after it was given.
  */
-data class Slack(val before: Config? = null, val fresh: Set<String> = emptySet()) {
+data class Slack(val before: Config? = null, val fresh: Set<String> = emptySet(), val answered: Set<String> = emptySet(), val undone: Set<String> = emptySet()) {
     /** Groups made today, or that had nothing in them this morning. */
     fun made(group: String) = before != null && before.find(group)?.takeIf { !it.empty } == null
     fun mayOpen(app: String) = app in fresh || (before != null && before.opener(app) == null && before.groupsWith(app).none { before.closes(it) })
@@ -20,6 +23,7 @@ fun Config.closes(group: String): Boolean =
 
 /** The stricter of the two, setting by setting. */
 fun strictest(now: Config, wanted: Config, slack: Slack = Slack()): Config {
+    if (slack.answered.isNotEmpty()) return strictest(now, wanted, slack.copy(fresh = slack.fresh + now.unsorted(slack.answered), answered = emptySet()))
     val made = (now.groups + wanted.groups).filter { it.kind != Kind.Open && slack.made(it.id) }.map { it.id }.toSet()
     val ids = (now.groups + wanted.groups).map { it.id }.distinct()
     val limits = join(now.limits.filter { it.closes !in made }, wanted.limits.filter { it.closes !in made }, { it.id }) { a, b ->
@@ -49,6 +53,7 @@ fun strictest(now: Config, wanted: Config, slack: Slack = Slack()): Config {
             length = minOf(now.passes.length, wanted.passes.length),
         ),
         focusCloses = closed(now.focusCloses, wanted.focusCloses),
+        sorted = now.sorted - slack.undone + wanted.sorted,
     )
     return strict.letOut(now, wanted, made, slack).tidy()
 }

@@ -40,6 +40,7 @@ private fun Config.json(): JSONObject = JSONObject()
     .put("focusCloses", JSONArray(focusCloses.sorted()))
     .put("focusLength", focusLength)
     .put("dayStartHour", dayStartHour)
+    .apply { if (sorted.isNotEmpty()) put("sorted", JSONArray(sorted.sorted())) }
 
 /** The settings now and later, the way devices send them to each other. */
 fun List<Dated>.toBody(): JSONObject = JSONObject().put("list", JSONArray(map { JSONObject().put("from", it.from).put("config", it.config.json()) }))
@@ -76,6 +77,7 @@ fun configFromJson(text: String): Config = JSONObject(text).run {
         focusCloses = getJSONArray("focusCloses").strings(),
         focusLength = getLong("focusLength"),
         dayStartHour = getInt("dayStartHour"),
+        sorted = optJSONArray("sorted")?.strings().orEmpty(),
     )
 }
 

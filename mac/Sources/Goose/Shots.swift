@@ -133,5 +133,12 @@ enum Shots {
         shot("settings", home, HomeView())
         model.update.got = (12, 18)
         shot("settings-getting", home, HomeView())
+        let all = face.draft(group: nil, newId: "all")
+        all.name(text: "Counting")
+        all.become(kind: 1)
+        all.save()
+        shot("ask", nil, AskView(app: "mac:com.apple.TextEdit") { _ in }.padding(30))
+        use("mac:com.apple.TextEdit", 15)
+        shot("ask-closed", nil, AskView(app: "mac:com.apple.TextEdit") { _ in }.padding(30))
     }
 }

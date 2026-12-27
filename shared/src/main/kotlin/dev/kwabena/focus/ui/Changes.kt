@@ -46,6 +46,8 @@ fun differences(before: Config, after: Config, name: (String) -> String): List<S
         if ((id in before.focusCloses) != (id in after.focusCloses)) add("${group.name}: ${if (id in after.focusCloses) "closes" else "stays open"} while you focus")
         if ((id in before.gate.closes) != (id in after.gate.closes)) add("${group.name}: ${if (id in after.gate.closes) "waits" else "no longer waits"} for the morning focus")
     }
+    (after.sorted - before.sorted).let { if (it.isNotEmpty()) add("${it.map(name).sorted().together()} ${if (it.size == 1) "counts" else "count"}") }
+    (before.sorted - after.sorted).let { if (it.isNotEmpty()) add("Not sorted any more: ${it.map(name).sorted().together()}") }
     if (before.gate.on != after.gate.on) add("Morning gate ${if (after.gate.on) "on" else "off"}")
     if (before.gate.focus != after.gate.focus) add("Morning gate: ${before.gate.focus / MINUTE} min → ${after.gate.focus / MINUTE} min")
     if (before.passes.perWeek != after.passes.perWeek) add("Passes: ${before.passes.perWeek} → ${after.passes.perWeek} a week")

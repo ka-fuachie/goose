@@ -86,6 +86,8 @@ enum Glyph: String {
     case gear = "M2.5 5.5h6M12 5.5h1.5M2.5 10.5h1.5M7.5 10.5h6M8.5 5.5a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0-3.4 0zM4.1 10.5a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0-3.4 0z"
     case open = "M9.5 3H13v3.5M13 3L7.5 8.5M12 9.5V13H3V4h3.5"
     case target = "M2 8a6 6 0 1 0 12 0a6 6 0 1 0-12 0zM5.6 8a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0-4.8 0z"
+    case clock = "M2.2 8a5.8 5.8 0 1 0 11.6 0a5.8 5.8 0 1 0-11.6 0zM8 4.8V8l2.2 1.6"
+    case unlock = "M4.8 7.2h6.4a1.6 1.6 0 0 1 1.6 1.6v3.4a1.6 1.6 0 0 1-1.6 1.6H4.8a1.6 1.6 0 0 1-1.6-1.6V8.8A1.6 1.6 0 0 1 4.8 7.2zM5.4 7.2V5a2.6 2.6 0 0 1 5-1"
     case goose = "goose"
 
     var solid: Bool { self == .play || self == .pause || self == .stop }

@@ -24,6 +24,10 @@ final class Model: ObservableObject {
     var onChange: () -> Void = {}
     var onWall: (String?) -> Void = { _ in }
     var onOpen: (Place) -> Void = { _ in }
+    /// Asks whether an app should count, over the window that is there.
+    var onAsk: (String, CGRect?) -> Void = { _, _ in }
+    /// Whether there is a question on the screen.
+    var asking: () -> Bool = { false }
 
     @Published private(set) var now: Now
     @Published var place = Place.today

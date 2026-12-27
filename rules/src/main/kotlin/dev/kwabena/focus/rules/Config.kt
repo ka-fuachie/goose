@@ -61,6 +61,8 @@ data class Config(
     /** What the focus timer counts down from. */
     val focusLength: Long,
     val dayStartHour: Int,
+    /** Apps that may stay in a group with everything in it. They were asked about, so they are not asked about again. */
+    val sorted: Set<String> = emptySet(),
 ) {
     fun find(group: String): Group? = groups.firstOrNull { it.id == group }
 
