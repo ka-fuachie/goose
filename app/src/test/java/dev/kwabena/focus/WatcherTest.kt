@@ -222,6 +222,19 @@ class WatcherTest {
         assertEquals(listOf("ask docs", "warn docs"), phone.did)
     }
 
+    @Test fun `the notice goes when an answer leaves the app out`() {
+        counting()
+        see("docs")
+        core.letBe("docs")
+        run(5 * MINUTE - 10 * SECOND)
+        assertEquals("warn docs", phone.did.last())
+        core.answer(setOf("docs"), Answer.Leave)
+        watcher.tick()
+        assertEquals("unwarn", phone.did.last())
+        run(MINUTE)
+        assertEquals("unwarn", phone.did.last())
+    }
+
     @Test fun `an answer opens an app that is closed`() {
         counting()
         see("docs")
