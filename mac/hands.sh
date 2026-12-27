@@ -6,7 +6,7 @@
 #   window                opens Goose's own window
 #   go https://...        opens a website in Edge
 #   mark; until_ 8 said "block mac:"    waits until Goose's log says that, from the mark on
-#   allow_                answers what macOS asks, when it does
+#   allow_                answers what macOS asks, when it does. "film" does that first, because the Macs at GitHub ask things of their own
 #   ok "..." / no "..."   it does, or it does not. "no" takes a picture and makes the check fail
 #   picture <name>        film <name> <seconds>; ...; keep
 OUT=$PWD/mac/build/check DATA=/tmp/goose-check LOG=/tmp/goose-check.log APP=$PWD/mac/build/Goose.app ID=dev.kwabena.goose
@@ -15,7 +15,7 @@ failed=0
 ok() { echo "ok   $1"; }
 no() { echo "FAIL $1"; failed=$((failed + 1)); picture "fail-$failed-${1// /-}"; tail -5 "$LOG"; }
 picture() { screencapture -x "$OUT/$1.png"; }
-film() { screencapture -x -v -V "$2" "$OUT/$1.mov" & FILM=$! FILMED=$1; sleep 1; }
+film() { allow_ | grep -v "^windows"; screencapture -x -v -V "$2" "$OUT/$1.mov" & FILM=$! FILMED=$1; sleep 1; }
 keep() { wait "$FILM"; avconvert -s "$OUT/$FILMED.mov" -o "$OUT/$FILMED.mp4" -p Preset1920x1080 >/dev/null 2>&1 && rm "$OUT/$FILMED.mov"; }
 # until_ <seconds> <command...>
 until_() { { set +x; } 2>/dev/null; local n=$(($1 * 5)); shift; for _ in $(seq $n); do "$@" >/dev/null 2>&1 && { set -x; return 0; }; sleep 0.2; done; set -x; return 1; }
@@ -53,7 +53,7 @@ if CommandLine.arguments.dropFirst().first == "--allow" {
     for owner in owners { look(AXUIElementCreateApplication(owner)) }
     // It hides where its buttons are, but not where it is: on the right, near the bottom.
     func high(_ window: [String: Any]) -> CGRect { CGRect(dictionaryRepresentation: window[kCGWindowBounds as String] as! CFDictionary) ?? .zero }
-    let asks = windows.filter { ($0[kCGWindowLayer as String] as? Int ?? 0) > 0 && (200...420).contains(high($0).width) && high($0).height > 150 }
+    let asks = windows.filter { $0[kCGWindowOwnerName as String] as? String == "UserNotificationCenter" && (200...420).contains(high($0).width) && high($0).height > 150 }
     print("windows:", windows.map { "\($0[kCGWindowOwnerName as String] ?? "?") \($0[kCGWindowLayer as String] ?? "?") \(high($0))" })
     guard let ask = asks.first else { print("nobody asks"); exit(1) }
     let frame = high(ask), at = CGPoint(x: frame.minX + frame.width * 0.727, y: frame.maxY - 29)
