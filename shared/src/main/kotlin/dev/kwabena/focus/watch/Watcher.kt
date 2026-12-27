@@ -93,6 +93,8 @@ class Watcher(private val keeper: Keeper, private val hands: Hands) {
                     continue
                 }
             }
+            // It had a limit until just now, before somebody left it out.
+            if (warned == one.app && status?.left == null) unwarn()
             if (status == null) continue
 
             next = minOf(next, now + BUSY, status.next)
