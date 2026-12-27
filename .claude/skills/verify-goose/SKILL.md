@@ -79,6 +79,8 @@ Press things by name, never by place. The names are what a screen reader says, s
 scripts/ci.sh pictures try-mac /tmp/seen      # after only some parts. "mac" and "phone" are of the last whole check
 ```
 
+On the phone, each part that was named is filmed from its start, for three minutes at most: `sort.mp4` for `sort`. The whole check makes pictures only.
+
 Look at every picture and film that has to do with the change. A line that says `ok` is not enough when it is about how something looks.
 
 What counts as proof:

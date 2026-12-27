@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 [ -n "${CI:-}" ] || { echo "Only for GitHub"; exit 1; }
 . mac/hands.sh
 ONLY=" $* "
-part() { [ "$ONLY" = "  " ] || [[ "$ONLY" == *" $1 "* ]]; }
+part() { { [ "$ONLY" = "  " ] || [[ "$ONLY" == *" $1 "* ]]; } && { allow_ >/dev/null; true; }; }
 mkdir -p "$OUT"; rm -rf "$DATA" "$LOG"; mkdir -p "$DATA"; touch "$LOG"
 PS4='+ $SECONDS '; set -x
 allow mine kTCCServiceAppleEvents $ID 0 $EDGE

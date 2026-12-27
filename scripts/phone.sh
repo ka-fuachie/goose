@@ -11,7 +11,9 @@ ONE=com.google.android.contacts
 TWO=${TWO:-com.google.android.calendar}
 FAILED=0
 ONLY=" $* "
-part() { [ "$ONLY" = "  " ] || [[ "$ONLY" == *" $1 "* ]]; }
+# Films each part that was named, three minutes of it at most.
+part() { [ "$ONLY" = "  " ] || { [[ "$ONLY" == *" $1 "* ]] && reel "$1"; }; }
+reel() { [ -z "${REEL:-}" ] || save "$REEL"; REEL=$1; [ -z "$1" ] || record "$1" 180; }
 
 ask() { sh_ am broadcast -n $APP/$CODE.Remote "$@" | sed -n 's/.*data="\(.*\)"/\1/p'; }
 state() { ask --es app "${1:-$ONE}"; }
@@ -352,6 +354,7 @@ adb logcat -d -s Link:V | tail -12 | cut -c1-200
 scripts/local.sh stop
 fi
 
+reel ""
 if [ -n "${STEPS:-}" ]; then
 echo "steps"
 eval "$STEPS"
