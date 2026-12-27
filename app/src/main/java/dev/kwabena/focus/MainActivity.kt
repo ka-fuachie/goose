@@ -38,6 +38,7 @@ import dev.kwabena.focus.rules.Reason
 import dev.kwabena.focus.rules.SECOND
 import dev.kwabena.focus.rules.Session
 import dev.kwabena.focus.rules.at
+import dev.kwabena.focus.rules.catchers
 import dev.kwabena.focus.rules.closes
 import dev.kwabena.focus.rules.usage
 import dev.kwabena.focus.rules.wanted
@@ -46,6 +47,7 @@ import dev.kwabena.focus.share.Link
 import dev.kwabena.focus.share.Server
 import dev.kwabena.focus.share.Updates
 import dev.kwabena.focus.ui.ANYTHING
+import dev.kwabena.focus.ui.Apps
 import dev.kwabena.focus.ui.Change
 import dev.kwabena.focus.ui.ChangesScreen
 import dev.kwabena.focus.ui.DeviceLine
@@ -68,6 +70,7 @@ import dev.kwabena.focus.ui.SetupActions
 import dev.kwabena.focus.ui.SetupScreen
 import dev.kwabena.focus.ui.SetupState
 import dev.kwabena.focus.ui.SiteIcons
+import dev.kwabena.focus.ui.SortScreen
 import dev.kwabena.focus.ui.Standing
 import dev.kwabena.focus.ui.StoppedScreen
 import dev.kwabena.focus.ui.TaskActions
@@ -79,9 +82,11 @@ import dev.kwabena.focus.ui.UpdateActions
 import dev.kwabena.focus.ui.UpdateNote
 import dev.kwabena.focus.ui.UpdateScreen
 import dev.kwabena.focus.ui.UpdateState
+import dev.kwabena.focus.ui.Unsorted
 import dev.kwabena.focus.ui.UsageActions
 import dev.kwabena.focus.ui.UsageScreen
 import dev.kwabena.focus.ui.UsageState
+import dev.kwabena.focus.ui.answered
 import dev.kwabena.focus.ui.clockTime
 import dev.kwabena.focus.ui.countdown
 import dev.kwabena.focus.ui.describe
@@ -90,6 +95,7 @@ import dev.kwabena.focus.ui.fullDate
 import dev.kwabena.focus.ui.minutes
 import dev.kwabena.focus.ui.minutesUp
 import dev.kwabena.focus.ui.rememberNow
+import dev.kwabena.focus.ui.same
 import dev.kwabena.focus.ui.show
 import dev.kwabena.focus.ui.shown
 import dev.kwabena.focus.ui.since
@@ -100,7 +106,7 @@ import java.util.UUID
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class Place { Today, Tasks, Limits, Usage, Group, Mornings, Changes, Devices, Picker, Setup, Update }
+private enum class Place { Today, Tasks, Limits, Usage, Group, Mornings, Changes, Devices, Picker, Setup, Update, Sort }
 
 private val ConfigSaver = Saver<Config?, String>(save = { it?.toJson() }, restore = ::configFromJson)
 
@@ -156,6 +162,9 @@ class MainActivity : ComponentActivity() {
             else -> null
         }
         val standings = core.standings(data, now)
+        val installed = LocalApps.current
+        // Not looked up again while time goes on, so what is in the list stays where it is.
+        val unsorted = remember(visits, config, data.configs, data.elsewhere) { core.toSort(installed) }
         val update by updates.state.collectAsStateWithLifecycle()
         val old = data.home?.old
         LaunchedEffect(old) { if (old != null) updates.look(again = true) }
@@ -281,9 +290,20 @@ class MainActivity : ComponentActivity() {
                 remove = { core.store.removeTask(it.id) },
             ), typing)
             Place.Limits -> LimitsScreen(
-                LimitsState(standings, config, data.configs.wanted() != config, core.rules.passesLeft(config, data.history, now), core.changesNote(data, now), off, data.home?.others?.map { it.name }, link.status.collectAsStateWithLifecycle().value != Link.Status.Offline, link.stuck.collectAsStateWithLifecycle().value != null),
-                LimitsActions({ place = Place.Today }, { go(Place.Usage) }, ::edit, ::create, { go(Place.Mornings) }, { go(Place.Setup) }, { go(Place.Changes) }, { go(Place.Devices) }),
+                LimitsState(standings, config, data.configs.wanted() != config, core.rules.passesLeft(config, data.history, now), core.changesNote(data, now), off, data.home?.others?.map { it.name }, link.status.collectAsStateWithLifecycle().value != Link.Status.Offline, link.stuck.collectAsStateWithLifecycle().value != null, unsorted.size),
+                LimitsActions({ place = Place.Today }, { go(Place.Usage) }, ::edit, ::create, { go(Place.Mornings) }, { go(Place.Setup) }, { go(Place.Changes) }, { go(Place.Devices) }, { go(Place.Sort) }),
             )
+            Place.Sort -> {
+                val apps = LocalApps.current
+                var said by remember { mutableStateOf<String?>(null) }
+                SortScreen(
+                    unsorted, said, { picked, answer ->
+                        core.answer(picked.flatMap(apps::same).toSet(), answer)
+                        said = answered(picked.map(apps::name), answer)
+                    },
+                    onUndo = { core.undo(); said = null }, onBack = ::back,
+                )
+            }
             Place.Usage -> {
                 val groups = config.groups.filter { it.kind != Group.Kind.Open && !it.empty }
                 val chosen = groups.firstOrNull { it.id == usageOf }
@@ -475,6 +495,15 @@ private fun Core.picks(group: String, wanted: Config): Picks {
         others = wanted.canHold(group).filter { !it.empty }.map { it to wanted.apps(it.id).sorted() },
         open = wanted.groups.filter { it.kind == Group.Kind.Open && it.id != group }.flatMap { open -> wanted.apps(open.id).map { it to open.name } }.toMap(),
     )
+}
+
+/** Apps that were never sorted, on all devices. What was used most comes first. */
+private fun Core.toSort(apps: Apps): Unsorted {
+    if (config.catchers().isEmpty()) return Unsorted()
+    val used = data.history.uses.groupBy { apps.alike(it.app) }.mapValues { (_, uses) -> uses.sumOf { it.span.length } }
+    fun List<String>.left() = unsorted(this).let { left -> filter { it in left } }.sortedByDescending { used[it] ?: 0 }
+    val here = apps.all().left()
+    return Unsorted(here, apps.elsewhere().left().filter { apps.alike(it) !in here })
 }
 
 private fun Core.changesNote(data: Data, now: Long): String {
