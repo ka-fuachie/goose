@@ -1,7 +1,7 @@
 #!/bin/bash
 # mac/check.sh [parts]: runs the app that mac/build.sh made and sees whether it closes what it should. Only for a Mac on GitHub: it
 # gives Goose permissions behind the back of macOS, which a normal Mac does not allow. Pictures and films are in mac/build/check.
-# Name parts to run only those: limits sites slow picker share idle clock update. "none" runs only the steps in $STEPS, which are written
+# Name parts to run only those: limits sites slow picker share idle clock sort update. "none" runs only the steps in $STEPS, which are written
 # with what is in mac/hands.sh and run at the end, with Goose open, eight seconds of use allowed and ten seconds closed.
 cd "$(dirname "$0")/.."
 [ -n "${CI:-}" ] || { echo "Only for GitHub"; exit 1; }
@@ -67,7 +67,7 @@ fi
 
 if part slow; then
 # A browser that is on the screen and does not answer, because it was stopped. Apps close in time all the same.
-film slow 50
+film slow 30
 answers() { pkill "-$1" -x "Microsoft Edge"; }
 go https://example.org/slow; until_ 10 said "at https://example.org/slow" && ok "knows the page of a browser" || no "knows the page of a browser"
 answers STOP; sleep 3; mark; open -b $EDIT
@@ -77,7 +77,7 @@ sleep 1.5; hidden $EDIT && ok "and it is out of sight" || no "and it is out of s
 answers CONT
 keep
 # One that answers, but takes more than a second for it nearly every time.
-film slow-site 45
+film slow-site 30
 { while sleep 0.3; do answers STOP; sleep 1.5; answers CONT; done; } 2>/dev/null & SLOW=$!
 mark; go https://example.com/slow
 until_ 30 said "turn away site:example.com" && ok "closes a website in a slow browser" || no "closes a website in a slow browser"
@@ -150,10 +150,34 @@ kill -0 "$PID" && ok "and goes on" || no "and goes on"
 # Set by hand, five minutes on, which would be the end of a break of ten seconds.
 WAS=$(anchor); mark; open -b $EDIT; until_ 14 said "block mac:$EDIT" || no "closes an app before the clock is changed"
 later +5M; mark; open -b $EDIT; until_ 5 said "block mac:$EDIT" && ok "a clock that is changed by hand opens nothing" || no "a clock that is changed by hand opens nothing"; picture clock-changed
-kill "$PID"; sleep 1; mark; goose; until_ 15 said "pages ready"; sleep 1
+# After the part about sharing there are things here that no server has heard of, which it has to start with too.
+kill "$PID"; sleep 1; mark; goose; until_ 15 said "pages ready" && sleep 1 && pgrep -qf "$APP/Contents/MacOS/Goose" && ok "starts again with what it knows" || no "starts again with what it knows"
 [ -n "$WAS" ] && [ "$(anchor)" = "$WAS" ] && ok "also not right after Goose starts" || no "also not right after Goose starts"
 PID=$(pgrep -f "$APP/Contents/MacOS/Goose")
 later -5M; sudo systemsetup -setusingnetworktime on
+keep
+fi
+
+if part sort; then
+# Apps nobody ever said anything about, in a group with everything but Edge in it that opens for eight seconds in ten minutes.
+ONE=com.apple.calculator TWO=com.apple.Dictionary THREE=com.apple.Chess
+now() { sqlite3 "$DATA/goose.db" "SELECT value FROM kept WHERE name = 'note settings'"; }
+kill "$PID"; sleep 1; mark
+sqlite3 "$DATA/goose.db" "UPDATE kept SET value = '{\"list\":[{\"from\":0,\"config\":{\"groups\":[{\"id\":\"social\",\"name\":\"Social\",\"apps\":[\"mac:$EDIT\"]},{\"id\":\"all\",\"name\":\"Counting\",\"kind\":\"Everything\",\"apps\":[\"mac:$EDGE\"]}],\"limits\":[{\"id\":\"all-window\",\"counts\":\"all\",\"closes\":\"all\",\"allow\":8000,\"window\":600000}],\"gate\":{\"on\":false,\"closes\":[],\"focus\":600000,\"early\":7200000},\"passes\":{\"perWeek\":2,\"length\":8000},\"focusCloses\":[\"all\"],\"focusLength\":60000,\"dayStartHour\":4}}]}' WHERE name = 'note settings'"
+goose; until_ 15 said "pages ready" || no "starts with an app to ask about"; PID=$(pgrep -f "$APP/Contents/MacOS/Goose")
+film sort 40
+open -b $ONE; until_ 6 said "ask mac:$ONE" && ok "asks about an app nobody sorted" || no "asks about an app nobody sorted"; sleep 1; picture ask
+press "Leave it out" || no "the question can be answered"
+now | grep -q "\"apps\":\[\"mac:$ONE\",\"mac:$EDGE\"\]" && ok "leaving it out is kept" || no "leaving it out is kept"
+mark; open -b $TWO; until_ 6 said "ask mac:$TWO"; sleep 1; press "Let it count"
+until_ 14 said "block mac:$TWO" && ok "what counts closes" || no "what counts closes"; sleep 1.5; picture ask-counted
+said "ask mac:$TWO.*" && [ "$(tail -n +"$FROM" "$LOG" | grep -c "ask mac:$TWO")" = 1 ] && ok "and is not asked about again" || no "and is not asked about again"
+mark; open -b $THREE; until_ 6 said "ask mac:$THREE" && ok "asks in place of the closed screen" || no "asks in place of the closed screen"; sleep 1.5; picture ask-closed
+# macOS does not hide an app that is still starting, and Chess takes a few seconds for that.
+until_ 8 hidden $THREE && ok "with the app out of sight" || no "with the app out of sight"; sleep 1
+mark; press "It is essential, never close it" 3
+! hidden $THREE && ! said "block" && ok "what is essential opens at once" || no "what is essential opens at once"; picture ask-essential
+killall Calculator Dictionary Chess
 keep
 fi
 

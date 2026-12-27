@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks the installed debug build on a connected phone or emulator, with limits of seconds in place of minutes.
-# Name parts to run only those: visits focus groups rest sites window split restart screens update share
+# Name parts to run only those: visits focus groups rest sort sites window split restart screens update share
 # "none" runs only the steps in $STEPS, which are written with what is here and in hands.sh, and run at the end.
 # It changes the app's settings and clears its data, so do not run it on a phone you use.
 set -u
@@ -24,6 +24,7 @@ bad() { echo "  FAIL  $1"; shot "fail-$(echo "$1" | tr -c 'a-z0-9\n' - | cut -c1
 check() { if eval "$2"; then ok "$1"; else bad "$1 ($2) top=$(top) $(state)"; fi; }
 until_() { for _ in $(seq 1 $(($2 * 4))); do if eval "$1"; then return 0; fi; sleep 0.25; done; return 1; }
 blocked() { top | grep -q BlockActivity; }
+asked() { top | grep -q AskActivity; }
 in_app() { top | grep -q "^$1/"; }
 press() {
   local at; for _ in 1 2 3; do at=$(place "$1") && [ -n "$at" ] && break; sleep 2; done
@@ -133,7 +134,8 @@ APPS=com.android.vending fresh --es others "'*'" --es open $ONE --ei window 15 -
 adb install -r "${DEBUG:-app/build/outputs/apk/debug/app-debug.apk}" >/dev/null
 check "Settings is kept open after an update" 'until_ "state com.android.settings | grep -q open=essentials" 20'
 until_ 'sh_ dumpsys accessibility | grep -q "Bound services:{Service"' 20
-open_ $TWO
+# Nobody ever said anything about this one, so it is asked about before it counts.
+open_ $TWO; until_ asked 8; press "Let it count"
 check "an app nobody picked closes" 'until_ "state $TWO | grep -q closed=Window" 30 && until_ blocked 5'
 open_ $ONE; sleep 3
 check "what is left out stays open" 'in_app $ONE'
@@ -164,6 +166,49 @@ adb emu gsm call 5551234 >/dev/null; sleep 6; shot call
 adb emu gsm accept 5551234 >/dev/null; sleep 5; shot call-answered
 check "a call comes through" 'sh_ dumpsys telecom | grep -q "ACTIVE" && ! adb logcat -d -s Watch:I | grep -E "block .*(dialer|incall|telecom)"'
 adb emu gsm cancel 5551234 >/dev/null; sleep 2; home
+fi
+
+if part sort; then
+echo "apps nobody sorted"
+THREE=${THREE:-com.google.android.apps.photos}
+APPS=com.android.vending fresh --es others "'*'" --es name Counting --es open com.android.settings --ei window 30 --ei length 600 --ei visit 300
+open_ $ONE
+check "an app nobody sorted is asked about" 'until_ asked 8'
+# Contacts opens a second screen a moment later, and the question has to come back over that.
+sleep 6; shot ask
+check "and the question stays" asked
+BEFORE=$(used $ONE); sleep 8
+check "time does not count behind it" 'asked && [ "$(used $ONE)" = "$BEFORE" ]'
+key KEYCODE_BACK 4
+check "closing the question leaves the app open" 'in_app $ONE'
+sleep 7
+check "and does not ask again while it is used" 'in_app $ONE'
+home; sleep 7; open_ $ONE
+check "it is asked again the next time" 'until_ asked 8'; sleep 3
+press "Let it count"
+check "letting it count goes on to the app" 'in_app $ONE && state | grep -q asks=false'
+check "and it counts until it closes" 'until_ blocked 45'; sleep 1; shot ask-counted
+home; sleep 1; open_ $TWO
+check "it is asked too when it is closed" 'until_ asked 8'; sleep 1; shot ask-closed
+press "Leave it out" 5
+check "leaving it out opens it at once" 'in_app $TWO && state $TWO | grep -q "closed=null left=null"'
+home; ask --es do start >/dev/null; open_ $THREE
+check "it is asked too during focus" 'until_ asked 8'; sleep 1; shot ask-focus
+press "It is essential, never close it" 5
+check "what is essential opens at once" 'in_app $THREE && state $THREE | grep -q open=essentials'
+home; sleep 1; ask --es do stop >/dev/null
+open_ $APP; sleep 4; press "Limits"; shot sort-limits; press "Sort your apps" 3; shot sort
+names | cut -c1-600
+check "Chrome was never sorted" 'state $WEB | grep -q asks=true'
+press "Chrome"; press "Count"; shot sort-answered
+check "an answer from the list counts" 'state $WEB | grep -q asks=false && ! state $WEB | grep -q left=null'
+press "Undo"
+check "and can be undone" 'state $WEB | grep -q asks=true'
+press "Chrome"; press "Leave out"
+check "also when it opens something" 'state $WEB | grep -q "closed=null left=null.*asks=false"'
+press "Undo"
+check "which closes it again" 'state $WEB | grep -q asks=true && ! state $WEB | grep -q closed=null'
+home
 fi
 
 if part sites; then

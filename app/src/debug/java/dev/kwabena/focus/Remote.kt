@@ -48,7 +48,7 @@ class Remote : BroadcastReceiver() {
                     if (others.isEmpty()) limited
                     else limited.limited(Group(
                         "others", intent.getStringExtra("name") ?: "Others", others - "*", kind = if ("*" in others) Group.Kind.Everything else Group.Kind.Picked,
-                    ), null, seconds("window", 900) to seconds("length", 3600), null),
+                    ), null, seconds("window", 900) to seconds("length", 3600), null).let { it.copy(focusCloses = it.focusCloses + "others") },
                 )
             }
             "task" -> core.store.addTask(intent.getStringExtra("title").orEmpty(), 10, intent.getStringExtra("next").orEmpty())
@@ -76,6 +76,6 @@ class Remote : BroadcastReceiver() {
         }
         val app = intent.getStringExtra("app").orEmpty()
         val used = core.data.history.uses.groupBy { it.app }.mapValues { (_, uses) -> uses.sumOf { it.span.length } / SECOND }
-        resultData = "on=${WatchService.isOn(context)} closed=${core.status(app)?.closed} left=${core.status(app)?.left?.div(SECOND)} open=${core.config.opener(app)?.id} link=${if (core.data.home == null) null else context.link.status.value} focus=${core.data.history.session?.running} used=$used stops=${core.data.stops.size}"
+        resultData = "on=${WatchService.isOn(context)} closed=${core.status(app)?.closed} left=${core.status(app)?.left?.div(SECOND)} open=${core.config.opener(app)?.id} asks=${core.unsorted(app)} link=${if (core.data.home == null) null else context.link.status.value} focus=${core.data.history.session?.running} used=$used stops=${core.data.stops.size}"
     }
 }
