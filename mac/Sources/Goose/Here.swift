@@ -13,16 +13,26 @@ final class MacTime: SystemTime {
         sysctlbyname("kern.bootsessionuuid", &text, &size, nil, 0)
         return String(cString: text).utf8.reduce(Int32(17)) { $0 &* 31 &+ Int32($1) }
     }()
-    /// Whether the network sets the clock. Asked now and then, because it can be turned off.
-    var automatic: Bool {
-        if elapsed - asked > 30_000 {
-            asked = elapsed
-            answer = !(tell("/bin/launchctl", "print-disabled", "system") ?? "").contains("\"com.apple.timed\" => disabled")
+    /// Whether the network sets the clock, as far as is known. Something that is being drawn can ask this, so it never waits for the
+    /// answer. Until there is one it is false, and then a clock that was changed by hand is not believed.
+    private(set) var automatic = false
+    private let asking = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
+    /// What the switch in System Settings says. macOS has no public way to ask, and none of the commands say it to a normal user.
+    private static let network = dlopen("/System/Library/PrivateFrameworks/CoreTime.framework/CoreTime", RTLD_NOW)
+        .flatMap { dlsym($0, "TMIsAutomaticTimeEnabled") }.map { unsafeBitCast($0, to: (@convention(c) () -> Bool).self) }
+
+    /// Asks now and then, because it can be turned off.
+    init() {
+        asking.schedule(deadline: .now(), repeating: 30, leeway: .seconds(2))
+        asking.setEventHandler { [weak self] in
+            let said = MacTime.network?() ?? true
+            DispatchQueue.main.async { self?.automatic = said }
         }
-        return answer
+        asking.resume()
     }
-    private var asked: Int64 = -1_000_000
-    private var answer = true
+
+    deinit { asking.cancel() }
+
     var zoneName: String { TimeZone.current.identifier }
 }
 
