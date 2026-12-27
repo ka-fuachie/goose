@@ -7,6 +7,7 @@ A group with everything in it also has apps nobody thought of. Goose asks about 
 - An app is unsorted when only groups with everything in them have it, nobody left it out, and it was never answered for. Without such a group nobody sees any of this.
 - The question comes when an unsorted app is opened, and in place of the closed screen when the group is closed.
 - Let it count, leave it out, or never close it. The answer applies at once, also when that opens the app. Changing it later waits until 04:00 when that is looser.
+- Time stands still for the app while the question is there.
 - Closing the question is not an answer. The app counts, and is asked about the next time it is opened.
 - One answer is for the same app on every device.
 - The list on the phone goes through all of them, also those of the Mac. Only the last answer can be undone.

@@ -164,12 +164,17 @@ ONE=com.apple.calculator TWO=com.apple.Dictionary THREE=com.apple.Chess
 now() { sqlite3 "$DATA/goose.db" "SELECT value FROM kept WHERE name = 'note settings'"; }
 kill "$PID"; sleep 1; mark
 sqlite3 "$DATA/goose.db" "UPDATE kept SET value = '{\"list\":[{\"from\":0,\"config\":{\"groups\":[{\"id\":\"social\",\"name\":\"Social\",\"apps\":[\"mac:$EDIT\"]},{\"id\":\"all\",\"name\":\"Counting\",\"kind\":\"Everything\",\"apps\":[\"mac:$EDGE\"]}],\"limits\":[{\"id\":\"all-window\",\"counts\":\"all\",\"closes\":\"all\",\"allow\":8000,\"window\":600000}],\"gate\":{\"on\":false,\"closes\":[],\"focus\":600000,\"early\":7200000},\"passes\":{\"perWeek\":2,\"length\":8000},\"focusCloses\":[\"all\"],\"focusLength\":60000,\"dayStartHour\":4}}]}' WHERE name = 'note settings'"
+# What the parts before this one used counts in this group too, and it would be closed from the start.
+sqlite3 "$DATA/goose.db" "DELETE FROM kept WHERE name LIKE 'used %' OR name LIKE 'unsent used %'"
 goose; until_ 15 said "pages ready" || no "starts with an app to ask about"; PID=$(pgrep -f "$APP/Contents/MacOS/Goose")
-film sort 40
-open -b $ONE; until_ 6 said "ask mac:$ONE" && ok "asks about an app nobody sorted" || no "asks about an app nobody sorted"; sleep 1; picture ask
+film sort 50
+open -b $ONE; until_ 6 said "ask mac:$ONE" && ! said "block mac:$ONE" && ok "asks about an app nobody sorted" || no "asks about an app nobody sorted"; sleep 1; picture ask
 press "Leave it out" || no "the question can be answered"
 now | grep -q "\"apps\":\[\"mac:$ONE\",\"mac:$EDGE\"\]" && ok "leaving it out is kept" || no "leaving it out is kept"
-mark; open -b $TWO; until_ 6 said "ask mac:$TWO"; sleep 1; press "Let it count"
+# Longer than the eight seconds it may be open.
+mark; open -b $TWO; until_ 6 said "ask mac:$TWO"; sleep 10; picture ask-waiting
+! said "block mac:$TWO" && ! said "warn mac:$TWO" && ok "time stands still during the question" || no "time stands still during the question"
+press "Let it count"
 until_ 14 said "block mac:$TWO" && ok "what counts closes" || no "what counts closes"; sleep 1.5; picture ask-counted
 said "ask mac:$TWO.*" && [ "$(tail -n +"$FROM" "$LOG" | grep -c "ask mac:$TWO")" = 1 ] && ok "and is not asked about again" || no "and is not asked about again"
 mark; open -b $THREE; until_ 6 said "ask mac:$THREE" && ok "asks in place of the closed screen" || no "asks in place of the closed screen"; sleep 1.5; picture ask-closed

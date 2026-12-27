@@ -7,6 +7,8 @@ import dev.kwabena.focus.rules.HOUR
 import dev.kwabena.focus.rules.MINUTE
 import dev.kwabena.focus.rules.Reason
 import dev.kwabena.focus.rules.SECOND
+import dev.kwabena.focus.rules.Span
+import dev.kwabena.focus.rules.Use
 import dev.kwabena.focus.rules.total
 import dev.kwabena.focus.rules.wanted
 import dev.kwabena.focus.watch.Hands
@@ -207,6 +209,17 @@ class WatcherTest {
         see("docs")
         assertEquals(2, phone.did.count { it == "ask docs" })
         assertTrue(used("docs") >= MINUTE)
+    }
+
+    @Test fun `there is no warning together with the question`() {
+        counting()
+        core.store.addUses(listOf(Use("mail", Span(core.clock.now() - 4 * MINUTE - 30 * SECOND, core.clock.now()))))
+        see("docs")
+        assertEquals(listOf("ask docs"), phone.did)
+        see()
+        core.answer(setOf("docs"), Answer.Count)
+        see("docs")
+        assertEquals(listOf("ask docs", "warn docs"), phone.did)
     }
 
     @Test fun `an answer opens an app that is closed`() {
