@@ -111,8 +111,9 @@ class Watcher(private val keeper: Keeper, private val hands: Hands) {
             // Still there after the block screen opened, for example beside another app in split screen.
             // A browser needs longer to open a page.
             now - first >= (if (one.browser != null) PAGE else STUCK) -> {
-                hands.home()
+                // First, because a Mac looks again right away.
                 blockedAt -= one.app
+                hands.home()
             }
         }
     }

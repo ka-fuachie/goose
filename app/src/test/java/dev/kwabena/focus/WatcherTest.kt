@@ -89,6 +89,22 @@ class WatcherTest {
         assertTrue(used(MAPS) >= 5 * MINUTE)
     }
 
+    @Test fun `looking again while an app is sent away does not go on for ever`() {
+        lateinit var mac: Watcher
+        var homes = 0
+        // A Mac looks again right away, and the app is not gone yet.
+        mac = Watcher(core, object : Hands by phone {
+            override fun home() { if (++homes < 10) mac.see(listOf(Seen(LOOPS))) }
+        })
+        mac.see(listOf(Seen(LOOPS)))
+        time.pass(5 * MINUTE)
+        mac.tick()
+        time.pass(3 * SECOND)
+        mac.tick()
+        assertEquals(1, homes)
+        assertEquals(2, phone.did.count { it == "block $LOOPS" })
+    }
+
     @Test fun `closes a floating video`() {
         watcher.see(listOf(Seen(LOOPS, floating = true), Seen(MAPS)))
         run(5 * MINUTE)
