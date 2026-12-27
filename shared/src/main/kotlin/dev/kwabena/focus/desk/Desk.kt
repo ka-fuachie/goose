@@ -116,7 +116,10 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
                 in rows -> rows.getValue(kind)[id] = Row(body.time("at"), body.inner("body"))
             }
         }
-        unsent.entries.sortedBy { it.value }.also { unsent.clear() }.forEach { unsent[it.key] = it.value }
+        // Copied first. On a Mac what a map gave out cannot be read any more once the map has changed, and Goose would stop here.
+        val order = unsent.toList().sortedBy { it.second }
+        unsent.clear()
+        unsent += order
         count = unsent.values.maxOrNull() ?: 0
         keepOpen()
         settle()
