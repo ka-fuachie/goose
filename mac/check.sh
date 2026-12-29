@@ -1,7 +1,7 @@
 #!/bin/bash
 # mac/check.sh [parts]: runs the app that mac/build.sh made and sees whether it closes what it should. Only for a Mac on GitHub: it
 # gives Goose permissions behind the back of macOS, which a normal Mac does not allow. Pictures and films are in mac/build/check.
-# Name parts to run only those: limits sites slow picker share idle clock sort update. "none" runs only the steps in $STEPS, which are written
+# Name parts to run only those: limits sites slow picker share idle clock sort night update. "none" runs only the steps in $STEPS, which are written
 # with what is in mac/hands.sh and run at the end, with Goose open, eight seconds of use allowed and ten seconds closed.
 cd "$(dirname "$0")/.."
 [ -n "${CI:-}" ] || { echo "Only for GitHub"; exit 1; }
@@ -42,7 +42,7 @@ goose; until_ 15 said "pages ready" && ok "starts and serves its page" || no "st
 sleep 1; mark
 
 if part limits; then
-film limits 32
+film limits 28
 open -b $EDIT; until_ 5 said "seen.*$EDIT" && ok "sees an app" || no "sees an app"
 until_ 6 said "warn mac:$EDIT" && ok "says it closes soon" || no "says it closes soon"; picture warning
 until_ 14 said "block mac:$EDIT" && ok "closes an app" || no "closes an app"
@@ -202,7 +202,7 @@ keep
 FOUR=mac:com.apple.Automator FIVE=mac:com.apple.Console SIX=mac:com.apple.ActivityMonitor
 heard() { [ "$(phone sorted "$1")" = "$2" ]; }
 server && phone apps || no "the server starts"
-film sort-list 45
+film sort-list 36
 open -a "$APP" "goose://join?server=http%3A%2F%2F127.0.0.1%3A8787&code=$(phone code)"; sleep 2; press Share; until_ 15 said "joined"; sleep 2
 press "Limits"; picture sort-row; press "Sort your apps" 2; picture sort-list
 press "Automator"; press "Console"; picture sort-chosen; press "Leave out"
@@ -212,6 +212,22 @@ press "Undo"; until_ 10 heard $FOUR nothing && heard $FIVE nothing && ok "that c
 press "Automator"; press "Bank"; press "Count"; until_ 10 heard $FOUR counts && heard com.example.bank counts && ok "apps count, also one that is only on the phone" || no "apps count, also one that is only on the phone"; picture sort-counted
 press "Activity Monitor"; press "Essential"; until_ 10 heard $SIX essential && ok "and one is essential" || no "and one is essential"; picture sort-essential
 scripts/local.sh stop
+keep
+fi
+
+if part night; then
+# The evening starts 20 seconds from now, whatever the time is, so the notice comes at once. Before four it belongs to the day before.
+SINCE=$(($(date +%s) + $(date +%z | sed -E 's/(.)(..)(..)/\1(10#\2*3600+10#\3*60)/')))
+FALLS=$((SINCE % 86400 + 20)); [ $((SINCE % 86400)) -ge 14400 ] || FALLS=$((FALLS + 86400))
+kill "$PID"; sleep 1; mark
+sqlite3 "$DATA/goose.db" "DELETE FROM kept WHERE name LIKE 'used %' OR name LIKE 'unsent used %' OR name LIKE 'pass %' OR name IN ('note home', 'note since', 'note agreed', 'note arrived')"
+sqlite3 "$DATA/goose.db" "UPDATE kept SET value = '{\"list\":[{\"from\":0,\"config\":{\"groups\":[{\"id\":\"social\",\"name\":\"Social\",\"apps\":[\"mac:$EDIT\"]}],\"limits\":[],\"gate\":{\"on\":false,\"closes\":[],\"focus\":600000,\"early\":7200000},\"passes\":{\"perWeek\":2,\"length\":8000},\"focusCloses\":[],\"focusLength\":60000,\"dayStartHour\":4,\"night\":{\"on\":true,\"closes\":[\"social\"],\"from\":$((FALLS * 1000))}}}]}' WHERE name = 'note settings'"
+goose; until_ 15 said "pages ready" || no "starts with an evening"; PID=$(pgrep -f "$APP/Contents/MacOS/Goose")
+film night 28
+mark; open -b $EDIT; until_ 10 said "warn mac:$EDIT" && ok "a notice comes before the evening" || no "a notice comes before the evening"; picture night-warning
+until_ 25 said "block mac:$EDIT" && ok "it closes by itself at that time" || no "it closes by itself at that time"; sleep 1.5; picture night
+window; press "Limits"; press "Mornings"; picture night-set; press "Wind-down"; picture night-off; press "Save"
+mark; open -b $EDIT; until_ 5 said "block mac:$EDIT" && ok "turning it off changes nothing before the morning" || no "turning it off changes nothing before the morning"
 keep
 fi
 
