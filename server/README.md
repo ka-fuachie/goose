@@ -64,6 +64,8 @@ Bodies have the columns of the same table in `Db.kt`, and `config` is written as
 
 In each `config`, `sorted` are the apps that may stay in a group with everything in it, because somebody was asked and said so. It is left out when there are none. An app from before does not know it and drops it when it changes the settings, and then those apps are asked about again.
 
+`night` is what closes in the evening: `{on, closes, from}`, with `from` in milliseconds since the midnight before, up to 27 hours and 45 minutes. It is left out until somebody sets it. An app from before does not know it and drops it when it changes the settings, which would open what is closed. So an app that has it and gets settings without it keeps its own, and sends them again. That needs no new number.
+
 **Settings** are one row with the id `config`. Send `was`, the `seq` of the version you changed, or 0 for the first. If another device was quicker the row is refused with `changed`, and the newer version is in the same answer. Make the change again on top of it, so that what is looser still waits until 04:00.
 
 **Apps** have an id that starts with the device's: `<device>:<app>`. An app is an Android package, `mac:<bundle id>`, or `site:<host>`. A website that has an Android app is always recorded as that app, on the Mac too (`Sites.kt`). `icon` is the SHA-256 of a PNG of at most 64 KB. `PUT /icons/<sha256>` keeps it and `GET /icons/<sha256>` gives it back.
