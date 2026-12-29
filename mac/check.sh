@@ -63,6 +63,16 @@ mark; go https://example.com/again
 until_ 6 said "turn away" && ok "closes it again" || no "closes it again"
 mark; go https://example.org/; until_ 5 said "at https://example.org"; sleep 3; ! said "turn away" && ok "other sites stay open" || no "other sites stay open"; picture other
 keep
+# From here on nobody touches the page. Focus is paused and stopped in the menu bar, and the page has to follow.
+film sites-follow 40; sleep 8
+press "Goose"; press "Start"; go https://example.com/focus
+until_ 8 titled "until you stop" && ok "the page says that focus closes it" || no "the page says that focus closes it"; sleep 2; picture page-focus
+press "Pause"; until_ 4 titled "is open" && ok "the page hears that focus is paused" || no "the page hears that focus is paused"; sleep 2; picture page-paused
+press "Go on"; until_ 4 titled "until you stop" && ok "and that it goes on" || no "and that it goes on"; sleep 2
+mark; press "Stop"; until_ 4 titled "is open" && ok "and that it stopped" || no "and that it stopped"; sleep 1; picture page-stopped
+sleep 3; ! said "at https://example.com" && ok "and it stays where it is" || no "and it stays where it is"
+press "Goose"
+keep
 fi
 
 if part slow; then

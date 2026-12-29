@@ -216,7 +216,7 @@ fi
 if part sites; then
 echo "websites"
 SITE=site:example.com
-sh_ "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"
+sh_ "echo 'chrome --disable-fre --no-default-browser-check --no-first-run --remote-allow-origins=*' > /data/local/tmp/chrome-command-line"
 sh_ am set-debug-app --persistent $WEB >/dev/null
 sh_ pm grant $WEB android.permission.POST_NOTIFICATIONS
 site() { local n; n=$(state $SITE | grep -o "$SITE=[0-9]*" | cut -d= -f2); echo "${n:-0}"; }
@@ -240,7 +240,12 @@ go https://example.com; sleep 6; shot site-again
 check "opening it again is turned away too" '[ "$(adb logcat -d -s Watch:I | grep -c "turn away")" -gt "$COUNT" ]'
 sh_ input tap 910 1944; sleep 5; shot site-start
 check "start on the page starts focus" 'state $SITE | grep -q closed=Focus && in_app $APP'
-ask --es do stop >/dev/null; go https://www.iana.org; sleep 4
+# From here on nobody touches the page.
+go https://example.com; sleep 4
+check "the page says that focus closes it" 'until_ "titled \"until you stop\"" 4'; shot site-focus
+ask --es do stop >/dev/null
+check "and hears that it stopped" 'until_ "! titled \"until you stop\"" 4 && titled "example.com is"'; sleep 1; shot site-stopped
+go https://www.iana.org; sleep 4
 sh_ input keycombination 113 48; sleep 5; shot new-tab
 COUNT=$(adb logcat -d -s Watch:I | grep -c "turn away"); sleep 4
 check "a new tab is fine" '[ "$(adb logcat -d -s Watch:I | grep -c "turn away")" = "$COUNT" ]'

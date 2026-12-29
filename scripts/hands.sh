@@ -1,5 +1,6 @@
 # scripts/hands.sh: what phone.sh and demo.sh do things with on the emulator. The steps of phone.sh can use all of it.
 #   open_ <package>       opens an app             home       goes to the home screen       go https://...   opens a website in Chrome
+#   titled "until you"    whether that is in the title of the page in front in Chrome. Unlike names, asking does not stop anything
 #   press "Pick apps"     taps what is called that, or the text box for @. Shows what there is when it finds nothing
 #   names                 what is on the screen
 #   type_ "two words"     types into the text box. Names of keys go to key: key KEYCODE_BACK
@@ -17,6 +18,20 @@ key() { sh_ input keyevent "$1"; sleep "${2:-1}"; }
 type_() { sh_ input text "$(printf %s "$1" | sed 's/\\\{0,1\} /\\ /g')"; sleep 1.5; }
 open_() { sh_ monkey -p "$1" -c android.intent.category.LAUNCHER 1 >/dev/null; }
 go() { sh_ am start -a android.intent.action.VIEW -d "$1" -p $WEB >/dev/null; }
+titled() {
+  adb forward tcp:9222 localabstract:chrome_devtools_remote >/dev/null
+  timeout 10 node -e '
+    const ask = tab => new Promise(done => {
+      const line = new WebSocket(tab.webSocketDebuggerUrl)
+      line.onopen = () => line.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression: "document.hidden ? \"\" : document.title" } }))
+      line.onmessage = said => done(JSON.parse(said.data).result?.result?.value)
+      line.onerror = () => done()
+      setTimeout(done, 2000)
+    })
+    fetch("http://127.0.0.1:9222/json").then(list => list.json()).then(tabs => Promise.all(tabs.filter(tab => tab.type === "page" && tab.webSocketDebuggerUrl).map(ask)))
+      .then(titles => { const title = titles.filter(Boolean).join(", "); console.error("title:", title); process.exit(title.includes(process.argv[1]) ? 0 : 1) }, () => process.exit(1))
+  ' "$1"
+}
 record() { adb shell screenrecord --bit-rate 6000000 --time-limit "$2" "/sdcard/$1.mp4" & RECORDING=$!; sleep 1.5; }
 save() { sh_ pkill -INT screenrecord; wait "$RECORDING"; sleep 1; adb pull -q "/sdcard/$1.mp4" "$OUT/$1.mp4" >/dev/null; }
 
