@@ -4,7 +4,9 @@ import dev.kwabena.focus.data.Task
 import dev.kwabena.focus.rules.AppUse
 import dev.kwabena.focus.rules.DayUse
 import dev.kwabena.focus.rules.Group
+import dev.kwabena.focus.rules.HOUR
 import dev.kwabena.focus.rules.MINUTE
+import dev.kwabena.focus.rules.Night
 import dev.kwabena.focus.rules.Usage
 import dev.kwabena.focus.rules.SECOND
 import dev.kwabena.focus.rules.strictest
@@ -132,7 +134,9 @@ LimitsScreen(LimitsState(listOf(standing.copy(apps = social + listOf("Tube", "Ne
         val short = config.copy(limits = listOf(config.limits[0].copy(allow = 22 * SECOND), config.limits[1]))
         editor("editor-short", "social", short, short)
     }
+    @Test fun todayEvening() = shot("today-evening") { TodayScreen(today.copy(opens = false, standings = listOf(standing.copy(line = "closed until morning", countdown = null))), todayActions) }
     @Test fun mornings() = shot("mornings") { MorningsEditor(config, config, {}, {}) }
+    @Test fun evenings() = shot("evenings") { withVideo.copy(night = Night(true, setOf("social", "video"), 22 * HOUR + 30 * MINUTE)).let { MorningsEditor(it, it, {}, {}) } }
 
     @Test fun picker() = shot("picker") { PickerScreen(Picks(Group.Kind.Picked, social.toSet() + "site:news.ycombinator.com" + "com.instagram.android", held = social.toSet() + "Tube")) { _, _ -> } }
     @Test fun pickerGroups() = shot("picker-groups") {

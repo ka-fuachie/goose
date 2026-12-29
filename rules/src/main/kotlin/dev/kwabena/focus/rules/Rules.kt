@@ -7,6 +7,8 @@ sealed interface Reason {
 
     data class Day(override val until: Long) : Reason
     data class Gate(val left: Long) : Reason { override val until = null }
+    /** Closed for the evening, until the next day starts. */
+    data class Night(override val until: Long) : Reason
     data object Focus : Reason { override val until = null }
     data class Break(override val until: Long) : Reason
     data class Window(override val until: Long) : Reason
@@ -38,6 +40,7 @@ class Rules(private val zone: Zone) {
         val groups = config.groupsWith(app)
         val covered = config.limits.any { it.closes in groups } ||
             (config.gate.on && config.gate.closes.any { it in groups }) ||
+            (config.night?.on == true && config.night.closes.any { it in groups }) ||
             config.focusCloses.any { it in groups }
         return if (covered) look(groups, config, history, now) else null
     }
@@ -88,6 +91,11 @@ class Rules(private val zone: Zone) {
         val focused = config.focusCloses.firstOrNull { it in groups }
         if (focused != null && history.session?.running == true) reasons += Reason.Focus to focused
 
+        val evening = config.night?.takeIf { it.on }?.closes?.firstOrNull { it in groups }
+        // Worked out from the clock where the phone is now, so it moves along on a journey.
+        val falls = if (evening == null) null else days.timeOf(days.dayOf(now), config.night!!.from)
+        if (falls != null) if (now >= falls) reasons += Reason.Night(tomorrow) to evening!! else lefts += falls - now
+
         if (pass != null) {
             return Status(null, pass.end - now, pass.end, dayLeft, dayAllow, pass.end)
         }
@@ -95,12 +103,13 @@ class Rules(private val zone: Zone) {
         val first = reasons.minWithOrNull(compareBy({ rank(it.first) }, { -(it.first.until ?: 0) }))
         val closed = first?.first
         val left = if (closed == null) lefts.minOrNull() else 0
-        val next = listOfNotNull(tomorrow, closed?.until, left?.takeIf { it > 0 }?.let { now + it }).min()
+        val next = listOfNotNull(tomorrow, falls?.takeIf { it > now }, closed?.until, left?.takeIf { it > 0 }?.let { now + it }).min()
         return Status(closed, left, null, dayLeft, dayAllow, next, first?.second)
     }
 
     /** Longest lasting first. */
     private fun rank(reason: Reason) = when (reason) {
+        is Reason.Night -> -1
         is Reason.Day -> 0
         is Reason.Gate -> 1
         Reason.Focus -> 2
@@ -114,6 +123,10 @@ class Rules(private val zone: Zone) {
         val done = history.sessions.flatMap { it.spans(now) }.merged().within(from, now).total()
         return maxOf(0, config.gate.focus - done)
     }
+
+    /** Whether something is closed for the evening, so that focus does not open it. */
+    fun winding(config: Config, history: History, now: Long): Boolean =
+        config.night?.closes.orEmpty().any { group(it, config, history, now).closed is Reason.Night }
 
     fun passesLeft(config: Config, history: History, now: Long): Int {
         val week = days(config).weekStart(now)

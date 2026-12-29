@@ -32,13 +32,14 @@ fun Config.describe(group: String): String {
         find(group)?.kind == Kind.Open -> "Never closed"
         group in focusCloses -> "Closed while you focus"
         gate.on && group in gate.closes -> "Closed until your morning focus"
+        night?.on == true && group in night!!.closes -> "Closed from ${clockOf(night!!.from)}"
         else -> groups.filter { group in it.groups }.map { it.name }.let { if (it.isEmpty()) "No limits" else "Part of ${it.together()}" }
     }
 }
 
 /** Whether [group] will be something else once [later] starts. */
 fun Config.differs(later: Config, group: String): Boolean {
-    fun Config.about() = listOf(find(group)?.kind, apps(group), limits.filter { it.closes == group }.toSet(), group in focusCloses, gate.on && group in gate.closes)
+    fun Config.about() = listOf(find(group)?.kind, apps(group), limits.filter { it.closes == group }.toSet(), group in focusCloses, gate.on && group in gate.closes, night?.takeIf { it.on && group in it.closes }?.from)
     return about() != later.about()
 }
 

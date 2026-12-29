@@ -20,7 +20,9 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import dev.kwabena.focus.rules.Config
 import dev.kwabena.focus.rules.Group
+import dev.kwabena.focus.rules.HOUR
 import dev.kwabena.focus.rules.MINUTE
+import dev.kwabena.focus.rules.Night
 import dev.kwabena.focus.rules.Span
 import dev.kwabena.focus.rules.Use
 import dev.kwabena.focus.rules.wanted
@@ -157,6 +159,25 @@ class FlowTest {
         see("Social opens as soon as the day does.")
         tap("Save")
         see("Your looser change starts at 04:00.")
+    }
+
+    @Test fun `groups can close in the evening`() {
+        settled()
+        press("Limits")
+        rule.onNodeWithText("Wind-down").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Wind-down, off").performScrollTo().performClick()
+        rule.onNodeWithText("22:30").performScrollTo().performClick()
+        repeat(2) { rule.onNodeWithContentDescription("Less").performScrollTo().performClick() }
+        rule.onNodeWithText("This is stricter, so it starts now.").performScrollTo().assertIsDisplayed()
+        tap("Save")
+        rule.onNodeWithText("Social, until morning").performScrollTo().assertIsDisplayed()
+        assertEquals(Night(true, setOf(Config.SOCIAL), 22 * HOUR), core.config.night)
+        rule.onNodeWithText("Wind-down").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Wind-down, on").performScrollTo().performClick()
+        rule.onNodeWithText("This is looser, so it starts at 04:00.").performScrollTo().assertIsDisplayed()
+        tap("Save")
+        rule.onNodeWithText("Your looser change starts at 04:00.").performScrollTo().assertIsDisplayed()
+        assertTrue(core.config.night!!.on)
     }
 
     @Test fun `a second group with a website in it`() {

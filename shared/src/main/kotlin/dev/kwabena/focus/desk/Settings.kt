@@ -6,6 +6,7 @@ import dev.kwabena.focus.rules.Dated
 import dev.kwabena.focus.rules.Gate
 import dev.kwabena.focus.rules.Group
 import dev.kwabena.focus.rules.Limit
+import dev.kwabena.focus.rules.Night
 import dev.kwabena.focus.rules.Passes
 
 // The same as the phone's Codec.kt, which has tests that it is.
@@ -38,7 +39,8 @@ fun Config.toBody(): Body = mapOf(
     "focusCloses" to focusCloses.sorted(),
     "focusLength" to focusLength,
     "dayStartHour" to dayStartHour,
-) + if (sorted.isEmpty()) emptyMap() else mapOf("sorted" to sorted.sorted())
+) + (if (sorted.isEmpty()) emptyMap() else mapOf("sorted" to sorted.sorted())) +
+    (night?.let { mapOf("night" to mapOf("on" to it.on, "closes" to it.closes.sorted(), "from" to it.from)) }.orEmpty())
 
 fun configFrom(body: Body) = Config(
     groups = body.bodies("groups").map { group ->
@@ -56,6 +58,7 @@ fun configFrom(body: Body) = Config(
     focusLength = body.time("focusLength"),
     dayStartHour = body.time("dayStartHour").toInt(),
     sorted = body.texts("sorted"),
+    night = if (body["night"] == null) null else body.inner("night").let { Night(it["on"] == true, it.texts("closes"), it.time("from")) },
 )
 
 fun List<Dated>.toBody(): Body = mapOf("list" to map { mapOf("from" to it.from, "config" to it.config.toBody()) })

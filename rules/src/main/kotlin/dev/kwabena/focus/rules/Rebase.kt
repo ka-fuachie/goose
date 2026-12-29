@@ -28,8 +28,20 @@ fun rebase(base: Config, mine: Config, theirs: Config): Config {
         focusLength = pick(base.focusLength, mine.focusLength, theirs.focusLength),
         dayStartHour = pick(base.dayStartHour, mine.dayStartHour, theirs.dayStartHour),
         sorted = pick(base.sorted, mine.sorted, theirs.sorted),
+        night = if (mine.night == null || theirs.night == null) mine.night ?: theirs.night else Night(
+            on = pick(base.evening.on, mine.night.on, theirs.night.on),
+            closes = pick(base.evening.closes, mine.night.closes, theirs.night.closes) intersect ids,
+            from = pick(base.evening.from, mine.night.from, theirs.night.from),
+        ),
     ).tidy()
 }
+
+/**
+ * Settings from another device, with the evening as it is in [mine] where they say nothing about it. Once it was set, only an app
+ * from before it leaves it out, and that would open what is closed.
+ */
+fun List<Dated>.keepNight(mine: List<Dated>): List<Dated> =
+    map { if (it.config.night != null) it else it.copy(config = it.config.copy(night = mine.at(it.from).night?.let { night -> night.copy(closes = night.closes.filter { group -> it.config.find(group) != null }.toSet()) })) }
 
 private fun rebase(base: Group?, mine: Group?, theirs: Group?): Group? = when {
     base == null -> if (mine == null || theirs == null) mine ?: theirs else rebase(theirs.copy(apps = emptySet(), groups = emptySet()), mine, theirs)

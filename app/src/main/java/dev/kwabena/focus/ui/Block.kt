@@ -47,6 +47,7 @@ private fun ColumnScope.Closed(state: Blocked, actions: BlockActions) {
         Headline(quiet, loud, 46.sp)
         val focused = state.focused
         val running = when {
+            reason is Reason.Night -> null
             focused != null -> if (focused < state.focusLength) countdown(state.focusLength - focused) else countUp(focused)
             reason is Reason.Break || reason is Reason.Window -> countdown(reason.until!! - state.now)
             else -> null
@@ -56,8 +57,22 @@ private fun ColumnScope.Closed(state: Blocked, actions: BlockActions) {
     }
 
     val task = state.tasks.firstOrNull()
-    if (!Going(state, actions)) NextUp("Meanwhile", task?.title ?: ANYTHING, task?.next.orEmpty(), { actions.start(task) })
+    if (state.forTomorrow) Tomorrow(task)
+    else if (!Going(state, actions)) NextUp("Meanwhile", task?.title ?: ANYTHING, task?.next.orEmpty(), { actions.start(task) })
     Links(state, actions)
+}
+
+/** What comes first in the morning. There is nothing to press, because nobody has to start it now. */
+@Composable
+private fun Tomorrow(task: Task?) = Row(
+    Modifier.fillMaxWidth().card().padding(horizontal = 18.dp, vertical = 14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+        Muted("First thing tomorrow")
+        Strong(task?.title ?: ANYTHING, lines = 2)
+        if (!task?.next.isNullOrEmpty()) Muted(task!!.next)
+    }
+    if (task != null) Muted("${task.minutes} min", size = 15.sp)
 }
 
 /** Leads back to the timer there already is, rather than starting another. False when there is none. */

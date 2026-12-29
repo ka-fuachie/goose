@@ -26,7 +26,7 @@ struct WallView: View {
                 }
                 Spacer(minLength: 0)
                 if wall.running { RoundButton(glyph: .right, name: "Back to the timer", size: 46, fill: Ink.text, ink: Ink.page) { close() } }
-                else { RoundButton(glyph: .play, name: "Start", size: 46, fill: Ink.text, ink: Ink.page) { model.act { $0.face.go() } } }
+                else if !wall.tomorrow { RoundButton(glyph: .play, name: "Start", size: 46, fill: Ink.text, ink: Ink.page) { model.act { $0.face.go() } } }
             }.padding(.leading, 20).padding([.trailing, .vertical], 14).frame(width: 380).card().padding(.top, 30)
             HStack(spacing: 32) {
                 if wall.closed {

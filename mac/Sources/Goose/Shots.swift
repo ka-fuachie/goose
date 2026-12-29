@@ -111,7 +111,11 @@ enum Shots {
         shot("limits-changed", home, HomeView())
         shot("picker", NSSize(width: 720, height: 600), PickerSheet(picking: Picking(draft: face.draft(group: "social", newId: ""), face: face)) {})
         shot("picker-site", NSSize(width: 720, height: 600), PickerSheet(picking: Picking(draft: face.draft(group: "rest", newId: ""), face: face)) {})
-        shot("mornings", NSSize(width: 640, height: 640), MorningsPage {}.glowing())
+        shot("mornings", NSSize(width: 640, height: 640), MorningsPage().glowing())
+        let before = Mornings(desk: desk)
+        before.winds = true
+        for _ in 0..<54 { before.change(part: "from", up: false) }
+        shot("evenings", NSSize(width: 640, height: 720), MorningsPage(draft: before, chosen: "closes").glowing())
         shot("changes", NSSize(width: 640, height: 640), ChangesPage().glowing())
         model.place = .usage
         shot("usage", home, HomeView())

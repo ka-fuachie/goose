@@ -40,10 +40,14 @@ data class Blocked(
     val passesLeft: Int,
 )
 
+/** What to do is for tomorrow, so there is nothing to start. */
+val Blocked.forTomorrow: Boolean get() = reason is Reason.Night && focused == null && !paused
+
 /** The quiet first line and the loud second one. */
 fun Blocked.headline(name: String): Pair<String, String> = when (reason) {
     null -> if (visit == null) "$name is" to "open" else "$name is open" to "for ${minutes(minutesUp(visit))}"
     is Reason.Day -> "$name is closed" to "until tomorrow"
+    is Reason.Night -> "$name is done" to "for today"
     Reason.Focus -> "$name is closed" to "until you stop"
     is Reason.Gate -> "$name opens after" to minutes(minutesUp(reason.left)) + if (reason.left < gateFocus) " more" else ""
     else -> "$name is closed" to "until $opensAt"
@@ -56,6 +60,7 @@ fun Blocked.explain(): String {
     val today = if (dayAllow == null) "" else "There ${if (left == 1L) "is" else "are"} *$left left* today"
     return when (reason) {
         is Reason.Day -> "You have had your *${minutes(had)}* of $group today."
+        is Reason.Night -> "$group stays closed until morning."
         Reason.Focus -> "$group opens again when you stop or pause."
         is Reason.Gate ->
             if (focused != null) "The timer is running. Go back to it and these open by themselves."
@@ -92,7 +97,8 @@ fun blocked(app: String, rules: Rules, config: Config, history: History, tasks: 
         opensAt = status?.closed?.until?.let { clockTime(it, zone) },
         dayAllow = own?.dayAllow,
         dayLeft = own?.dayLeft,
-        visit = if (status?.closed == null) status?.left else group?.let { config.visit(it.id)?.allow },
+        // The evening is hours away most of the time, and nothing to say about an app that has no other limit.
+        visit = if (status?.closed == null) status?.left?.takeIf { status.passUntil != null || it <= HOUR || config.limits.any { limit -> limit.closes in groups } } else group?.let { config.visit(it.id)?.allow },
         window = group?.let { config.window(it.id) }?.let { it.allow to (it.back as Back.Window).length },
         focused = session?.takeIf { it.running }?.done(now),
         paused = session != null && !session.running,

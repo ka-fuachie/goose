@@ -43,6 +43,8 @@ data class TodayState(
     /** Set when nothing is being blocked: why, in a few words. */
     val off: String? = null,
     val update: UpdateNote? = null,
+    /** Focus can open something. Not when it is closed for the evening. */
+    val opens: Boolean = true,
 )
 
 class TodayActions(
@@ -68,7 +70,7 @@ fun TodayScreen(state: TodayState, actions: TodayActions) = Page {
     }
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
         val first = state.tasks.firstOrNull()
-        if (first == null) Empty(actions.add) else First(first, state.length, actions.start)
+        if (first == null) Empty(actions.add) else First(first, state.length, state.opens, actions.start)
         val later = state.tasks.drop(1)
         if (first != null) {
             Row(Modifier.fillMaxWidth().padding(top = 22.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -101,12 +103,12 @@ fun TodayScreen(state: TodayState, actions: TodayActions) = Page {
 }
 
 @Composable
-private fun First(task: Task, length: Long, onStart: (Task) -> Unit) {
+private fun First(task: Task, length: Long, opens: Boolean, onStart: (Task) -> Unit) {
     Headline(task.title, 42.sp, Modifier.padding(top = 46.dp), 1.06f)
     if (task.next.isNotEmpty()) Muted(task.next, Modifier.padding(top = 10.dp), 16.sp)
     Row(Modifier.fillMaxWidth().padding(top = 26.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Box(Modifier.background(Ink.Raised, RoundedCornerShape(10.dp)).padding(horizontal = 13.dp, vertical = 10.dp)) {
-            Strong("${minutesUp(length)} min, then open", size = 14.sp)
+            Strong("${minutesUp(length)} min" + if (opens) ", then open" else "", size = 14.sp)
         }
         RoundButton(Glyph.Play, "Start ${task.title}", 68.dp, { onStart(task) }, fill = Ink.Text, ink = Ink.Page)
     }

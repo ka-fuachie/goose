@@ -27,6 +27,7 @@ import dev.kwabena.focus.ui.countUp
 import dev.kwabena.focus.ui.countdown
 import dev.kwabena.focus.ui.differences
 import dev.kwabena.focus.ui.explain
+import dev.kwabena.focus.ui.forTomorrow
 import dev.kwabena.focus.ui.fullDate
 import dev.kwabena.focus.ui.headline
 import dev.kwabena.focus.ui.minutes
@@ -69,7 +70,7 @@ data class Now(
     val done: List<Task>,
     val standings: List<Standing>,
     val passes: Int,
-    /** "Keep Social closed until ..." Null when there is no morning gate, or it is open. */
+    /** "Keep Social closed until ..." Null when there is no morning gate, or it is open, and it is not closed for the evening. */
     val gate: String?,
     val waiting: Boolean,
 ) {
@@ -91,6 +92,8 @@ data class Wall(
     val title: String,
     val next: String,
     val running: Boolean,
+    /** What to do is for tomorrow, so there is no button for it. */
+    val tomorrow: Boolean,
     /** "Use a pass, 2 left" */
     val pass: String?,
     val closed: Boolean,
@@ -195,7 +198,7 @@ class Face(private val desk: Desk) {
             (if (left > 0) left + MINUTE - 1 else done) / MINUTE, (done.toDouble() / length).coerceAtMost(1.0),
             task?.title ?: ANYTHING, task?.next.orEmpty(),
             when {
-                session == null -> minutes(length / MINUTE) + if (desk.rules.gateLeft(desk.config, desk.history(), now) > 0 && desk.config.gate.closes.isNotEmpty()) ", then open" else ""
+                session == null -> minutes(length / MINUTE) + if (desk.rules.gateLeft(desk.config, desk.history(), now) > 0 && desk.config.gate.closes.isNotEmpty() && !desk.rules.winding(desk.config, desk.history(), now)) ", then open" else ""
                 session.running -> "Started ${clockTime(session.start, desk.zone)}"
                 else -> "Paused at ${clockTime(session.runs.last().end ?: now, desk.zone)}"
             },
@@ -210,7 +213,11 @@ class Face(private val desk: Desk) {
         return Now(
             fullDate(now, desk.zone), clockTime(now, desk.zone), timer(tasks), tasks.filter { it.doneAt == null }, tasks.filter { it.doneAt != null },
             standings(desk.rules, config, desk.history(), desk.zone, now, desk.wanted, ::alike), desk.passesLeft,
-            if (left > 0 && config.gate.closes.isNotEmpty()) "Opens after ${minutes((left + MINUTE - 1) / MINUTE)} of focus" else null, desk.waiting,
+            when {
+                desk.rules.winding(config, desk.history(), now) -> "Closed until morning"
+                left > 0 && config.gate.closes.isNotEmpty() -> "Opens after ${minutes((left + MINUTE - 1) / MINUTE)} of focus"
+                else -> null
+            }, desk.waiting,
         )
     }
 
@@ -226,11 +233,12 @@ class Face(private val desk: Desk) {
         return Wall(
             app, name, quiet, loud, state.explain(),
             when {
+                reason is Reason.Night -> null
                 state.focused != null -> state.focused.let { if (it < state.focusLength) countdown(state.focusLength - it) else countUp(it) }
                 reason is Reason.Break || reason is Reason.Window -> countdown(reason.until!! - state.now)
                 else -> null
             },
-            if (state.paused) "You paused" else if (focusing) "You are on" else "Meanwhile", task?.title ?: ANYTHING, task?.next.orEmpty(), state.focused != null,
+            if (state.paused) "You paused" else if (focusing) "You are on" else if (state.forTomorrow) "First thing tomorrow" else "Meanwhile", task?.title ?: ANYTHING, task?.next.orEmpty(), state.focused != null, state.forTomorrow,
             if (reason != null && !focusing && state.passesLeft > 0) "Use a pass, ${state.passesLeft} left" else null, reason != null,
         )
     }

@@ -274,6 +274,7 @@ class MainActivity : ComponentActivity() {
             Place.Today -> TodayScreen(
                 TodayState(
                     fullDate(now, core.clock.zone), clockTime(now, core.clock.zone), tasks.filter { it.doneAt == null }, config.focusLength, standings, off, note,
+                    opens = !core.rules.winding(config, data.history, now),
                 ),
                 TodayActions(
                     { start(it.id) }, ::add, { openTasks(false) }, { openTasks(true) }, { go(Place.Limits) }, { go(Place.Usage) }, { go(Place.Setup) },

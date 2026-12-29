@@ -50,6 +50,7 @@ fun standings(rules: Rules, config: Config, history: History, zone: Zone, now: L
                 is Reason.Window -> "opens at ${clockTime(reason.until, zone)}"
                 is Reason.Day -> "opens tomorrow"
                 is Reason.Gate -> "opens after ${minutes(minutesUp(reason.left))}"
+                is Reason.Night -> "closed until morning"
                 Reason.Focus -> "closed until you stop"
             },
             countdown = reason?.takeIf { it is Reason.Break || it is Reason.Window }?.until?.let { countdown(it - now) },

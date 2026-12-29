@@ -14,6 +14,9 @@ private fun two(number: Long) = number.toString().padStart(2, '0')
 /** 10:41 */
 fun clockTime(time: Long, zone: Zone): String = (time + zone.ahead(time)).mod(DAY).let { two(it / HOUR) + ":" + two(it % HOUR / MINUTE) }
 
+/** The same for time since midnight, which can be the one before. */
+fun clockOf(sinceMidnight: Long): String = clockTime(sinceMidnight, Zone { 0 })
+
 /** Tuesday 22 December */
 fun fullDate(time: Long, zone: Zone): String {
     val day = (time + zone.ahead(time)).floorDiv(DAY)

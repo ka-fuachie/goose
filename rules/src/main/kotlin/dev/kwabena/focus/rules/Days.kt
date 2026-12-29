@@ -12,8 +12,11 @@ const val DAY = 24 * HOUR
 class Days(private val zone: Zone, private val startHour: Int) {
     fun dayOf(time: Long): Long = (time + zone.ahead(time) - startHour * HOUR).floorDiv(DAY)
 
-    fun startOf(day: Long): Long {
-        val local = day * DAY + startHour * HOUR
+    fun startOf(day: Long): Long = timeOf(day, startHour * HOUR)
+
+    /** When it is [clock] after midnight on [day], which can be more than a day later. */
+    fun timeOf(day: Long, clock: Long): Long {
+        val local = day * DAY + clock
         val before = zone.ahead(local - DAY)
         val after = zone.ahead(local + DAY)
         return when {

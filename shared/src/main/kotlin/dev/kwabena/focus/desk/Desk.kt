@@ -19,6 +19,7 @@ import dev.kwabena.focus.rules.Zone
 import dev.kwabena.focus.rules.answer
 import dev.kwabena.focus.rules.at
 import dev.kwabena.focus.rules.change
+import dev.kwabena.focus.rules.keepNight
 import dev.kwabena.focus.rules.known
 import dev.kwabena.focus.rules.rebase
 import dev.kwabena.focus.rules.recent
@@ -347,6 +348,7 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
 
     private fun settle() {
         val theirs = arrived ?: return
+        val given = theirs.list.keepNight(configs)
         val now = now()
         val mine = configs.recent(now, rules.days(config))
         val before = agreed
@@ -357,8 +359,8 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
         }
         // What was answered here a moment ago goes on being so.
         val answered = config.known()
-        val both = if (changed) rebase(before?.list?.wanted() ?: Config.first(), mine.wanted(), theirs.list.wanted()) else theirs.list.wanted()
-        val list = if (both == theirs.list.wanted()) theirs.list else theirs.list.change(both, now, rules.days(both).next(now), slack(both, now).copy(answered = answered))
+        val both = if (changed) rebase(before?.list?.wanted() ?: Config.first(), mine.wanted(), given.wanted()) else given.wanted()
+        val list = if (both == given.wanted()) given else given.change(both, now, rules.days(both).next(now), slack(both, now).copy(answered = answered))
         agreed = theirs
         arrived = null
         settings(list)
