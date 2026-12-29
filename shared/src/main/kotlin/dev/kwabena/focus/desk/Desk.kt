@@ -23,6 +23,7 @@ import dev.kwabena.focus.rules.known
 import dev.kwabena.focus.rules.rebase
 import dev.kwabena.focus.rules.recent
 import dev.kwabena.focus.rules.strictest
+import dev.kwabena.focus.rules.unanswer
 import dev.kwabena.focus.rules.unsorted
 import dev.kwabena.focus.rules.wanted
 import dev.kwabena.focus.share.Server
@@ -279,18 +280,23 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
     private val letBe = HashMap<String, Long>()
 
     /** Whether nobody ever said anything about [app], and a group with everything in it has it. */
-    fun unsorted(app: String): Boolean = config.unsorted(app) && wanted.unsorted(app)
+    fun unsorted(app: String): Boolean = unsorted(listOf(app)).isNotEmpty()
+    fun unsorted(apps: Collection<String>): Set<String> = config.unsorted(wanted.unsorted(apps))
 
     override fun asks(app: String, now: Long): Boolean = unsorted(app) && now - (letBe[app] ?: Long.MIN_VALUE / 2) > LET_BE
 
     /** The question about [app] was closed. It is asked again the next time the app is opened. */
     fun letBe(app: String) { letBe[app] = now() }
 
-    /** What somebody says about [apps], which are the same one on different devices. It applies at once. */
-    fun answer(apps: Set<String>, answer: Answer) {
-        val open = apps.filter(::unsorted).toSet()
-        if (open.isNotEmpty()) change(wanted.answer(open, answer), open)
+    /** What somebody says about [apps]. It applies at once, but only to those that were never sorted, which it returns. */
+    fun answer(apps: Set<String>, answer: Answer): Set<String> {
+        val open = unsorted(apps)
+        if (open.isNotEmpty()) change(wanted.answer(open, answer), Slack(answered = open))
+        return open
     }
+
+    /** Takes back what was just said about [apps]. */
+    fun undo(apps: Set<String>) = change(wanted.unanswer(apps), Slack(undone = apps))
 
     /** What [change] would make of [wanted] today. */
     fun today(wanted: Config): Config = now().let { strictest(configs.at(it), wanted, slack(wanted, it)) }
@@ -302,13 +308,13 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
     }
 
     /** Stricter parts apply now, looser ones the next day. */
-    fun change(wanted: Config) = change(wanted, emptySet())
+    fun change(wanted: Config) = change(wanted, Slack())
 
-    private fun change(wanted: Config, answered: Set<String>) {
+    private fun change(wanted: Config, said: Slack) {
         val now = now()
         val before = this.wanted
         val later = rules.days(config).next(now)
-        settings(configs.change(wanted, now, later, slack(wanted, now).copy(answered = answered)))
+        settings(configs.change(wanted, now, later, slack(wanted, now).copy(answered = said.answered, undone = said.undone)))
         if (before == wanted) return
         val stop = stops().lastOrNull()?.takeIf { now - it.time < HOUR / 2 }
         put("edit", computer.newId(), mapOf(

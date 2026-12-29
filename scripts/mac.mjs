@@ -2,6 +2,7 @@
 // Plays a Mac that shares its limits, to check the phone with. With KIND=phone it plays a phone, to check a Mac with. It keeps its token in build/mac.json.
 //   mac.mjs join <server> <key or code>      code      use <app> <seconds>      focus start|stop
 //   apps                             pick <group> <app>       saw <app>      seconds the phone used it
+//   sorted <app>                     what the settings say about it: counts, out, essential or nothing
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
@@ -73,11 +74,11 @@ switch (what) {
     }
     break;
   case "apps":
-    for (const [app, name, colour] of [["com.apple.Chess", "Chess", [107, 74, 44]], ["com.apple.Terminal", "Terminal", [44, 44, 44]], ["com.google.Chrome", "Google Chrome", [60, 120, 90]], ["com.apple.dt.Xcode", "Xcode", [40, 90, 180]]]) {
+    for (const [app, name, colour] of process.env.KIND === "phone" ? [["com.example.bank", "Bank", [48, 130, 96]], ["com.example.rides", "Rides", [60, 64, 74]], ["com.example.food", "Food", [214, 104, 52]]] : [["com.apple.Chess", "Chess", [107, 74, 44]], ["com.apple.Terminal", "Terminal", [44, 44, 44]], ["com.google.Chrome", "Google Chrome", [60, 120, 90]], ["com.apple.dt.Xcode", "Xcode", [40, 90, 180]]]) {
       const icon = png(colour);
       const hash = createHash("sha256").update(icon).digest("hex");
       await call("PUT", `/icons/${hash}`, icon, "image/png");
-      await sync({ kind: "app", id: `${mac.device}:mac:${app}`, at: now, body: { name, icon: hash } });
+      await sync({ kind: "app", id: `${mac.device}:${process.env.KIND === "phone" ? "" : "mac:"}${app}`, at: now, body: { name, icon: hash } });
     }
     break;
   case "pick": {
@@ -89,6 +90,12 @@ switch (what) {
   case "saw": {
     const uses = (await sync()).filter((row) => row.kind === "used" && row.device !== mac.device && row.body.app === args[0]);
     console.log(Math.round(uses.reduce((sum, { body }) => sum + body.stop - body.start, 0) / 1000));
+    break;
+  }
+  case "sorted": {
+    const { config } = (await sync()).find((row) => row.kind === "config").body.list.at(-1);
+    const has = (kind) => config.groups.some((group) => group.kind === kind && group.apps.includes(args[0]));
+    console.log(has("Open") ? "essential" : has("Everything") ? "out" : config.sorted?.includes(args[0]) ? "counts" : "nothing");
     break;
   }
   default:

@@ -20,6 +20,9 @@ data class Pick(
     val both: Boolean,
 )
 
+/** What to write over [apps], which are not on this Mac. */
+internal fun onlyOn(apps: List<String>) = if (apps.none { it.startsWith(MAC) }) "Only on your phone" else "Only on your other devices"
+
 /** Picks what is in the group of a [draft]. */
 class Picking(private val draft: Draft, private val face: Face) {
     private val config = draft.config
@@ -56,7 +59,7 @@ class Picking(private val draft: Draft, private val face: Face) {
 
     /** What is only on other devices. */
     fun away(search: String): List<Pick> = there.filter { app -> twins.none { (here, others) -> app in others && here !in split } && name(app).contains(search.trim(), ignoreCase = true) }.map(::pick)
-    val awayTitle: String get() = if (there.none { it.startsWith(MAC) }) "Only on your phone" else "Only on your other devices"
+    val awayTitle: String get() = onlyOn(there)
 
     fun toggle(key: String) {
         if (key in fixed) return
