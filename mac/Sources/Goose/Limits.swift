@@ -4,8 +4,8 @@ import SwiftUI
 /// The groups on the left, and what one of them does on the right.
 struct LimitsPage: View {
     @EnvironmentObject private var model: Model
-    enum Other { case mornings, changes }
-    @State private var other: Other?
+    enum Other { case sort, mornings, changes }
+    @State var other: Other?
     @State private var turn = 0
 
     var body: some View {
@@ -23,6 +23,7 @@ struct LimitsPage: View {
                         part("Open", now.open)
                         part("No limits of their own", now.quiet)
                         Rule().padding(.horizontal, 14).padding(.vertical, 12)
+                        if let left = model.face.toSort() { setting("Sort your apps", left, .sort) }
                         setting("Mornings", now.gate ?? (model.desk.wanted.gate.on ? "Done for today" : "Off"), .mornings)
                         setting("Changes", "What changed, and when", .changes)
                     }
@@ -33,6 +34,7 @@ struct LimitsPage: View {
             Rectangle().fill(Ink.line).frame(width: 1)
             Group2 {
                 switch other {
+                case .sort: SortPage()
                 case .mornings: MorningsPage { other = nil }
                 case .changes: ChangesPage()
                 case nil: if let draft = model.editing { GroupPage(draft: draft) { other = nil }.id(ObjectIdentifier(draft)) } else { Color.clear }
@@ -232,25 +234,98 @@ struct PickerSheet: View, Equatable {
     private func grid(_ picks: [Pick]) -> some View {
         Columns(count: 7, gap: 8, lines: 18) {
             ForEach(picks, id: \.key) { pick in
-                Button {
-                    picking.toggle(key: pick.key)
-                    turn += 1
-                } label: {
-                    VStack(spacing: 6) {
-                        Group2 {
-                            if pick.group { Bundle4(apps: pick.apps, size: 52) } else { AppIcon(app: pick.key, size: 52, marks: true) }
-                        }
-                        .padding(5).overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(pick.on ? Ink.text : .clear, lineWidth: 2))
-                        .overlay(alignment: .topTrailing) {
-                            if pick.on { Icon(glyph: pick.always ? .lock : .check, size: 12, color: Ink.page, line: 2).frame(width: 20, height: 20).background(Ink.text, in: Circle()).offset(x: 4, y: -4) }
-                        }
-                        Text(pick.name).plain(13).lineLimit(1).truncationMode(.tail)
-                    }.frame(maxWidth: .infinity)
-                }
-                .buttonStyle(Press()).disabled(pick.always).accessibilityLabel(pick.name).accessibilityAddTraits(pick.on ? .isSelected : [])
-                .contextMenu { if pick.both { Button("Only the one on this Mac") { picking.separate(key: pick.key); turn += 1 } } }
+                PickButton(pick: pick, size: 52) { picking.toggle(key: pick.key); turn += 1 }
+                    .contextMenu { if pick.both { Button("Only the one on this Mac") { picking.separate(key: pick.key); turn += 1 } } }
             }
         }
+    }
+}
+
+/// Something to pick, with a ring and a mark when it is.
+struct PickButton: View {
+    let pick: Pick
+    let size: CGFloat
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Group2 {
+                    if pick.group { Bundle4(apps: pick.apps, size: size) } else { AppIcon(app: pick.key, size: size, marks: true) }
+                }
+                .padding(5).overlay(RoundedRectangle(cornerRadius: size / 3).strokeBorder(pick.on ? Ink.text : .clear, lineWidth: 2))
+                .overlay(alignment: .topTrailing) {
+                    if pick.on { Icon(glyph: pick.always ? .lock : .check, size: 12, color: Ink.page, line: 2).frame(width: 20, height: 20).background(Ink.text, in: Circle()).offset(x: 4, y: -4) }
+                }
+                Text(pick.name).plain(13).lineLimit(1).truncationMode(.tail)
+            }.frame(maxWidth: .infinity)
+        }.buttonStyle(Press()).disabled(pick.always).accessibilityLabel(pick.name).accessibilityAddTraits(pick.on ? .isSelected : [])
+    }
+}
+
+/// Goes through the apps nobody sorted yet, several at a time.
+struct SortPage: View {
+    @EnvironmentObject private var model: Model
+    @State var sorting: Sorting?
+    @State private var turn = 0
+
+    var body: some View {
+        let _ = turn
+        VStack(alignment: .leading, spacing: 0) {
+            if let sorting {
+                let here = sorting.here, there = sorting.there, ready = sorting.ready
+                Text(sorting.title).headline(38)
+                if here.isEmpty && there.isEmpty { Spacer() } else {
+                    Text("Pick the ones that belong together.").muted(16).padding(.top, 8).padding(.bottom, 14)
+                    ScrollView {
+                        SortGrid(here: here, there: there, title: sorting.thereTitle) { sorting.toggle(app: $0); turn += 1 }.equatable().padding(.vertical, 6)
+                    }.scrollIndicators(.never)
+                }
+                if let said = sorting.said {
+                    HStack { Text(said).plain(); Spacer(); TextButton(text: "Undo", ink: Ink.text) { model.act { _ in sorting.undo() }; turn += 1 } }
+                        .padding(.horizontal, 16).frame(height: 48).background(Color(red: 0.184, green: 0.169, blue: 0.149), in: RoundedRectangle(cornerRadius: 14)).padding(.top, 12)
+                }
+                if !here.isEmpty || !there.isEmpty {
+                    HStack(spacing: 8) {
+                        answer(.clock, "Count", .count)
+                        answer(.out, "Leave out", .leave)
+                        answer(.heart, "Essential", .essential)
+                    }.padding(.top, 10).opacity(ready ? 1 : 0.4).disabled(!ready)
+                }
+            }
+        }
+        .padding(.horizontal, 36).padding(.top, 40).padding(.bottom, 24).frame(maxWidth: 640, maxHeight: .infinity, alignment: .topLeading).frame(maxWidth: .infinity, alignment: .leading)
+        .onAppear {
+            model.findApps()
+            if sorting == nil { sorting = Sorting(desk: model.desk, face: model.face) }
+        }
+    }
+
+    private func answer(_ glyph: Glyph, _ name: String, _ answer: Answer) -> some View {
+        Button { model.act { _ in sorting?.answer(answer: answer) }; turn += 1 } label: {
+            HStack(spacing: 10) { Icon(glyph: glyph); Text(name).strong() }.frame(maxWidth: .infinity).frame(height: 46).background(Ink.raised, in: RoundedRectangle(cornerRadius: 14))
+        }.buttonStyle(Press()).accessibilityLabel(name)
+    }
+}
+
+/// Only drawn again when something about the apps is different, and not every second.
+private struct SortGrid: View, Equatable {
+    let here: [Pick]
+    let there: [Pick]
+    let title: String
+    let toggle: (String) -> Void
+
+    nonisolated static func == (one: SortGrid, other: SortGrid) -> Bool { MainActor.assumeIsolated { one.here == other.here && one.there == other.there && one.title == other.title } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            if !here.isEmpty { grid(here) }
+            if !there.isEmpty { Text(title).muted(); grid(there) }
+        }
+    }
+
+    private func grid(_ picks: [Pick]) -> some View {
+        Columns(count: 6, gap: 8, lines: 18) { ForEach(picks, id: \.key) { pick in PickButton(pick: pick, size: 48) { toggle(pick.key) } } }
     }
 }
 

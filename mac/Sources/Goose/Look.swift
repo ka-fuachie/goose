@@ -88,6 +88,8 @@ enum Glyph: String {
     case target = "M2 8a6 6 0 1 0 12 0a6 6 0 1 0-12 0zM5.6 8a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0-4.8 0z"
     case clock = "M2.2 8a5.8 5.8 0 1 0 11.6 0a5.8 5.8 0 1 0-11.6 0zM8 4.8V8l2.2 1.6"
     case unlock = "M4.8 7.2h6.4a1.6 1.6 0 0 1 1.6 1.6v3.4a1.6 1.6 0 0 1-1.6 1.6H4.8a1.6 1.6 0 0 1-1.6-1.6V8.8A1.6 1.6 0 0 1 4.8 7.2zM5.4 7.2V5a2.6 2.6 0 0 1 5-1"
+    case out = "M2.2 8a5.8 5.8 0 1 0 11.6 0a5.8 5.8 0 1 0-11.6 0zM5.3 8h5.4"
+    case heart = "M8 13.2C8 13.2 2.5 10 2.5 6.3A2.8 2.8 0 0 1 8 5.3a2.8 2.8 0 0 1 5.5 1C13.5 10 8 13.2 8 13.2z"
     case goose = "goose"
 
     var solid: Bool { self == .play || self == .pause || self == .stop }

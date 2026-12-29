@@ -239,7 +239,21 @@ class Face(private val desk: Desk) {
     fun question(app: String): Question? = if (desk.unsorted(app)) question(app, name(app), desk.rules, desk.config, desk.history(), desk.zone, desk.now()) else null
 
     /** Answers it, for the same app on other devices too. */
-    fun answer(app: String, answer: Answer) = desk.answer(others.let { other -> other.keys.filter { alike(it) == app }.toSet() + app }, answer)
+    fun answer(app: String, answer: Answer) { desk.answer(same(app), answer) }
+
+    /** [app], and what it is on other devices. */
+    fun same(app: String): Set<String> = others.keys.filter { alike(it) == app }.toSet() + app
+
+    /** The apps nobody sorted yet, on this Mac and only on other devices. */
+    fun unsorted(): Pair<List<String>, List<String>> {
+        val left = desk.unsorted(names.keys + others.keys)
+        if (left.isEmpty()) return Pair(emptyList(), emptyList())
+        val mine = here.filter { it in left }
+        return Pair(mine, there.filter { it in left && alike(it) !in mine })
+    }
+
+    /** "20 left", or null when all of them are sorted. */
+    fun toSort(): String? = unsorted().let { (here, there) -> here.size + there.size }.let { if (it == 0) null else "$it left" }
 
     /** The same as a web page, for when [app] was open in a browser at [host]. */
     fun page(app: String, host: String): String = blockPage(blocked(app), name(app), host)

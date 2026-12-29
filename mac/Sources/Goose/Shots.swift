@@ -140,5 +140,18 @@ enum Shots {
         shot("ask", nil, AskView(app: "mac:com.apple.TextEdit") { _ in }.padding(30))
         use("mac:com.apple.TextEdit", 15)
         shot("ask-closed", nil, AskView(app: "mac:com.apple.TextEdit") { _ in }.padding(30))
+        model.place = .limits
+        desk.join(server: "https://goose.example", device: "here", token: "t")
+        let phone = ["bank": "Bank", "rides": "Rides", "food": "Food", "camera": "Camera"].map { #"{"kind":"app","id":"there:com.example.\#($0)","at":1,"body":{"name":"\#($1)","icon":null}}"# }.sorted().joined(separator: ",")
+        _ = try! desk.answer(text: #"{"now":1,"seq":1,"more":false,"refused":[],"rows":[\#(phone)]}"#)
+        let sorting = Sorting(desk: desk, face: face)
+        shot("sort", home, LimitsPage(other: .sort).glowing())
+        for app in sorting.here.prefix(3) { sorting.toggle(app: app.key) }
+        shot("sort-picked", NSSize(width: 640, height: 720), SortPage(sorting: sorting).glowing())
+        sorting.answer(answer: .leave)
+        shot("sort-answered", NSSize(width: 640, height: 720), SortPage(sorting: sorting).glowing())
+        for app in sorting.here + sorting.there { sorting.toggle(app: app.key) }
+        sorting.answer(answer: .count)
+        shot("sort-done", NSSize(width: 640, height: 720), SortPage(sorting: sorting).glowing())
     }
 }

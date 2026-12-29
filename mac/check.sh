@@ -97,14 +97,16 @@ mark; go https://example.org/; until_ 5 said "at https://example.org" && ok "and
 keep
 fi
 
+KEY="a key that is only for tests, and long enough"
+phone() { KIND=phone node scripts/mac.mjs "$@"; }
+# A server with a phone in it.
+server() { (cd server && npm ci --silent >/dev/null 2>&1) && scripts/local.sh start && phone join http://127.0.0.1:8787 "$KEY"; }
+
 if part share; then
 # Together with a phone, through the server. First something to tell it about.
 open -b $EDIT; sleep 6
 film share 88
-KEY="a key that is only for tests, and long enough"
-phone() { KIND=phone node scripts/mac.mjs "$@"; }
-if (cd server && npm ci --silent >/dev/null 2>&1) && scripts/local.sh start; then
-  phone join http://127.0.0.1:8787 "$KEY"
+if server; then
   open -a "$APP" "goose://join?server=http%3A%2F%2F127.0.0.1%3A8787&code=$(phone code)"; sleep 3; picture join
   press Share
   until_ 15 said "joined" && ok "joins" || no "joins"; sleep 3; picture devices
@@ -176,6 +178,8 @@ kill "$PID"; sleep 1; mark
 sqlite3 "$DATA/goose.db" "UPDATE kept SET value = '{\"list\":[{\"from\":0,\"config\":{\"groups\":[{\"id\":\"social\",\"name\":\"Social\",\"apps\":[\"mac:$EDIT\"]},{\"id\":\"all\",\"name\":\"Counting\",\"kind\":\"Everything\",\"apps\":[\"mac:$EDGE\"]}],\"limits\":[{\"id\":\"all-window\",\"counts\":\"all\",\"closes\":\"all\",\"allow\":8000,\"window\":600000}],\"gate\":{\"on\":false,\"closes\":[],\"focus\":600000,\"early\":7200000},\"passes\":{\"perWeek\":2,\"length\":8000},\"focusCloses\":[\"all\"],\"focusLength\":60000,\"dayStartHour\":4}}]}' WHERE name = 'note settings'"
 # What the parts before this one used counts in this group too, and it would be closed from the start.
 sqlite3 "$DATA/goose.db" "DELETE FROM kept WHERE name LIKE 'used %' OR name LIKE 'unsent used %'"
+# The server of the part about sharing is gone.
+sqlite3 "$DATA/goose.db" "DELETE FROM kept WHERE name IN ('note home', 'note since', 'note agreed', 'note arrived')"
 goose; until_ 15 said "pages ready" || no "starts with an app to ask about"; PID=$(pgrep -f "$APP/Contents/MacOS/Goose")
 film sort 44
 open -b $ONE; until_ 6 said "ask mac:$ONE" && ! said "block mac:$ONE" && ok "asks about an app nobody sorted" || no "asks about an app nobody sorted"; sleep 1; picture ask
@@ -193,6 +197,21 @@ until_ 8 hidden $THREE && ok "with the app out of sight" || no "with the app out
 mark; press "It is essential, never close it" 3
 ! hidden $THREE && ! said "block" && ok "what is essential opens at once" || no "what is essential opens at once"; picture ask-essential
 killall Calculator Dictionary Chess
+keep
+# The same for many at once, in the list, with a phone that hears of it. The group is closed by now.
+FOUR=mac:com.apple.Automator FIVE=mac:com.apple.Console SIX=mac:com.apple.ActivityMonitor
+heard() { [ "$(phone sorted "$1")" = "$2" ]; }
+server && phone apps || no "the server starts"
+film sort-list 45
+open -a "$APP" "goose://join?server=http%3A%2F%2F127.0.0.1%3A8787&code=$(phone code)"; sleep 2; press Share; until_ 15 said "joined"; sleep 2
+press "Limits"; picture sort-row; press "Sort your apps" 2; picture sort-list
+press "Automator"; press "Console"; picture sort-chosen; press "Leave out"
+until_ 10 heard $FOUR out && heard $FIVE out && ok "apps are left out in the list, and the phone hears of it" || no "apps are left out in the list, and the phone hears of it"; picture sort-left-out
+mark; open -b com.apple.Console; until_ 8 said "seen.*com.apple.Console"; sleep 2; said "seen.*com.apple.Console" && ! said "block" && ! said "ask" && ok "and open at once" || no "and open at once"; killall Console; window
+press "Undo"; until_ 10 heard $FOUR nothing && heard $FIVE nothing && ok "that can be undone" || no "that can be undone"
+press "Automator"; press "Bank"; press "Count"; until_ 10 heard $FOUR counts && heard com.example.bank counts && ok "apps count, also one that is only on the phone" || no "apps count, also one that is only on the phone"; picture sort-counted
+press "Activity Monitor"; press "Essential"; until_ 10 heard $SIX essential && ok "and one is essential" || no "and one is essential"; picture sort-essential
+scripts/local.sh stop
 keep
 fi
 
