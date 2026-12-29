@@ -14,11 +14,8 @@ fun blockPage(state: Blocked, name: String, host: String): String {
     val (quiet, loud) = state.headline(name)
     val reason = state.reason
     val clock = when {
-        state.focused != null -> state.focused.let { done ->
-            if (done < state.focusLength) clock(countdown(state.focusLength - done), state.focusLength - done, down = true)
-            else clock(countUp(done), done, down = false)
-        }
-        reason is Reason.Break || reason is Reason.Window -> clock(countdown(reason.until!! - state.now), reason.until!! - state.now, down = true)
+        state.focused != null -> state.focused.let { done -> if (done < state.focusLength) Running(state.focusLength - done, down = true) else Running(done, down = false) }
+        reason is Reason.Break || reason is Reason.Window -> Running(reason.until!! - state.now, down = true)
         else -> null
     }
     val focusing = state.focused != null || state.paused
@@ -34,6 +31,18 @@ fun blockPage(state: Blocked, name: String, host: String): String {
         !focusing && state.passesLeft > 0 -> "<button class=link data-do=pass data-go=\"${go.safe()}\">Use a pass, ${state.passesLeft} left</button>"
         else -> ""
     }
+    fun main(clock: String) = """<section>
+<h1><span>${quiet.safe().replace(".", ".<wbr>")}</span><br>${loud.safe()}</h1>
+$clock
+<p class=why>${stars(state.explain())}</p>
+</section>
+<div class=card>
+<div><span class=muted>$label</span><strong>${(task?.title ?: ANYTHING).safe()}</strong>$next</div>
+<button class=play data-do=start ${button.first}><svg viewBox="0 0 16 16" width=20 height=20 aria-hidden=true>${button.second}</svg></button>
+</div>
+<nav>$link</nav>"""
+    // The same for as long as only the time runs, so an open page can tell when there is something else to show.
+    val mark = main(clock?.run { "$down ${if (down) state.now + millis else state.now - millis}" }.orEmpty()).hashCode().toUInt().toString(16)
     return """<!doctype html>
 <html lang=en>
 <meta charset=utf-8>
@@ -43,25 +52,17 @@ fun blockPage(state: Blocked, name: String, host: String): String {
 <meta name=referrer content=no-referrer>
 <title>${"$quiet $loud".safe()}</title>
 <style>$STYLE</style>
-<main>
-<section>
-<h1><span>${quiet.safe().replace(".", ".<wbr>")}</span><br>${loud.safe()}</h1>
-${clock.orEmpty()}
-<p class=why>${stars(state.explain())}</p>
-</section>
-<div class=card>
-<div><span class=muted>$label</span><strong>${(task?.title ?: ANYTHING).safe()}</strong>$next</div>
-<button class=play data-do=start ${button.first}><svg viewBox="0 0 16 16" width=20 height=20 aria-hidden=true>${button.second}</svg></button>
-</div>
-<nav>$link</nav>
+<main data-mark=$mark>
+${main(clock?.html().orEmpty())}
 </main>
 <script>const font = ${DotFont.json()}$SCRIPT</script>
 </html>
 """
 }
 
-private fun clock(text: String, millis: Long, down: Boolean) =
-    "<div class=dots data-ms=$millis data-down=$down role=img aria-label=\"$text\"></div>"
+private class Running(val millis: Long, val down: Boolean) {
+    fun html() = "<div class=dots data-ms=$millis data-down=$down role=img aria-label=\"${if (down) countdown(millis) else countUp(millis)}\"></div>"
+}
 
 private fun String.safe() = replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
@@ -105,36 +106,73 @@ nav a, .link { min-height: 48px; padding: 0; display: flex; align-items: center;
 }
 """
 
-/** Counts along, looks again when the time is up or the tab comes back, and passes button presses on. */
+/**
+ * Counts along, and asks Goose every two seconds what is true now, for as long as somebody can see it. Only what is different
+ * from what is there is put in its place. A tab nobody sees asks nothing until it comes back.
+ */
 private const val SCRIPT = """
-const dots = document.querySelector('.dots')
-if (dots) {
-  const from = performance.now(), start = +dots.dataset.ms, down = dots.dataset.down === 'true'
-  const show = () => {
-    const gone = performance.now() - from
-    const left = down ? Math.ceil((start - gone) / 1000) : Math.floor((start + gone) / 1000)
-    if (left <= 0) return location.reload()
-    const text = [left / 60 | 0, left % 60].map(n => String(n).padStart(2, '0')).join(':')
-    if (text !== dots.ariaLabel || !dots.firstChild) {
-      dots.ariaLabel = text
-      let left = 0, cells = ''
-      for (const letter of text) {
-        const rows = font[letter].split(' ')
-        rows.forEach((line, y) => [...line].forEach((dot, x) => {
-          if (dot === '1' || letter !== ':') cells += `<rect x="${'$'}{left + x}" y="${'$'}{y}" width=".86" height=".86" rx=".1"${'$'}{dot === '1' ? '' : ' class=off'} />`
-        }))
-        left += rows[0].length + 1
-      }
-      dots.innerHTML = `<svg viewBox="0 0 ${'$'}{left - 1} 7" aria-hidden="true">${'$'}{cells}</svg>`
+let start, from, over, busy, asked = 0
+const show = () => {
+  const dots = document.querySelector('.dots')
+  if (!dots || document.hidden) return
+  const gone = performance.now() - from, down = dots.dataset.down === 'true'
+  const seconds = Math.max(0, down ? Math.ceil((start - gone) / 1000) : Math.floor((start + gone) / 1000))
+  const text = [seconds / 60 | 0, seconds % 60].map(n => String(n).padStart(2, '0')).join(':')
+  if (text !== dots.ariaLabel || !dots.firstChild) {
+    dots.ariaLabel = text
+    let left = 0, cells = ''
+    for (const letter of text) {
+      const rows = font[letter].split(' ')
+      rows.forEach((line, y) => [...line].forEach((dot, x) => {
+        if (dot === '1' || letter !== ':') cells += `<rect x="${'$'}{left + x}" y="${'$'}{y}" width=".86" height=".86" rx=".1"${'$'}{dot === '1' ? '' : ' class=off'} />`
+      }))
+      left += rows[0].length + 1
     }
-    setTimeout(show, 250)
+    dots.innerHTML = `<svg viewBox="0 0 ${'$'}{left - 1} 7" aria-hidden="true">${'$'}{cells}</svg>`
   }
+  if (down && !seconds && !over) { over = true; look(true) }
+}
+const set = millis => { start = millis; from = performance.now(); over = false }
+const ready = () => {
+  const dots = document.querySelector('.dots')
+  if (dots) set(+dots.dataset.ms)
   show()
+  for (const button of document.querySelectorAll('[data-do]')) button.onclick = async () => {
+    await fetch(location.pathname + '/' + button.dataset.do, { method: 'POST' })
+    if (button.dataset.go) location.href = button.dataset.go
+    else look(true)
+  }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) location.reload() })
-for (const button of document.querySelectorAll('[data-do]')) button.onclick = async () => {
-  await fetch(location.pathname + '/' + button.dataset.do, { method: 'POST' })
-  if (button.dataset.go) location.href = button.dataset.go
-  else location.reload()
+const look = async sure => {
+  if (busy && !sure) return
+  const turn = ++asked
+  busy = true
+  try {
+    const answer = await fetch(location.pathname, { cache: 'no-store' })
+    // Goose started again and does not know this tab any more.
+    if (!answer.ok) return sure && location.reload()
+    const page = new DOMParser().parseFromString(await answer.text(), 'text/html')
+    if (turn !== asked) return
+    const old = document.querySelector('main'), now = page.querySelector('main')
+    if (old.dataset.mark !== now.dataset.mark) {
+      const held = document.activeElement?.dataset.do
+      old.replaceWith(now)
+      document.title = page.title
+      ready()
+      if (held) document.querySelector(`[data-do=${'$'}{held}]`)?.focus()
+    } else {
+      // A computer that slept did not count along.
+      const dots = now.querySelector('.dots'), gone = performance.now() - from
+      if (dots && Math.abs((dots.dataset.down === 'true' ? start - gone : start + gone) - dots.dataset.ms) > 1500) set(+dots.dataset.ms)
+    }
+  } catch {
+    // Goose does not answer. What is there stays, and it is asked again.
+  } finally {
+    if (turn === asked) busy = false
+  }
 }
+ready()
+setInterval(show, 250)
+setInterval(() => document.hidden || look(), 2000)
+document.addEventListener('visibilitychange', () => { if (!document.hidden) look(true) })
 """

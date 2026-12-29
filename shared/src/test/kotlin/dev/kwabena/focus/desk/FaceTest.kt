@@ -271,4 +271,39 @@ class FaceTest {
         assertFalse(desk.asks(EDGE, desk.now()))
         assertEquals("Essentials", desk.config.opener(EDGE)!!.name)
     }
+
+    /** What an open page looks at to know that it has to show something else. */
+    @Test fun `the page of a website is different when something happens and not when time passes`() {
+        val site = "site:example.com"
+        social(site)
+        fun mark() = Regex("<main data-mark=(\\w+)>").find(face.page(site, "example.com"))!!.groupValues[1]
+        fun same(what: String) {
+            val before = mark()
+            time += 3_000
+            assertEquals(what, before, mark())
+        }
+        val marks = mutableListOf(mark())
+        fun next(what: String) {
+            assertFalse(what, mark() in marks)
+            marks += mark()
+            same(what)
+        }
+        desk.startFocus(null)
+        next("focus runs")
+        assertTrue(face.page(site, "example.com").contains("until you stop"))
+        time += desk.config.focusLength
+        next("it rang and goes on")
+        desk.pauseFocus()
+        next("it is paused")
+        assertTrue(face.page(site, "example.com").contains("Go to example.com"))
+        time += MINUTE
+        desk.resumeFocus()
+        next("it goes on after that")
+        desk.stopFocus()
+        assertEquals("it stopped", marks[0], mark())
+        use(site, 5)
+        next("the group closed")
+        assertTrue(desk.usePass())
+        next("a pass is used")
+    }
 }
