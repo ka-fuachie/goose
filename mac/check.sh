@@ -42,7 +42,7 @@ goose; until_ 15 said "pages ready" && ok "starts and serves its page" || no "st
 sleep 1; mark
 
 if part limits; then
-film limits 42
+film limits 32
 open -b $EDIT; until_ 5 said "seen.*$EDIT" && ok "sees an app" || no "sees an app"
 until_ 6 said "warn mac:$EDIT" && ok "says it closes soon" || no "says it closes soon"; picture warning
 until_ 14 said "block mac:$EDIT" && ok "closes an app" || no "closes an app"
@@ -54,7 +54,7 @@ keep
 fi
 
 if part sites; then
-film sites 45; mark
+film sites 28; mark
 go https://example.com/
 until_ 8 said "seen.*site:example.com" && ok "sees a website" || no "sees a website"
 until_ 16 said "turn away site:example.com" && ok "closes a website" || no "closes a website"
@@ -64,7 +64,7 @@ until_ 6 said "turn away" && ok "closes it again" || no "closes it again"
 mark; go https://example.org/; until_ 5 said "at https://example.org"; sleep 3; ! said "turn away" && ok "other sites stay open" || no "other sites stay open"; picture other
 keep
 # From here on nobody touches the page. Focus is paused and stopped in the menu bar, and the page has to follow.
-film sites-follow 40; sleep 8
+film sites-follow 36; sleep 8
 press "Goose"; press "Start"; go https://example.com/focus
 until_ 8 titled "until you stop" && ok "the page says that focus closes it" || no "the page says that focus closes it"; sleep 2; picture page-focus
 press "Pause"; until_ 4 titled "is open" && ok "the page hears that focus is paused" || no "the page hears that focus is paused"; sleep 2; picture page-paused
@@ -77,7 +77,7 @@ fi
 
 if part slow; then
 # A browser that is on the screen and does not answer, because it was stopped. Apps close in time all the same.
-film slow 30
+film slow 22
 answers() { pkill "-$1" -x "Microsoft Edge"; }
 go https://example.org/slow; until_ 10 said "at https://example.org/slow" && ok "knows the page of a browser" || no "knows the page of a browser"
 answers STOP; sleep 3; mark; open -b $EDIT
@@ -87,7 +87,7 @@ sleep 1.5; hidden $EDIT && ok "and it is out of sight" || no "and it is out of s
 answers CONT
 keep
 # One that answers, but takes more than a second for it nearly every time.
-film slow-site 30
+film slow-site 26
 { while sleep 0.3; do answers STOP; sleep 1.5; answers CONT; done; } 2>/dev/null & SLOW=$!
 mark; go https://example.com/slow
 until_ 30 said "turn away site:example.com" && ok "closes a website in a slow browser" || no "closes a website in a slow browser"
@@ -100,7 +100,7 @@ fi
 if part share; then
 # Together with a phone, through the server. First something to tell it about.
 open -b $EDIT; sleep 6
-film share 100
+film share 88
 KEY="a key that is only for tests, and long enough"
 phone() { KIND=phone node scripts/mac.mjs "$@"; }
 if (cd server && npm ci --silent >/dev/null 2>&1) && scripts/local.sh start; then
@@ -133,7 +133,7 @@ ps -o rss=,time=,%cpu= -p "$PID" | awk '{print "uses " $1/1024 " MB, " $2 " of p
 fi
 
 if part picker; then
-film picker 40
+film picker 28
 window; press "Limits"; press "New group"; press "Name it"; type_ "News"; press "Pick apps" 2
 type_ "example.net"; press "example.net" 2; picture picker-typed
 press "Done"; picture picker-group; press "Save" 2; picture picker-saved
@@ -148,7 +148,7 @@ if part clock; then
 # then Goose can quit. In these 36 seconds it has to hear that the network does not set the clock any more.
 anchor() { defaults read dev.kwabena.goose.test clock.offset; }
 later() { sudo date "$(date "-v$1" +%m%d%H%M%Y.%S)"; }
-film clock 75
+film clock 66
 sudo systemsetup -setusingnetworktime off
 window; press "Limits"; press "New group"; press "Name it"
 sudo sample "$PID" 36 1 -file "$OUT/clock-sample.txt" >/dev/null & LOOKS=$!
@@ -177,7 +177,7 @@ sqlite3 "$DATA/goose.db" "UPDATE kept SET value = '{\"list\":[{\"from\":0,\"conf
 # What the parts before this one used counts in this group too, and it would be closed from the start.
 sqlite3 "$DATA/goose.db" "DELETE FROM kept WHERE name LIKE 'used %' OR name LIKE 'unsent used %'"
 goose; until_ 15 said "pages ready" || no "starts with an app to ask about"; PID=$(pgrep -f "$APP/Contents/MacOS/Goose")
-film sort 50
+film sort 44
 open -b $ONE; until_ 6 said "ask mac:$ONE" && ! said "block mac:$ONE" && ok "asks about an app nobody sorted" || no "asks about an app nobody sorted"; sleep 1; picture ask
 press "Leave it out" || no "the question can be answered"
 now | grep -q "\"apps\":\[\"mac:$ONE\",\"mac:$EDGE\"\]" && ok "leaving it out is kept" || no "leaving it out is kept"
