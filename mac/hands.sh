@@ -5,6 +5,7 @@
 #   type_ "text"          types into what was pressed last
 #   window                opens Goose's own window
 #   go https://...        opens a website in Edge
+#   titled "until you"    whether that is in the title of the page in front there
 #   mark; until_ 8 said "block mac:"    waits until Goose's log says that, from the mark on
 #   allow_                answers what macOS asks, when it does. "film" does that first, because the Macs at GitHub ask things of their own
 #   ok "..." / no "..."   it does, or it does not. "no" takes a picture and makes the check fail
@@ -26,6 +27,7 @@ osascript() { perl -e 'alarm 8; exec @ARGV' /usr/bin/osascript "$@"; }
 hidden() { [ "$(osascript -e "tell application \"System Events\" to get visible of (first process whose bundle identifier is \"$1\")")" = false ]; }
 window() { open -a "$APP"; sleep "${1:-2}"; }
 go() { open -b $EDGE "$1"; }
+titled() { "$PRESS" --title $EDGE | grep -q "$1"; }
 type_() { osascript -e "tell application \"System Events\" to keystroke \"$1\""; sleep 1; }
 press() { "$PRESS" "$1"; local found=$?; sleep "${2:-1}"; return $found; }
 names() { "$PRESS"; }
@@ -65,11 +67,21 @@ if CommandLine.arguments.dropFirst().first == "--allow" {
     }
     exit(0)
 }
+// What the window of another app is called. A browser would have macOS ask first when it is asked itself.
+if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--title" {
+    for app in NSRunningApplication.runningApplications(withBundleIdentifier: CommandLine.arguments[2]) {
+        var window: CFTypeRef?, title: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(AXUIElementCreateApplication(app.processIdentifier), "AXMainWindow" as CFString, &window) == .success, let window else { continue }
+        if AXUIElementCopyAttributeValue(window as! AXUIElement, "AXTitle" as CFString, &title) == .success { print(title as? String ?? "") }
+    }
+    exit(0)
+}
 for app in NSRunningApplication.runningApplications(withBundleIdentifier: "dev.kwabena.goose") {
     let goose = AXUIElementCreateApplication(app.processIdentifier)
-    look(goose)
+    // The icon in the menu bar comes first, because the menu of the app is called Goose too.
     var bar: CFTypeRef?
     if AXUIElementCopyAttributeValue(goose, "AXExtrasMenuBar" as CFString, &bar) == .success, let bar { look(bar as! AXUIElement) }
+    look(goose)
 }
 let names = "can be pressed: " + found.map { "\"\($0.0)\"" }.joined(separator: " ")
 guard CommandLine.arguments.count > 1 else { print(names); exit(0) }
