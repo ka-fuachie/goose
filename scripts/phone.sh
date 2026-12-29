@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks the installed debug build on a connected phone or emulator, with limits of seconds in place of minutes.
-# Name parts to run only those: visits focus groups rest sort sites window split restart screens update share
+# Name parts to run only those: visits focus groups night rest sort sites window split restart screens update share
 # "none" runs only the steps in $STEPS, which are written with what is here and in hands.sh, and run at the end.
 # It changes the app's settings and clears its data, so do not run it on a phone you use.
 set -u
@@ -126,6 +126,28 @@ open_ $ONE; sleep 2
 check "the other group stays open" 'in_app $ONE'
 home; until_ 'state $TWO | grep -q closed=null' 50
 check "it opens when the window has passed ($(( $(date +%s) - START )) s)" 'state $TWO | grep -q closed=null'
+fi
+
+if part night; then
+echo "the evening"
+# It starts in 80 seconds, whatever the time is.
+fresh --ei visit 3000 --ei night 80
+ask --es do task --es title "System_design" >/dev/null
+open_ $ONE
+until_ 'said "warn $ONE"' 40; sleep 1; shot night-warning
+check "a notice comes a minute before the evening" 'said "warn $ONE" && in_app $ONE'
+check "it closes by itself at that time" 'until_ blocked 75 && state | grep -q "closed=Night"'; sleep 2; shot night
+home; ask --es do pass >/dev/null; open_ $ONE; sleep 3
+check "a pass opens it" 'in_app $ONE'
+ask --es do start >/dev/null; sleep 2; ask --es do stop >/dev/null; sleep 1
+check "focus opens nothing and does not end it" 'state | grep -q "closed=Night"'
+home; open_ $APP; sleep 4; press "Limits"; sh_ input swipe 540 1700 540 700 300; sleep 1; shot night-limits
+press "Wind-down"; sh_ input swipe 540 1700 540 700 300; sleep 1; shot night-set
+press "Wind-down, on"; shot night-off; press "Save"
+check "turning it off changes nothing before the morning" 'state | grep -q "closed=Night"'
+open_ $ONE
+check "and it still covers the app" 'until_ blocked 8'
+home
 fi
 
 if part rest; then
