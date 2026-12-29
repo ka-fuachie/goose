@@ -51,8 +51,8 @@ class BlockShots {
 
     @Test fun warning() = shot("warning") { Box(Modifier.background(Color(0xFF574A68))) { WarningCard({}, {}) } }
 
-    private val open = Question("Docs", "Should Docs count?", "*Counting* has everything you did not leave out, so it has Docs too.", "", "In Counting, 15 min an hour", "Counting does not close it", closed = false)
+    private val open = Question("Docs", "Should Docs count?", "It is in *Everything*, because you never left it out.", "", "In Everything, 15 min an hour", "Its time does not count", closed = false)
     private fun ask(name: String, question: Question) = shot(name) { Box(Modifier.background(Color(0xFF574A68))) { AskScreen(question, {}, {}) } }
     @Test fun ask() = ask("ask", open)
-    @Test fun askClosed() = ask("ask-closed", open.copy(title = "Docs was never sorted", why = "*Counting* is closed until 10:41, and Docs with it.", count = "Closed until 10:41", leave = "Opens now", closed = true))
+    @Test fun askClosed() = ask("ask-closed", open.copy(title = "Docs was never sorted", why = "*Everything* is closed until 10:41, and Docs with it.", count = "Closed until 10:41", leave = "Opens now", closed = true))
 }

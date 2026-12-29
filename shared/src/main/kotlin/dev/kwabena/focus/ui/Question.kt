@@ -33,8 +33,8 @@ fun question(app: String, name: String, rules: Rules, config: Config, history: H
     if (reason == null) {
         val limits = config.describe(group.id).replace("every hour", "an hour").replaceFirstChar { it.lowercase() }
         return Question(
-            app, "Should $name count?", "*${group.name}* has everything you did not leave out, so it has $name too.", "${group.name} has everything you did not leave out",
-            "In ${group.name}, $limits", "${group.name} does not close it", closed = false,
+            app, "Should $name count?", "It is in *${group.name}*, because you never left it out.", "It is in ${group.name}, because you never left it out",
+            "In ${group.name}, $limits", "Its time does not count", closed = false,
         )
     }
     val until = when (reason) {
