@@ -5,7 +5,9 @@ import dev.kwabena.focus.rules.Config
 import dev.kwabena.focus.rules.Group
 import dev.kwabena.focus.rules.Group.Kind
 import dev.kwabena.focus.rules.MINUTE
+import dev.kwabena.focus.rules.Night
 import dev.kwabena.focus.rules.strictest
+import dev.kwabena.focus.ui.clockOf
 import dev.kwabena.focus.ui.clockTime
 import dev.kwabena.focus.ui.every
 import dev.kwabena.focus.ui.together
@@ -103,9 +105,7 @@ class Draft(private val desk: Desk, private val face: Face, val id: String) {
         val was = start.find(id)?.takeIf { it.kind == to }
         val keeps = to != Kind.Everything && from != Kind.Everything
         val changed = group.copy(kind = to, apps = if (keeps) group.apps else was?.apps.orEmpty(), groups = if (keeps) group.groups else was?.groups.orEmpty())
-        config = if (to != Kind.Open) config.change(id) { changed } else config.limited(changed, null, null, null).let {
-            it.copy(focusCloses = it.focusCloses - id, gate = it.gate.copy(closes = it.gate.closes - id))
-        }
+        config = if (to != Kind.Open) config.change(id) { changed } else config.limited(changed, null, null, null).unclosed(id)
     }
 
     fun pick(apps: Set<String>, groups: Set<String>) { config = config.change(id) { it.copy(apps = apps, groups = groups) } }
@@ -210,7 +210,10 @@ class Draft(private val desk: Desk, private val face: Face, val id: String) {
     fun delete() = desk.change(desk.wanted.without(id))
 }
 
-/** The morning gate and the passes while they are being edited. */
+/** A group, and whether it was chosen. */
+data class Chosen(val id: String, val name: String, val on: Boolean)
+
+/** The morning gate, the evening and the passes while they are being edited. */
 class Mornings(private val desk: Desk) {
     var config: Config = desk.wanted
         private set
@@ -222,10 +225,24 @@ class Mornings(private val desk: Desk) {
     val length: Long get() = config.passes.length / MINUTE
     /** The groups that wait for it. */
     val closes: String get() = config.groups.filter { it.id in config.gate.closes }.map { it.name }.together().ifEmpty { "nothing" }
+    /** The evening. */
+    var winds: Boolean
+        get() = config.evening.on
+        set(value) { night { it.copy(on = value) } }
+    /** 22:30 */
+    val from: String get() = clockOf(config.evening.from)
+    val evenings: String get() = config.groups.filter { it.id in config.evening.closes }.map { it.name }.together().ifEmpty { "nothing" }
+    /** Every group that can close then, and whether it does. */
+    val choices: List<Chosen> get() = config.groups.filter { it.kind != Kind.Open }.map { Chosen(it.id, it.name, it.id in config.evening.closes) }
+    fun choose(group: String, on: Boolean) = night { it.copy(closes = if (on) it.closes + group else it.closes - group) }
+    /** Putting it back as it was is not a change. */
+    private fun night(change: (Night) -> Night) { config = config.copy(night = change(config.evening).let { if (it == desk.wanted.evening) desk.wanted.night else it }) }
+
     val note: String? get() = whenItStarts(desk.config, config, desk.today(config))
     val changed: Boolean get() = config != desk.wanted
 
     fun change(part: String, up: Boolean) {
+        if (part == "from") return night { it.copy(from = (it.from + if (up) Night.STEP else -Night.STEP).coerceIn(Night.TIMES)) }
         config = when (part) {
             "focus" -> config.copy(gate = config.gate.copy(focus = step(focus, up).coerceIn(1, 120) * MINUTE))
             "passes" -> config.copy(passes = config.passes.copy(perWeek = (passes + if (up) 1 else -1).coerceIn(0, 14)))

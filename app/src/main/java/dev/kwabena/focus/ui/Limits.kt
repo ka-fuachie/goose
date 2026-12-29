@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -34,6 +35,7 @@ import dev.kwabena.focus.rules.Back
 import dev.kwabena.focus.rules.Config
 import dev.kwabena.focus.rules.Group.Kind
 import dev.kwabena.focus.rules.MINUTE
+import dev.kwabena.focus.rules.Night
 import dev.kwabena.focus.rules.strictest
 import dev.kwabena.focus.watch.SITE
 
@@ -106,6 +108,12 @@ fun LimitsScreen(state: LimitsState, actions: LimitsActions) = Page {
                 else -> "${waiting.together()}, until you have done some focus"
             },
             if (gate.on) "${gate.focus / MINUTE} min" else "", actions.mornings,
+        )
+        val night = config.evening
+        val ending = config.names(night.closes)
+        Setting(
+            "Wind-down", if (!night.on) "Off" else if (ending.isEmpty()) "No group closes for it" else "${ending.together()}, until morning",
+            if (night.on) clockOf(night.from) else "", actions.mornings,
         )
         val passes = config.passes
         Setting("Passes", "${minutes(passes.length / MINUTE)} each, back on Monday", "${state.passesLeft} of ${passes.perWeek} left", actions.mornings)
@@ -263,7 +271,7 @@ fun GroupEditor(
         val changed = group.copy(kind = to, apps = if (keeps) group.apps else was?.apps.orEmpty(), groups = if (keeps) group.groups else was?.groups.orEmpty())
         if (to != Kind.Open) return onChange(draft.change(id) { changed })
         val free = draft.limited(changed, null, null, null)
-        onChange(free.copy(focusCloses = free.focusCloses - id, gate = free.gate.copy(closes = free.gate.closes - id)))
+        onChange(free.unclosed(id))
     }
 
     EditorTop(onBack, onSave)
@@ -406,38 +414,61 @@ fun MorningsEditor(now: Config, wanted: Config, onBack: () -> Unit, onSave: (Con
     var focus by rememberSaveable { mutableStateOf(wanted.gate.focus / MINUTE) }
     var passes by rememberSaveable { mutableStateOf(wanted.passes.perWeek) }
     var length by rememberSaveable { mutableStateOf(wanted.passes.length / MINUTE) }
+    var winds by rememberSaveable { mutableStateOf(wanted.evening.on) }
+    var from by rememberSaveable { mutableStateOf(wanted.evening.from) }
+    var closes by rememberSaveable { mutableStateOf(wanted.evening.closes.toList()) }
     var chosen by rememberSaveable { mutableStateOf("") }
     val draft = wanted.copy(
         gate = wanted.gate.copy(on = on, focus = focus * MINUTE),
         passes = wanted.passes.copy(perWeek = passes, length = length * MINUTE),
+        // Putting it back as it was is not a change.
+        night = Night(winds, closes.toSet(), from).let { if (it == wanted.evening) wanted.night else it },
     )
 
     EditorTop(onBack) { onSave(draft) }
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Headline("Mornings", 36.sp, line = 1.1f)
-        Switch(on, "Morning gate") { on = it }
-    }
-    val names = wanted.names(wanted.gate.closes)
-    if (on) {
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Headline("Mornings", 36.sp, line = 1.1f)
+            Switch(on, "Morning gate") { on = it }
+        }
+        val names = wanted.names(wanted.gate.closes)
+        if (on) {
+            Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Line { Word("Keep ${names.together().ifEmpty { "nothing" }} closed") }
+                Line { Word("until I do"); Chip("$focus min", chosen == "focus", { chosen = "focus" }) }
+                Line { Word("of anything on my list") }
+            }
+        } else {
+            Note("${names.together().ifEmpty { "Everything" }} ${if (names.size > 1) "open" else "opens"} as soon as the day does.")
+        }
+        if (chosen == "focus") Stepper("Before it opens", "$focus min", { if (focus > 5) focus -= 5 }, { if (focus < 120) focus += 5 }, Modifier.padding(top = 16.dp))
+        Headline("Passes", 26.sp, Modifier.padding(top = 40.dp, bottom = 16.dp), 1.1f)
         Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-            Line { Word("Keep ${names.together().ifEmpty { "nothing" }} closed") }
-            Line { Word("until I do"); Chip("$focus min", chosen == "focus", { chosen = "focus" }) }
-            Line { Word("of anything on my list") }
+            Line { Word("I get"); Chip("$passes", chosen == "passes", { chosen = "passes" }); Word("a week") }
+            Line { Word("of"); Chip("$length min", chosen == "length", { chosen = "length" }); Word("each") }
         }
-    } else {
-        Note("${names.together().ifEmpty { "Everything" }} ${if (names.size > 1) "open" else "opens"} as soon as the day does.")
-    }
-    Headline("Passes", 26.sp, Modifier.padding(top = 40.dp, bottom = 16.dp), 1.1f)
-    Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-        Line { Word("I get"); Chip("$passes", chosen == "passes", { chosen = "passes" }); Word("a week") }
-        Line { Word("of"); Chip("$length min", chosen == "length", { chosen = "length" }); Word("each") }
-    }
-    WhenItStarts(now, draft)
-    Box(Modifier.weight(1f).padding(top = 22.dp)) {
         when (chosen) {
-            "focus" -> Stepper("Before it opens", "$focus min", { if (focus > 5) focus -= 5 }, { if (focus < 120) focus += 5 })
-            "passes" -> Stepper("Each week", "$passes", { if (passes > 0) passes-- }, { if (passes < 7) passes++ })
-            "length" -> Stepper("Each pass", "$length min", { if (length > 1) length = step(length, -1) }, { if (length < 30) length = step(length, 1) })
+            "passes" -> Stepper("Each week", "$passes", { if (passes > 0) passes-- }, { if (passes < 7) passes++ }, Modifier.padding(top = 16.dp))
+            "length" -> Stepper("Each pass", "$length min", { if (length > 1) length = step(length, -1) }, { if (length < 30) length = step(length, 1) }, Modifier.padding(top = 16.dp))
         }
+        Row(Modifier.fillMaxWidth().padding(top = 40.dp, bottom = 16.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Headline("Evenings", 26.sp, line = 1.1f)
+            Switch(winds, "Wind-down") { winds = it }
+        }
+        val ending = wanted.names(closes.toSet())
+        if (winds) {
+            Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Line { Word("Close"); Chip(ending.together().ifEmpty { "nothing" }, chosen == "closes", { chosen = "closes" }) }
+                Line { Word("at"); Chip(clockOf(from), chosen == "from", { chosen = "from" }); Word("until morning") }
+            }
+            if (chosen == "from") Stepper("Each evening", clockOf(from), { from = (from - Night.STEP).coerceIn(Night.TIMES) }, { from = (from + Night.STEP).coerceIn(Night.TIMES) }, Modifier.padding(top = 16.dp))
+            if (chosen == "closes") Column(Modifier.padding(top = 16.dp)) {
+                for (group in wanted.groups) if (group.kind != Kind.Open) Choice(group.name, group.id in closes) { closes = if (it) closes + group.id else closes - group.id }
+            }
+        } else {
+            Note("Nothing closes for the night.")
+        }
+        WhenItStarts(now, draft)
+        Spacer(Modifier.height(22.dp))
     }
 }

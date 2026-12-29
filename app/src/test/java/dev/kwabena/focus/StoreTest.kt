@@ -12,7 +12,9 @@ import dev.kwabena.focus.desk.configFrom
 import dev.kwabena.focus.desk.toBody
 import dev.kwabena.focus.data.toJson
 import dev.kwabena.focus.rules.Config
+import dev.kwabena.focus.rules.HOUR
 import dev.kwabena.focus.rules.MINUTE
+import dev.kwabena.focus.rules.Night
 import dev.kwabena.focus.rules.Reason
 import dev.kwabena.focus.rules.at
 import org.junit.Assert.assertEquals
@@ -58,7 +60,7 @@ class StoreTest {
     @Test fun `the Mac reads and writes the same settings`() {
         val social = testConfig().groups[0]
         val config = testConfig(gate = true).limited(social, 5 * MINUTE to 5 * MINUTE, 15 * MINUTE to 60 * MINUTE, 45 * MINUTE).let {
-            it.copy(groups = it.groups + Group("rest", "\"The\" rest", setOf(MAPS), setOf(Config.SOCIAL), Group.Kind.Everything), sorted = setOf(LOOPS, "mac:chess"))
+            it.copy(groups = it.groups + Group("rest", "\"The\" rest", setOf(MAPS), setOf(Config.SOCIAL), Group.Kind.Everything), sorted = setOf(LOOPS, "mac:chess"), night = Night(true, setOf(Config.SOCIAL, "rest"), 24 * HOUR + 15 * MINUTE))
         }
         assertEquals(config, configFrom(Json.body(config.toJson())))
         assertEquals(config, configFromJson(Json.write(config.toBody())))

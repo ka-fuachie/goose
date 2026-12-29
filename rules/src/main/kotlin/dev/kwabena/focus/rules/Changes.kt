@@ -19,7 +19,7 @@ data class Slack(val before: Config? = null, val fresh: Set<String> = emptySet()
 
 /** Whether anything ever closes [group]. */
 fun Config.closes(group: String): Boolean =
-    limits.any { it.closes == group } || group in focusCloses || (gate.on && group in gate.closes)
+    limits.any { it.closes == group } || group in focusCloses || (gate.on && group in gate.closes) || (night?.on == true && group in night.closes)
 
 /** The stricter of the two, setting by setting. */
 fun strictest(now: Config, wanted: Config, slack: Slack = Slack()): Config {
@@ -54,6 +54,7 @@ fun strictest(now: Config, wanted: Config, slack: Slack = Slack()): Config {
         ),
         focusCloses = closed(now.focusCloses, wanted.focusCloses),
         sorted = now.sorted - slack.undone + wanted.sorted,
+        night = strictest(now.night?.let { it.copy(closes = it.closes - made) }, wanted.night),
     )
     return strict.letOut(now, wanted, made, slack).tidy()
 }
@@ -96,6 +97,13 @@ private fun strictest(a: Back, b: Back): Back = when {
 
 private fun strictest(a: Gate, b: Gate): Gate = when {
     a.on && b.on -> a.copy(closes = a.closes + b.closes, focus = maxOf(a.focus, b.focus), early = minOf(a.early, b.early))
+    a.on -> a
+    else -> b
+}
+
+private fun strictest(a: Night?, b: Night?): Night? = when {
+    a == null || b == null -> a ?: b
+    a.on && b.on -> Night(true, a.closes + b.closes, minOf(a.from, b.from))
     a.on -> a
     else -> b
 }

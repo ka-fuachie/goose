@@ -2,7 +2,9 @@ package dev.kwabena.focus.desk
 
 import dev.kwabena.focus.rules.Answer
 import dev.kwabena.focus.rules.Config
+import dev.kwabena.focus.rules.HOUR
 import dev.kwabena.focus.rules.MINUTE
+import dev.kwabena.focus.rules.Night
 import dev.kwabena.focus.watch.Seen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -270,6 +272,74 @@ class FaceTest {
         face.answer(EDGE, Answer.Essential)
         assertFalse(desk.asks(EDGE, desk.now()))
         assertEquals("Essentials", desk.config.opener(EDGE)!!.name)
+    }
+
+    @Test fun `in the evening it is done for today`() {
+        social("mac:discord")
+        desk.addTask("System design")
+        val draft = Mornings(desk)
+        assertFalse(draft.winds)
+        assertEquals("22:30", draft.from)
+        draft.winds = true
+        draft.winds = false
+        assertFalse(draft.changed)
+        draft.winds = true
+        // It started out with what waits in the morning.
+        assertEquals("Social", draft.evenings)
+        draft.change("from", up = false)
+        assertEquals("22:15", draft.from)
+        repeat(30) { draft.change("from", up = false) }
+        assertEquals("18:00", draft.from)
+        repeat(60) { draft.change("from", up = true) }
+        assertEquals("03:45", draft.from)
+        repeat(21) { draft.change("from", up = false) }
+        assertEquals("22:30", draft.from)
+        assertTrue("starts *now*" in draft.note!!)
+        time += MINUTE
+        draft.save()
+        assertEquals(listOf("Social: closes in the evening", "Wind-down on"), face.log().first().entries.first().lines)
+        assertTrue(face.now().standings.first { it.id == Config.SOCIAL }.apps.isNotEmpty())
+        // On the next day, because a group that is new today can be changed freely.
+        time = at(22, 47, day = 23)
+        val wall = face.wall("mac:discord")
+        assertEquals("Discord is done" to "for today", wall.quiet to wall.loud)
+        assertEquals("Social stays closed until morning.", wall.why)
+        assertEquals("First thing tomorrow" to "System design", wall.label to wall.title)
+        assertTrue(wall.tomorrow && wall.closed)
+        assertNull(wall.clock)
+        assertEquals("Use a pass, 2 left", wall.pass)
+        assertEquals("closed until morning", face.now().standings.first { it.id == Config.SOCIAL }.line)
+        val page = face.page("mac:discord", "discord.com")
+        assertTrue("First thing tomorrow" in page && "class=play" !in page && "class=dots data" !in page)
+        // Turning it off waits.
+        Mornings(desk).run {
+            winds = false
+            assertEquals("This is looser, so it starts at *04:00*.", note)
+            save()
+        }
+        assertTrue(face.wall("mac:discord").closed)
+        time = at(4, 0, day = 24)
+        assertFalse(face.wall("mac:discord").closed)
+        time = at(23, 0, day = 24)
+        assertFalse(face.wall("mac:discord").closed)
+    }
+
+    @Test fun `nobody is told in the evening that focus opens something`() {
+        face.draft(Config.SOCIAL, "").run { pick(setOf("mac:discord"), emptySet()); save() }
+        desk.change(desk.wanted.copy(night = Night(true, setOf(Config.SOCIAL), 22 * HOUR + 30 * MINUTE)))
+        assertEquals("10 minutes, then open" to "Opens after 10 minutes of focus", face.now().run { timer.line to gate })
+        time = at(23, 0)
+        assertEquals("10 minutes" to "Closed until morning", face.now().run { timer.line to gate })
+    }
+
+    @Test fun `an app that only the evening closes is open and not for hours`() {
+        social("mac:discord")
+        desk.change(desk.wanted.run { copy(limits = emptyList(), focusCloses = emptySet(), night = Night(true, setOf(Config.SOCIAL), 22 * HOUR + 30 * MINUTE)) })
+        time = at(4, 0, day = 23)
+        assertEquals("Discord is" to "open", face.wall("mac:discord").run { quiet to loud })
+        time = at(22, 10, day = 23)
+        assertEquals("Discord is open" to "for 20 minutes", face.wall("mac:discord").run { quiet to loud })
+        assertEquals("Closed from 22:30", face.now().standings.first { it.id == Config.SOCIAL }.limits)
     }
 
     /** What an open page looks at to know that it has to show something else. */

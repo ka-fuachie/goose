@@ -45,11 +45,14 @@ fun differences(before: Config, after: Config, name: (String) -> String): List<S
         }
         if ((id in before.focusCloses) != (id in after.focusCloses)) add("${group.name}: ${if (id in after.focusCloses) "closes" else "stays open"} while you focus")
         if ((id in before.gate.closes) != (id in after.gate.closes)) add("${group.name}: ${if (id in after.gate.closes) "waits" else "no longer waits"} for the morning focus")
+        if ((id in before.night?.closes.orEmpty()) != (id in after.night?.closes.orEmpty())) add("${group.name}: ${if (id in after.night?.closes.orEmpty()) "closes" else "no longer closes"} in the evening")
     }
     (after.sorted - before.sorted).let { if (it.isNotEmpty()) add("${it.map(name).sorted().together()} ${if (it.size == 1) "counts" else "count"}") }
     (before.sorted - after.sorted).let { if (it.isNotEmpty()) add("Not sorted any more: ${it.map(name).sorted().together()}") }
     if (before.gate.on != after.gate.on) add("Morning gate ${if (after.gate.on) "on" else "off"}")
     if (before.gate.focus != after.gate.focus) add("Morning gate: ${before.gate.focus / MINUTE} min → ${after.gate.focus / MINUTE} min")
+    if (before.evening.on != after.evening.on) add("Wind-down ${if (after.evening.on) "on" else "off"}")
+    if (before.evening.from != after.evening.from) add("Wind-down: ${clockOf(before.evening.from)} → ${clockOf(after.evening.from)}")
     if (before.passes.perWeek != after.passes.perWeek) add("Passes: ${before.passes.perWeek} → ${after.passes.perWeek} a week")
     if (before.passes.length != after.passes.length) add("Passes: ${before.passes.length / MINUTE} min → ${after.passes.length / MINUTE} min each")
 }

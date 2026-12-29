@@ -35,7 +35,7 @@ struct LimitsPage: View {
             Group2 {
                 switch other {
                 case .sort: SortPage()
-                case .mornings: MorningsPage { other = nil }
+                case .mornings: MorningsPage()
                 case .changes: ChangesPage()
                 case nil: if let draft = model.editing { GroupPage(draft: draft) { other = nil }.id(ObjectIdentifier(draft)) } else { Color.clear }
                 }
@@ -342,31 +342,47 @@ struct Bundle4: View {
 
 struct MorningsPage: View {
     @EnvironmentObject private var model: Model
-    let done: () -> Void
-    @State private var draft: Mornings?
-    @State private var chosen = "focus"
+    @State var draft: Mornings?
+    @State var chosen = "focus"
     @State private var turn = 0
 
     var body: some View {
         let _ = turn
         VStack(alignment: .leading, spacing: 0) {
             if let draft {
-                HStack { Text("Mornings").headline(38); Spacer(); Switch(name: "Morning gate", on: draft.on) { draft.on = $0; turn += 1 } }.padding(.bottom, 24)
-                if draft.on {
-                    Flow { Text("Keep \(draft.closes) closed until I do").plain(21, Ink.muted); chip("focus", "\(draft.focus) min"); Text("of anything").plain(21, Ink.muted) }
-                    if chosen == "focus" { step("Each morning", "\(draft.focus) min") }
-                }
-                Flow { Text("Allow").plain(21, Ink.muted); chip("passes", "\(draft.passes)"); Text(draft.passes == 1 ? "pass a week, of" : "passes a week, of").plain(21, Ink.muted); chip("length", "\(draft.length) min") }.padding(.top, 26)
-                if chosen == "passes" { step("Each week", "\(draft.passes)") }
-                if chosen == "length" { step("Each pass", "\(draft.length) min") }
-                Text("A pass opens everything for a moment, for when you really need it.").muted(15).padding(.top, 14)
-                if let note = draft.note { starred(note, 15).padding(.top, 14) }
-                Spacer()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack { Text("Mornings").headline(38); Spacer(); Switch(name: "Morning gate", on: draft.on) { draft.on = $0; turn += 1 } }.padding(.bottom, 24)
+                        if draft.on {
+                            Flow { Text("Keep \(draft.closes) closed until I do").plain(21, Ink.muted); chip("focus", "\(draft.focus) min"); Text("of anything").plain(21, Ink.muted) }
+                            if chosen == "focus" { step("Each morning", "\(draft.focus) min") }
+                        }
+                        Flow { Text("Allow").plain(21, Ink.muted); chip("passes", "\(draft.passes)"); Text(draft.passes == 1 ? "pass a week, of" : "passes a week, of").plain(21, Ink.muted); chip("length", "\(draft.length) min") }.padding(.top, 26)
+                        if chosen == "passes" { step("Each week", "\(draft.passes)") }
+                        if chosen == "length" { step("Each pass", "\(draft.length) min") }
+                        Text("A pass opens everything for a moment, for when you really need it.").muted(15).padding(.top, 14)
+                        HStack { Text("Evenings").headline(28); Spacer(); Switch(name: "Wind-down", on: draft.winds) { draft.winds = $0; turn += 1 } }.padding(.top, 36).padding(.bottom, 16)
+                        if draft.winds {
+                            Flow { Text("Close").plain(21, Ink.muted); chip("closes", draft.evenings); Text("at").plain(21, Ink.muted); chip("from", draft.from); Text("until morning").plain(21, Ink.muted) }
+                            if chosen == "from" { step("Each evening", draft.from) }
+                            if chosen == "closes" {
+                                VStack(spacing: 0) {
+                                    ForEach(draft.choices, id: \.id) { one in
+                                        Rule()
+                                        HStack { Text(one.name).plain(); Spacer(); Switch(name: one.name, on: one.on) { draft.choose(group: one.id, on: $0); turn += 1 } }.frame(minHeight: 50)
+                                    }
+                                    Rule()
+                                }.padding(.top, 14)
+                            }
+                        } else { Text("Nothing closes for the night.").muted(15) }
+                        if let note = draft.note { starred(note, 15).padding(.top, 14) }
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.scrollIndicators(.never)
                 if draft.changed { HStack { Spacer(); TextButton(text: "Undo") { self.draft = Mornings(desk: model.desk) }; WideButton(text: "Save") { model.act { _ in draft.save() }; self.draft = Mornings(desk: model.desk) }.padding(.leading, 10) } }
             }
         }
         .padding(.horizontal, 36).padding(.top, 40).padding(.bottom, 16).frame(maxWidth: 640, maxHeight: .infinity, alignment: .topLeading).frame(maxWidth: .infinity, alignment: .leading)
-        .onAppear { draft = Mornings(desk: model.desk) }
+        .onAppear { if draft == nil { draft = Mornings(desk: model.desk) } }
     }
 
     private func chip(_ part: String, _ text: String) -> some View { Chip(text: text, on: chosen == part) { chosen = part } before: { EmptyView() } }

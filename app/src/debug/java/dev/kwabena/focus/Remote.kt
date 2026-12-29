@@ -9,6 +9,7 @@ import dev.kwabena.focus.rules.Config
 import dev.kwabena.focus.rules.Group
 import dev.kwabena.focus.rules.HOUR
 import dev.kwabena.focus.rules.MINUTE
+import dev.kwabena.focus.rules.Night
 import dev.kwabena.focus.rules.SECOND
 import dev.kwabena.focus.rules.Span
 import dev.kwabena.focus.rules.Use
@@ -43,6 +44,8 @@ class Remote : BroadcastReceiver() {
                     ),
                     gate = first.gate.copy(on = intent.getBooleanExtra("gate", false), focus = seconds("focus", 600)),
                     focusLength = seconds("focus", 600),
+                    // So many seconds from now, whatever the time is.
+                    night = if (!intent.hasExtra("night")) null else core.rules.days(first).run { Night(true, first.gate.closes, now + seconds("night", 0) - timeOf(dayOf(now), 0)) },
                 )
                 core.store.reset(
                     if (others.isEmpty()) limited

@@ -48,6 +48,17 @@ sealed interface Back {
  */
 data class Gate(val on: Boolean, val closes: Set<String>, val focus: Long, val early: Long = 2 * HOUR)
 
+/**
+ * The evening side of the gate: the groups in [closes] close at [from] and stay closed until the next day starts.
+ * [from] is counted from the midnight before, so 00:30 is 24 hours and a half.
+ */
+data class Night(val on: Boolean, val closes: Set<String>, val from: Long) {
+    companion object {
+        const val STEP = 15 * MINUTE
+        val TIMES = 18 * HOUR..27 * HOUR + 45 * MINUTE
+    }
+}
+
 data class Passes(val perWeek: Int, val length: Long)
 
 /** Everything the user can set. */
@@ -63,7 +74,15 @@ data class Config(
     val dayStartHour: Int,
     /** Apps that may stay in a group with everything in it. They were asked about, so they are not asked about again. */
     val sorted: Set<String> = emptySet(),
+    /** Null until somebody set it, which is the same as off. An app from before it leaves it out too, see [keepNight]. */
+    val night: Night? = null,
 ) {
+    /** What there is to set in the evening. It starts out with the groups that wait in the morning. */
+    val evening: Night get() = night ?: Night(false, gate.closes, 22 * HOUR + 30 * MINUTE)
+
+    /** Without anything that closes [group] at a time of day or during focus. */
+    fun unclosed(group: String) = copy(gate = gate.copy(closes = gate.closes - group), night = night?.let { it.copy(closes = it.closes - group) }, focusCloses = focusCloses - group)
+
     fun find(group: String): Group? = groups.firstOrNull { it.id == group }
 
     /** What was picked in [group], in the groups inside it too. */
@@ -137,15 +156,14 @@ data class Config(
             limits = limits + from.limits.filter { it.closes == group },
             gate = if (group in from.gate.closes) gate.copy(closes = gate.closes + group) else gate,
             focusCloses = if (group in from.focusCloses) focusCloses + group else focusCloses,
+            night = if (group in from.night?.closes.orEmpty()) night?.let { it.copy(closes = it.closes + group) } else night,
         ).tidy()
     }
 
     fun without(group: String) = copy(
         groups = groups.filter { it.id != group }.map { it.copy(groups = it.groups - group) },
         limits = limits.filter { it.closes != group && it.counts != group },
-        gate = gate.copy(closes = gate.closes - group),
-        focusCloses = focusCloses - group,
-    )
+    ).unclosed(group)
 
     companion object {
         const val SOCIAL = "social"

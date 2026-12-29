@@ -7,6 +7,7 @@ import dev.kwabena.focus.ui.DotFont
 import dev.kwabena.focus.ui.countUp
 import dev.kwabena.focus.ui.countdown
 import dev.kwabena.focus.ui.explain
+import dev.kwabena.focus.ui.forTomorrow
 import dev.kwabena.focus.ui.headline
 
 /** The block screen as a web page, for a website that is closed. [name] is what to call it and [host] where it is. */
@@ -14,16 +15,18 @@ fun blockPage(state: Blocked, name: String, host: String): String {
     val (quiet, loud) = state.headline(name)
     val reason = state.reason
     val clock = when {
+        reason is Reason.Night -> null
         state.focused != null -> state.focused.let { done -> if (done < state.focusLength) Running(state.focusLength - done, down = true) else Running(done, down = false) }
         reason is Reason.Break || reason is Reason.Window -> Running(reason.until!! - state.now, down = true)
         else -> null
     }
     val focusing = state.focused != null || state.paused
     val task = if (focusing) state.focusTask else state.tasks.firstOrNull()
-    val label = if (state.paused) "You paused" else if (focusing) "You are on" else "Meanwhile"
+    val label = if (state.paused) "You paused" else if (focusing) "You are on" else if (state.forTomorrow) "First thing tomorrow" else "Meanwhile"
     // Running already, so the button leads to it instead of starting anything.
     val button = if (state.focused != null) "aria-label=\"Back to the timer\"" to "<path d=\"M6 4l4 4-4 4\" fill=none stroke=currentColor stroke-width=1.6 stroke-linecap=round stroke-linejoin=round></path>"
     else "aria-label=Start" to "<path d=\"M4.5 2.5v11l9-5.5z\" fill=currentColor></path>"
+    val play = if (state.forTomorrow) "" else "<button class=play data-do=start ${button.first}><svg viewBox=\"0 0 16 16\" width=20 height=20 aria-hidden=true>${button.second}</svg></button>"
     val next = task?.next.orEmpty().let { if (it.isEmpty()) "" else "<span class=muted>${it.safe()}</span>" }
     val go = "https://$host/"
     val link = when {
@@ -38,7 +41,7 @@ $clock
 </section>
 <div class=card>
 <div><span class=muted>$label</span><strong>${(task?.title ?: ANYTHING).safe()}</strong>$next</div>
-<button class=play data-do=start ${button.first}><svg viewBox="0 0 16 16" width=20 height=20 aria-hidden=true>${button.second}</svg></button>
+$play
 </div>
 <nav>$link</nav>"""
     // The same for as long as only the time runs, so an open page can tell when there is something else to show.

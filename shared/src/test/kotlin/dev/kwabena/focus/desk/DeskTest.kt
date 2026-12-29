@@ -1,8 +1,11 @@
 package dev.kwabena.focus.desk
 
 import dev.kwabena.focus.rules.Config
+import dev.kwabena.focus.rules.Dated
 import dev.kwabena.focus.rules.Group
+import dev.kwabena.focus.rules.HOUR
 import dev.kwabena.focus.rules.MINUTE
+import dev.kwabena.focus.rules.Night
 import dev.kwabena.focus.rules.Reason
 import java.net.HttpURLConnection
 import java.net.URL
@@ -27,6 +30,21 @@ class DeskTest {
         val key = startUse(app, now())
         repeat(minutes) { time += MINUTE; extendUse(key, now()) }
         endUse(key, now())
+    }
+
+    @Test fun `an app from before the evening does not turn it off`() {
+        val desk = desk()
+        desk.join("https://goose.example", "here", "t")
+        desk.pick(LOOPS)
+        desk.change(desk.wanted.copy(night = Night(true, setOf(Config.SOCIAL), 9 * HOUR)))
+        assertTrue(desk.status(LOOPS, time)!!.closed is Reason.Night)
+        // It takes over all of the settings but that, changes something, and sends them.
+        val body = Json.write(mapOf("list" to listOf(Dated(at(4, 0), desk.config), Dated(time, desk.wanted)).map { mapOf("from" to it.from, "config" to it.config.copy(night = null, focusLength = 25 * MINUTE).toBody()) }))
+        desk.answer("""{"now":1,"seq":2,"more":false,"refused":[],"rows":[{"kind":"config","id":"config","at":1,"seq":2,"body":$body}]}""")
+        assertEquals(25 * MINUTE, desk.wanted.focusLength)
+        assertTrue(desk.status(LOOPS, time)!!.closed is Reason.Night)
+        // And the others hear of it again.
+        assertTrue("\"night\"" in desk.ask())
     }
 
     @Test fun `everything is there after a restart`() {

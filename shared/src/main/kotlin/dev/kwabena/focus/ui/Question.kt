@@ -39,6 +39,7 @@ fun question(app: String, name: String, rules: Rules, config: Config, history: H
     }
     val until = when (reason) {
         is Reason.Day -> "closed until tomorrow"
+        is Reason.Night -> "closed until morning"
         Reason.Focus -> "closed until you stop"
         is Reason.Gate -> "closed until your morning focus"
         is Reason.Break, is Reason.Window -> "closed until ${clockTime(reason.until!!, zone)}"
