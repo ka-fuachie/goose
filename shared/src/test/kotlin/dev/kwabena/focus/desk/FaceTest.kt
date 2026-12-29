@@ -218,8 +218,8 @@ class FaceTest {
         assertNull(face.question("mac:finder"))
         val open = face.question(EDGE)!!
         assertEquals("Should Microsoft Edge count?", open.title)
-        assertEquals("*Counting* has everything you did not leave out, so it has Microsoft Edge too.", open.why)
-        assertEquals("In Counting, 15 min an hour" to "Counting does not close it", open.count to open.leave)
+        assertEquals("It is in *Counting*, because you never left it out.", open.why)
+        assertEquals("In Counting, 15 min an hour" to "Its time does not count", open.count to open.leave)
         use(EDGE, 15)
         val closed = face.question(EDGE)!!
         assertEquals("Microsoft Edge was never sorted", closed.title)
@@ -230,6 +230,21 @@ class FaceTest {
         assertNull(face.question(EDGE))
         assertFalse(face.wall(EDGE).closed)
         assertTrue(face.log().first().entries.any { "Counting: left out Microsoft Edge" in it.lines })
+    }
+
+    /** The name of a group can be a word of the sentence. "Everything does not close it" sounds like some things still do. */
+    @Test fun `the question reads well whatever the group is called`() {
+        counting()
+        face.draft("all", "").run {
+            name("Everything")
+            save()
+        }
+        val open = face.question(EDGE)!!
+        assertEquals("It is in *Everything*, because you never left it out.", open.why)
+        assertEquals("It is in Everything, because you never left it out", open.brief)
+        assertEquals("In Everything, 15 min an hour" to "Its time does not count", open.count to open.leave)
+        use(EDGE, 15)
+        assertEquals("*Everything* is closed until 11:00, and Microsoft Edge with it.", face.question(EDGE)!!.why)
     }
 
     @Test fun `the question says why it is closed`() {
