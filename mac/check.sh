@@ -17,6 +17,7 @@ sudo killall tccd 2>/dev/null; killall tccd 2>/dev/null
 
 if part picker; then
 "$APP/Contents/MacOS/Goose" --scroll "$OUT" && ok "the app picker can be scrolled to its end" || no "the app picker can be scrolled to its end"
+"$APP/Contents/MacOS/Goose" --titles "$OUT" && ok "the title of a group is never cut off" || no "the title of a group is never cut off"
 fi
 
 # Eight seconds of use, ten seconds closed.
