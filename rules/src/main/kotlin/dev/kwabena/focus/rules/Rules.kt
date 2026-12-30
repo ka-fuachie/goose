@@ -12,6 +12,8 @@ sealed interface Reason {
     data object Focus : Reason { override val until = null }
     data class Break(override val until: Long) : Reason
     data class Window(override val until: Long) : Reason
+    /** Somebody closed it for a while. */
+    data class Shut(override val until: Long) : Reason
 }
 
 /** Where a group stands right now. */
@@ -31,8 +33,12 @@ data class Status(
     val by: String? = null,
 )
 
-/** Decides what is open. The same answer always follows from the same settings, history and time. */
-class Rules(private val zone: Zone) {
+/**
+ * Decides what is open. The same answer always follows from the same settings, history and time.
+ *
+ * [settings] are those of before too, for groups that somebody closed: they stay closed with all that was in them then.
+ */
+class Rules(private val zone: Zone, private val settings: List<Dated> = emptyList()) {
     fun days(config: Config) = Days(zone, config.dayStartHour)
 
     /** Null when no rule covers [app]. */
@@ -42,13 +48,24 @@ class Rules(private val zone: Zone) {
             (config.gate.on && config.gate.closes.any { it in groups }) ||
             (config.night?.on == true && config.night.closes.any { it in groups }) ||
             config.focusCloses.any { it in groups }
-        return if (covered) look(groups, config, history, now) else null
+        val shut = history.shut(now).filter { shuts(it, app, config) }
+        return if (covered || shut.isNotEmpty()) look(groups, shut, config, history, now) else null
+    }
+
+    /**
+     * Whether [app] is closed with [shut]. What was in the group when it was closed stays in it, whatever is changed since, or
+     * changing it would open it early. Only an app nobody had sorted can still be left out, because that is asked about.
+     */
+    private fun shuts(shut: Shut, app: String, config: Config): Boolean {
+        if (config.covers(shut.group, app)) return true
+        val then = if (settings.isEmpty()) return false else settings.at(shut.start)
+        return then.covers(shut.group, app) && !then.unsorted(app)
     }
 
     fun group(group: String, config: Config, history: History, now: Long): Status =
-        look(setOf(group), config, history, now)
+        look(setOf(group), history.shut(now).filter { it.group == group }, config, history, now)
 
-    private fun look(groups: Set<String>, config: Config, history: History, now: Long): Status {
+    private fun look(groups: Set<String>, shut: List<Shut>, config: Config, history: History, now: Long): Status {
         val days = days(config)
         val today = days.start(now)
         val tomorrow = days.next(now)
@@ -96,15 +113,20 @@ class Rules(private val zone: Zone) {
         val falls = if (evening == null) null else days.timeOf(days.dayOf(now), config.night!!.from)
         if (falls != null) if (now >= falls) reasons += Reason.Night(tomorrow) to evening!! else lefts += falls - now
 
+        // Closing something counts at once, also during a pass. One that is used after that opens it.
+        val held = shut.filter { one -> passes.none { it.end > now && it.start >= one.start } }.maxByOrNull { it.end }
         if (pass != null) {
+            if (held != null) return Status(Reason.Shut(held.end), 0, null, dayLeft, dayAllow, minOf(tomorrow, held.end), held.group)
             return Status(null, pass.end - now, pass.end, dayLeft, dayAllow, pass.end)
         }
 
         val first = reasons.minWithOrNull(compareBy({ rank(it.first) }, { -(it.first.until ?: 0) }))
-        val closed = first?.first
+        // One that somebody closed has an end of its own. It is what to say unless something else lasts longer for sure.
+        val latest = held?.takeIf { shut -> reasons.none { (reason, _) -> ends(reason, now) > shut.end } }
+        val closed = if (latest != null) Reason.Shut(latest.end) else first?.first
         val left = if (closed == null) lefts.minOrNull() else 0
         val next = listOfNotNull(tomorrow, falls?.takeIf { it > now }, closed?.until, left?.takeIf { it > 0 }?.let { now + it }).min()
-        return Status(closed, left, null, dayLeft, dayAllow, next, first?.second)
+        return Status(closed, left, null, dayLeft, dayAllow, next, latest?.group ?: first?.second)
     }
 
     /** Longest lasting first. */
@@ -113,8 +135,11 @@ class Rules(private val zone: Zone) {
         is Reason.Day -> 0
         is Reason.Gate -> 1
         Reason.Focus -> 2
-        is Reason.Break, is Reason.Window -> 3
+        is Reason.Break, is Reason.Window, is Reason.Shut -> 3
     }
+
+    /** The earliest it can be over. Focus can be stopped any moment, and the gate opens after as much focus as is left. */
+    private fun ends(reason: Reason, now: Long): Long = reason.until ?: if (reason is Reason.Gate) now + reason.left else now
 
     /** Focus still to do before the gate opens, or 0. */
     fun gateLeft(config: Config, history: History, now: Long): Long {

@@ -241,11 +241,15 @@ class DeskTest {
                     else -> one.wanted.limited(group, null, 15 * MINUTE to 60 * MINUTE, random.nextLong(5, 60) * MINUTE)
                 })
             }
+            // Not Social, because the server is the same for the next test, and nothing opens a group early.
+            if (random.nextInt(6) == 0) both.random(random).run { shut(listOf(wanted.groups.filter { it.id != Config.SOCIAL }.random(random).id), time + random.nextLong(1, 40) * MINUTE) }
             for (one in both.shuffled(random)) if (random.nextBoolean()) one.sync()
             if (round % 5 == 4) {
                 repeat(2) { both.forEach { it.sync() } }
                 assertEquals("round $round", both[0].wanted, both[1].wanted)
                 assertEquals("round $round", both[0].config, both[1].config)
+                assertEquals("round $round", both[0].history().shuts.toSet(), both[1].history().shuts.toSet())
+                for (app in apps) assertEquals("round $round", both[0].status(app, time), both[1].status(app, time))
             }
         }
     }

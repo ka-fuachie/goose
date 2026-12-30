@@ -65,12 +65,25 @@ private fun <T> pick(base: T, mine: T, theirs: T): T = if (mine == base) theirs 
 private fun pick(base: Set<String>, mine: Set<String>, theirs: Set<String>): Set<String> = theirs + (mine - base) - (base - mine)
 
 /**
- * What the rules can still look at: how today and yesterday began, what applies now and what is yet to come. This is what devices
- * send each other. What was only tried on the way is left out, or a day with many changes would be too much to send.
+ * Settings from another device, with a group that somebody closed as it was then in [mine], where they do not know it any more. It
+ * can have been deleted there before that device heard that it is closed, and its apps have to stay closed all the same.
  */
-fun List<Dated>.recent(now: Long, days: Days): List<Dated> {
+fun List<Dated>.keepShut(mine: List<Dated>, shuts: List<Shut>): List<Dated> = shuts.fold(this) { list, shut ->
+    val was = mine.at(shut.start)
+    val given = list.at(shut.start)
+    if (given.find(shut.group) != null || was.find(shut.group) == null) list
+    // Only for that moment. Right after it, it is what they say.
+    else list.filter { it.from != shut.start } + Dated(shut.start, was) + (if (list.any { it.from == shut.start + 1 }) emptyList() else listOf(Dated(shut.start + 1, given)))
+}.sortedBy { it.from }
+
+/**
+ * What the rules can still look at: how today and yesterday began, what applies now and what is yet to come, and what applied when
+ * something in [shuts] was closed. This is what devices send each other. What was only tried on the way is left out, or a day with
+ * many changes would be too much to send.
+ */
+fun List<Dated>.recent(now: Long, days: Days, shuts: List<Shut> = emptyList()): List<Dated> {
     val all = sortedBy { it.from }
     val today = days.start(now)
-    val seen = listOf(days.start(today - 1), today, now).map { time -> all.indexOfLast { it.from <= time }.coerceAtLeast(0) }
+    val seen = (listOf(days.start(today - 1), today, now) + shuts.map { it.start }).map { time -> all.indexOfLast { it.from <= time }.coerceAtLeast(0) }
     return all.filterIndexed { index, one -> one.from > now || index in seen }
 }

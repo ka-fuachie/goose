@@ -21,7 +21,7 @@ data class Blocked(
     val apps: List<String>,
     val reason: Reason?,
     val now: Long,
-    /** 10:41, when the reason has an end. */
+    /** 10:41, when the reason has an end. Or "morning". */
     val opensAt: String?,
     val dayAllow: Long?,
     val dayLeft: Long?,
@@ -62,6 +62,7 @@ fun Blocked.explain(): String {
         is Reason.Day -> "You have had your *${minutes(had)}* of $group today."
         is Reason.Night -> "$group stays closed until morning."
         Reason.Focus -> "$group opens again when you stop or pause."
+        is Reason.Shut -> "You closed ${if (group.isEmpty()) "it" else "*$group*"} yourself.\nIt can't be ended early."
         is Reason.Gate ->
             if (focused != null) "The timer is running. Go back to it and these open by themselves."
             else if (paused) "Pick up where you left off and these open by themselves."
@@ -84,7 +85,7 @@ fun Blocked.explain(): String {
 fun blocked(app: String, rules: Rules, config: Config, history: History, tasks: List<Task>, zone: Zone, now: Long): Blocked {
     val status = rules.app(app, config, history, now)
     val groups = config.groupsWith(app)
-    val group = config.groups.firstOrNull { it.id == status?.by } ?: config.groups.firstOrNull { it.id in groups }
+    val group = config.groups.firstOrNull { it.id == status?.by } ?: config.groups.firstOrNull { it.id in groups && status?.closed !is Reason.Shut }
     // An app can be in two groups. The day's total is that of the one it is about.
     val own = group?.let { rules.group(it.id, config, history, now) }
     val session = history.session
@@ -94,7 +95,7 @@ fun blocked(app: String, rules: Rules, config: Config, history: History, tasks: 
         apps = listOf(app) + (if (group?.kind == Group.Kind.Picked) config.apps(group.id) else emptySet()).filter { it != app && config.opener(it) == null }.sorted(),
         reason = status?.closed,
         now = now,
-        opensAt = status?.closed?.until?.let { clockTime(it, zone) },
+        opensAt = status?.closed?.let { reason -> reason.until?.let { if (reason is Reason.Shut) untilWhen(it, now, rules.days(config), zone) else clockTime(it, zone) } },
         dayAllow = own?.dayAllow,
         dayLeft = own?.dayLeft,
         // The evening is hours away most of the time, and nothing to say about an app that has no other limit.
