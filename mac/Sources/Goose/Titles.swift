@@ -2,20 +2,21 @@ import AppKit
 import Shared
 import SwiftUI
 
-/// Goes to the page of a group in one new window after another, and says whether its title was ever lower than its letters. That is up
-/// to chance, so it takes many of them. A title could get the height of the smaller box on the page before, which cuts it in half.
+/// Goes to the page of a group in one new window after another, and says how high its title was and, in the first windows, where its
+/// letters are: a field can be high enough and still draw them too high.
+/// A title could also get the height of the smaller box on the page before, which cuts it in half. That happened in Goose itself about
+/// once in twenty times and hardly ever here, so this passing does not say that it cannot happen.
 @MainActor
 enum Titles {
-    private static let rounds = 80
-
-    static func take(_ folder: URL) -> Bool {
+    /// Every ten windows take a quarter of a minute, and the whole check has little time left.
+    static func take(_ folder: URL, windows: Int) -> Bool {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.regular)
         NSApp.finishLaunching()
         NSApp.appearance = NSAppearance(named: .darkAqua)
         var highs: [String: [Int: Int]] = [:], cut = 0
-        for round in 0..<rounds {
+        for round in 0..<windows {
             let model = Model(folder: nil, notes: UserDefaults(suiteName: "dev.kwabena.goose.shots")!, online: false)
             let window = NSWindow(contentRect: NSRect(x: 0, y: 60, width: 1000, height: 680), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
@@ -31,7 +32,9 @@ enum Titles {
                 for _ in 0..<40 where found() == nil { pump(0.05) }
                 let title = found(), high = title?.frame.height ?? 0
                 highs[how, default: [:]][Int(high), default: 0] += 1
-                if let title, high >= title.intrinsicContentSize.height { return }
+                let top = round < 2 ? title.flatMap { letters($0, host) } : nil
+                if round < 2 { print("\(how), window \(round): the letters begin \(top.map { "\($0)" } ?? "nowhere") below the top") }
+                if let title, high >= title.intrinsicContentSize.height, round >= 2 || top.map({ (0...5).contains($0) }) == true { return }
                 cut += 1
                 guard cut <= 3 else { return }
                 print("\(how), window \(round): \(high) high, and it needs \(title?.intrinsicContentSize.height ?? 0)")
@@ -50,12 +53,30 @@ enum Titles {
             model.edit("essentials"); look("another group")
             model.edit(nil); look("a new group")
             model.edit("social"); look("back again")
+            if let title = fields(host).first(where: { ($0.font?.pointSize ?? 0) > 30 }) {
+                window.makeFirstResponder(title)
+                title.currentEditor()?.selectedRange = NSRange(location: title.stringValue.count, length: 0)
+                look("while typing")
+                window.makeFirstResponder(nil)
+            }
             window.setContentSize(NSSize(width: 1015, height: 640)); look("another size")
             window.orderOut(nil)
             window.contentView = nil
         }
         for (how, list) in highs.sorted(by: { $0.key < $1.key }) { print("\(how): " + list.sorted { $0.key < $1.key }.map { "\($0.value) times \($0.key) high" }.joined(separator: ", ")) }
         return cut == 0
+    }
+
+    /// How far below the top of the field its letters begin, in a picture of the window.
+    private static func letters(_ title: NSTextField, _ host: NSView) -> CGFloat? {
+        let place = title.convert(title.bounds, to: host), size = host.bounds.size
+        guard let page = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        page.size = size
+        host.cacheDisplay(in: host.bounds, to: page)
+        let top = host.isFlipped ? place.minY : size.height - place.maxY
+        // Only the first letter, without the cursor behind the last one.
+        let row = (Int(top - 20) * 2..<Int(top + 38) * 2).first { row in (Int(place.minX) * 2..<Int(place.minX + 16) * 2).contains { (page.colorAt(x: $0, y: row)?.brightnessComponent ?? 0) > 0.4 } }
+        return row.map { CGFloat($0) / 2 - top }
     }
 
     private static func fields(_ view: NSView) -> [NSTextField] { (view as? NSTextField).map { [$0] } ?? view.subviews.flatMap(fields) }

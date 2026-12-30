@@ -314,7 +314,12 @@ struct TitleEntry: NSViewRepresentable {
     @MainActor final class Typed: NSObject, NSTextFieldDelegate {
         var text: Binding<String>
         init(_ text: Binding<String>) { self.text = text }
-        func controlTextDidChange(_ note: Notification) { if let field = note.object as? NSTextField { text.wrappedValue = field.stringValue } }
+        func controlTextDidChange(_ note: Notification) {
+            guard let field = note.object as? NSTextField else { return }
+            // A name that was copied can bring a line break along.
+            if field.stringValue.contains(where: \.isNewline) { field.stringValue = field.stringValue.split(whereSeparator: \.isNewline).joined(separator: " ") }
+            text.wrappedValue = field.stringValue
+        }
     }
 
     private final class Field: NSTextField {
@@ -334,8 +339,7 @@ struct TitleEntry: NSViewRepresentable {
         field.font = font
         field.textColor = NSColor(Ink.text)
         field.placeholderAttributedString = NSAttributedString(string: hint, attributes: [.font: font, .foregroundColor: NSColor(Ink.muted)])
-        // One line that moves along while typing.
-        field.usesSingleLineMode = true
+        // One line that moves along while typing. Not usesSingleLineMode, which draws these letters fifteen points too high.
         field.cell?.wraps = false
         field.cell?.isScrollable = true
         field.setAccessibilityLabel(hint)
