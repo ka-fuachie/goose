@@ -70,6 +70,7 @@ class LimitsActions(
     val changes: () -> Unit,
     val devices: () -> Unit,
     val sort: () -> Unit = {},
+    val close: () -> Unit = {},
 )
 
 @Composable
@@ -82,17 +83,19 @@ fun LimitsScreen(state: LimitsState, actions: LimitsActions) = Page {
         }
         val (quiet, limited) = state.standings.partition { it.quiet }
         val (closed, open) = limited.partition { it.closed }
+        // There is always one list with it, for as long as there is something to close.
+        val closable = config.groups.any { it.kind != Kind.Open && !it.empty }
         if (closed.isNotEmpty()) {
-            Muted("Closed now", Modifier.padding(top = 22.dp, bottom = 10.dp))
+            Part("Closed now", actions.close.takeIf { closable && open.isEmpty() })
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { closed.forEach { GroupCard(it) { actions.group(it.id) } } }
         }
         if (open.isNotEmpty()) {
-            Muted("Open", Modifier.padding(top = 22.dp, bottom = 10.dp))
+            Part("Open", actions.close.takeIf { closable })
             // One group has room for a card. More are easier to compare as a list.
             if (limited.size == 1) GroupCard(open[0]) { actions.group(open[0].id) } else open.forEach { GroupRow(it) { actions.group(it.id) } }
         }
         if (quiet.isNotEmpty()) {
-            Muted("Without limits", Modifier.padding(top = 22.dp, bottom = 10.dp))
+            Part("Without limits", actions.close.takeIf { closable && limited.isEmpty() })
             quiet.forEach { GroupRow(it) { actions.group(it.id) } }
         }
         Muted("Around it", Modifier.padding(top = 26.dp, bottom = 2.dp))
@@ -130,6 +133,16 @@ fun LimitsScreen(state: LimitsState, actions: LimitsActions) = Page {
         if (state.waiting) Note("Your looser change starts at 04:00.", Modifier.padding(top = 20.dp), 15.sp)
     }
     Nav(Tab.Limits, actions.today, {}, actions.usage)
+}
+
+/** The name of a list of groups, with a way to close some of them next to it. */
+@Composable
+private fun Part(name: String, onClose: (() -> Unit)?) {
+    if (onClose == null) return Muted(name, Modifier.padding(top = 22.dp, bottom = 10.dp))
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Muted(name)
+        Box(Modifier.tap(onTap = onClose).heightIn(min = 44.dp), Alignment.Center) { Muted("Close now") }
+    }
 }
 
 @Composable

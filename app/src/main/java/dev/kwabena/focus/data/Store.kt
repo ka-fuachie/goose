@@ -12,6 +12,7 @@ import dev.kwabena.focus.rules.HOUR
 import dev.kwabena.focus.rules.History
 import dev.kwabena.focus.rules.Pass
 import dev.kwabena.focus.rules.Session
+import dev.kwabena.focus.rules.Shut
 import dev.kwabena.focus.rules.Slack
 import dev.kwabena.focus.rules.Span
 import dev.kwabena.focus.rules.Stop
@@ -126,6 +127,7 @@ class Store(
                     Session(getString(0), stringOrNull(1), runs[getString(0)] ?: listOf(Session.Run(getLong(2), getLong(2))), longOrNull(3))
                 },
                 passes = db.all("SELECT start, stop FROM pass WHERE stop > ? ORDER BY start", from) { Pass(getLong(0), getLong(1)) },
+                shuts = db.all("SELECT \"group\", start, stop FROM shut WHERE stop > ? ORDER BY start", from) { Shut(getString(0), getLong(1), getLong(2)) },
             ),
             tasks = db.all("SELECT id, title, next, minutes, goal, place, done FROM task WHERE done IS NULL OR done > ? ORDER BY place", from) {
                 Task(getString(0), getString(1), getString(2), getInt(3), stringOrNull(4), getInt(5), longOrNull(6))
@@ -271,6 +273,17 @@ class Store(
         val id = newId()
         insert("pass", "id" to id, "start" to now, "stop" to now + length)
         share("pass", id, now)
+    }
+
+    /** Closes [groups] until then. There is no way back, on this device or another. One that is closed for longer already stays that way. */
+    fun shut(groups: List<String>, until: Long, now: Long) {
+        for (group in groups) {
+            if (state.value.history.shut(now).any { it.group == group && it.end >= until }) continue
+            history { copy(shuts = shuts + Shut(group, now, until)) }
+            val id = newId()
+            insert("shut", "id" to id, "group" to group, "start" to now, "stop" to until)
+            share("shut", id, now)
+        }
     }
 
     // Tasks
@@ -463,7 +476,7 @@ class Store(
 
     private fun row(db: SQLiteDatabase, table: String, vararg values: Pair<String, Any?>) {
         val all = values.toList() + ("device" to device)
-        val names = all.joinToString { it.first }
+        val names = all.joinToString { "\"${it.first}\"" }
         db.execSQL("INSERT OR REPLACE INTO $table ($names) VALUES (${all.joinToString { "?" }})", all.map { it.second }.toTypedArray())
     }
 

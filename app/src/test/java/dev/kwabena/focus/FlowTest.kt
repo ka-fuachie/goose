@@ -73,6 +73,30 @@ class FlowTest {
         core.store.reset(testConfig(gate = true).copy(groups = testConfig().groups + Group(Config.ESSENTIALS, "Essentials", setOf(MAPS), kind = Group.Kind.Open)))
     }
 
+    @Test fun `closing a group for a while`() {
+        settled()
+        core.store.reset(core.config.copy(gate = core.config.gate.copy(on = false)))
+        press("Limits")
+        see("Open")
+        tap("Close now")
+        // There is only one group, so it is chosen already. Essentials are not there.
+        see("Close something\nfor a while")
+        see("You can't end this early. Passes still work.")
+        rule.onNodeWithContentDescription("Essentials").assertDoesNotExist()
+        see("Close Social for 30 min")
+        press("Social, chosen")
+        tap("Pick what to close")
+        assertEquals(0, core.data.history.shuts.size)
+        press("Social")
+        tap("2 hours")
+        tap("Close Social for 2 hours")
+        see("Closed now")
+        assertEquals(2 * HOUR, core.data.history.shuts.single().let { it.end - it.start })
+        // It can be closed for longer from there.
+        tap("Close now")
+        rule.onNodeWithText("You closed it until", substring = true).assertIsDisplayed()
+    }
+
     @Test fun `from an empty day to a saved next step`() {
         see("What is one\nsmall thing?")
         add("LeetCode")

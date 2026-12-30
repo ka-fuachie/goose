@@ -16,6 +16,7 @@ import dev.kwabena.focus.data.Store
 import dev.kwabena.focus.data.zone
 import dev.kwabena.focus.rules.Answer
 import dev.kwabena.focus.rules.Config
+import dev.kwabena.focus.rules.Dated
 import dev.kwabena.focus.rules.Group
 import dev.kwabena.focus.rules.HOUR
 import dev.kwabena.focus.rules.Rules
@@ -25,6 +26,7 @@ import dev.kwabena.focus.rules.answer
 import dev.kwabena.focus.rules.at
 import dev.kwabena.focus.rules.change
 import dev.kwabena.focus.rules.keepNight
+import dev.kwabena.focus.rules.keepShut
 import dev.kwabena.focus.rules.known
 import dev.kwabena.focus.rules.rebase
 import dev.kwabena.focus.rules.recent
@@ -32,11 +34,13 @@ import dev.kwabena.focus.rules.strictest
 import dev.kwabena.focus.rules.unanswer
 import dev.kwabena.focus.rules.unsorted
 import dev.kwabena.focus.rules.wanted
+import dev.kwabena.focus.rules.zone
 import dev.kwabena.focus.share.Agreed
 import dev.kwabena.focus.share.Link
 import dev.kwabena.focus.share.Shelf
 import dev.kwabena.focus.share.Updates
 import dev.kwabena.focus.share.Wire
+import dev.kwabena.focus.ui.closeUntil
 import dev.kwabena.focus.ui.essentials
 import dev.kwabena.focus.ui.fixed
 import dev.kwabena.focus.watch.LET_BE
@@ -65,7 +69,7 @@ class Core(
 
     val data: Data get() = store.data.value
     val config: Config get() = data.configs.at(clock.now())
-    val rules: Rules get() = Rules(clock.zone)
+    val rules: Rules get() = Rules(clock.zone.zone(), data.configs)
 
     /** Null when no rule covers [app]. */
     fun status(app: String, now: Long = clock.now()): Status? = rules.app(app, data.configs.at(now), data.history, now)
@@ -134,10 +138,12 @@ class Core(
     /** The settings, if other devices do not have them yet, and the version they were made from. */
     fun unshared(): Agreed? {
         val now = clock.now()
-        val mine = data.configs.recent(now, rules.days(config))
+        val mine = data.configs.recent(now)
         val agreed = store.agreed
-        return if (data.home == null || store.arrived != null || agreed?.list?.recent(now, rules.days(config)) == mine) null else Agreed(agreed?.seq ?: 0, mine)
+        return if (data.home == null || store.arrived != null || agreed?.list?.recent(now) == mine) null else Agreed(agreed?.seq ?: 0, mine)
     }
+
+    private fun List<Dated>.recent(now: Long) = recent(now, rules.days(config), data.history.shut(now))
 
     /**
      * Takes over settings from another device. If they were changed here in the meantime, both changes are made. What is
@@ -145,13 +151,13 @@ class Core(
      */
     fun settle() {
         val theirs = store.arrived ?: return
-        val given = theirs.list.keepNight(data.configs)
+        val given = theirs.list.keepNight(data.configs).keepShut(data.configs, data.history.shut(clock.now()))
         val now = clock.now()
-        val mine = data.configs.recent(now, rules.days(config))
+        val mine = data.configs.recent(now)
         val agreed = store.agreed
         val changed = when {
-            theirs.list.recent(now, rules.days(config)) == mine -> false
-            agreed != null -> agreed.list.recent(now, rules.days(config)) != mine
+            theirs.list.recent(now) == mine -> false
+            agreed != null -> agreed.list.recent(now) != mine
             // Joining. Settings nobody made here have nothing to add.
             else -> data.edits.isNotEmpty() || mine.wanted().groups.any { it.kind != Group.Kind.Open && !it.empty }
         }
@@ -162,6 +168,9 @@ class Core(
         store.settle(configs, theirs)
         keepOpen()
     }
+
+    /** Closes [groups] for as long as the one of CLOSE_FOR with this number says. Nothing ends that early but a pass. */
+    fun closeNow(groups: List<String>, choice: Int) = clock.now().let { store.shut(groups, closeUntil(choice, it, rules.days(config)), it) }
 
     fun usePass(): Boolean {
         val now = clock.now()

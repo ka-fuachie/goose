@@ -79,7 +79,7 @@ class WatchService : AccessibilityService(), Hands {
         // Starting focus, using a pass or changing a limit can close or open what is on screen.
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main).apply {
             launch {
-                core.store.data.map { Triple(it.configs, it.history.sessions, it.history.passes) }.distinctUntilChanged().drop(1).collect { lookSoon() }
+                core.store.data.map { listOf(it.configs, it.history.sessions, it.history.passes, it.history.shuts) }.distinctUntilChanged().drop(1).collect { lookSoon() }
             }
         }
         connected.value = true

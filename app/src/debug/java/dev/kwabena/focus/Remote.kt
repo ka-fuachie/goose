@@ -73,6 +73,8 @@ class Remote : BroadcastReceiver() {
             "news" -> context.updates.run { place = intent.getStringExtra("at").orEmpty(); look(again = true) }
             "stop" -> core.store.stopFocus(now)
             "pass" -> core.usePass()
+            // For less time than there is a button for.
+            "shut" -> core.store.shut(listOf(intent.getStringExtra("group") ?: Config.SOCIAL), now + intent.getIntExtra("seconds", 20) * SECOND, now)
             "join" -> CoroutineScope(Dispatchers.Main).launch {
                 context.link.join(Invite(intent.getStringExtra("server").orEmpty(), "key", intent.getStringExtra("key").orEmpty()), "Pixel 5")?.let { Log.w("Link", it) }
             }
