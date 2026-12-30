@@ -1,7 +1,7 @@
 #!/bin/bash
 # mac/check.sh [parts]: runs the app that mac/build.sh made and sees whether it closes what it should. Only for a Mac on GitHub: it
 # gives Goose permissions behind the back of macOS, which a normal Mac does not allow. Pictures and films are in mac/build/check.
-# Name parts to run only those: limits sites slow picker share idle clock sort night update. "none" runs only the steps in $STEPS, which are written
+# Name parts to run only those: limits sites slow picker share idle clock sort night close update. "none" runs only the steps in $STEPS, which are written
 # with what is in mac/hands.sh and run at the end, with Goose open, eight seconds of use allowed and ten seconds closed.
 cd "$(dirname "$0")/.."
 [ -n "${CI:-}" ] || { echo "Only for GitHub"; exit 1; }
@@ -229,6 +229,29 @@ mark; open -b $EDIT; until_ 10 said "warn mac:$EDIT" && ok "a notice comes befor
 until_ 25 said "block mac:$EDIT" && ok "it closes by itself at that time" || no "it closes by itself at that time"; sleep 1.5; picture night
 window; press "Limits"; press "Mornings"; picture night-set; press "Wind-down"; picture night-off; press "Save"
 mark; open -b $EDIT; until_ 5 said "block mac:$EDIT" && ok "turning it off changes nothing before the morning" || no "turning it off changes nothing before the morning"
+keep
+fi
+
+if part close; then
+# A group that nothing else ever closes, with a phone that hears of it.
+kill "$PID"; sleep 1; mark
+sqlite3 "$DATA/goose.db" "DELETE FROM kept WHERE name LIKE 'used %' OR name LIKE 'unsent %' OR name LIKE 'pass %' OR name LIKE 'edit %' OR name IN ('note home', 'note since', 'note agreed', 'note arrived')"
+sqlite3 "$DATA/goose.db" "UPDATE kept SET value = '{\"list\":[{\"from\":0,\"config\":{\"groups\":[{\"id\":\"social\",\"name\":\"Social\",\"apps\":[\"mac:$EDIT\"]}],\"limits\":[],\"gate\":{\"on\":false,\"closes\":[],\"focus\":600000,\"early\":7200000},\"passes\":{\"perWeek\":2,\"length\":8000},\"focusCloses\":[],\"focusLength\":60000,\"dayStartHour\":4}}]}' WHERE name = 'note settings'"
+server || no "the server starts"
+goose; until_ 15 said "pages ready" || no "starts with a group to close"; PID=$(pgrep -f "$APP/Contents/MacOS/Goose")
+film close 48
+open -a "$APP" "goose://join?server=http%3A%2F%2F127.0.0.1%3A8787&code=$(phone code)"; sleep 2; press Share; until_ 15 said "joined"
+open -b $EDIT; until_ 5 said "seen.*$EDIT"; sleep 1; mark; phone shut social 10
+until_ 6 said "block mac:$EDIT" && ok "closing a group on the phone closes its app here at once" || no "closing a group on the phone closes its app here at once"; sleep 1; picture close-phone
+sleep 10; mark; open -b $EDIT; until_ 5 said "seen.*$EDIT"; sleep 1.5; ! said "block" && ok "and it opens by itself" || no "and it opens by itself"
+window; press "Limits"; press "Close now"; picture close-now; press "Close Social for 30 min"; picture close-limits
+until_ 5 eval '[ "$(phone closes social)" = 1800 ]' && ok "the phone hears that it was closed here" || no "the phone hears that it was closed here"
+# It was in the settings from the start, so deleting it waits until the morning as well.
+press "Social"; press "Delete this group"
+mark; open -b $EDIT; until_ 5 said "block mac:$EDIT" && ok "it is closed, and deleting its group does not open it" || no "it is closed, and deleting its group does not open it"; sleep 1.5; picture close-wall
+mark; press "Use a pass, 2 left"; until_ 5 said "seen.*$EDIT"; ! hidden $EDIT && ! said "block" && ok "a pass opens it" || no "a pass opens it"
+until_ 14 said "block mac:$EDIT" && ok "and it closes again after that" || no "and it closes again after that"
+scripts/local.sh stop
 keep
 fi
 

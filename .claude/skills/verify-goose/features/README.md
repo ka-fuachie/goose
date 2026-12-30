@@ -8,6 +8,7 @@ Each page has the same four parts: what belongs to it, how somebody gets there, 
 | [Closing a website](closing-a-website.md) | `sites`, `demo-site` | `sites slow` | `Browsers`, `Sites.kt`, the block page |
 | [Groups and the app picker](groups-and-picker.md) | `groups rest`, `demo-group demo-rest` | `picker` | `Config`, `Changes`, `Draft`, `Picking`, the Limits screens |
 | [Closing in the evening](evenings.md) | `night` | `night` | `Night`, the page Mornings, the block screen |
+| [Closing something now](closing-now.md) | `close share` | `close` | `Shut`, `closeUntil`, `keepShut`, the pages "Close something for a while", the block screen |
 | [Asking about apps nobody sorted](sorting-apps.md) | `sort rest` | `sort` | `Sorting.kt`, `Question.kt`, `Watcher`, `AskActivity`, `AskView`, a group with everything in it |
 | [Joining and sharing](joining-and-sharing.md) | `share`, `demo-join demo-share` | `share` | `server`, `share`, `Wire`, `Desk`, the Devices screens |
 | [Updating](updating.md) | `update screens`, `demo-update` | `update` | `Updates`, `goose.json`, signing, a new kind of table or column |
