@@ -8,7 +8,7 @@ import SwiftUI
 /// once in twenty times and hardly ever here, so this passing does not say that it cannot happen.
 @MainActor
 enum Titles {
-    /// Every ten windows take a quarter of a minute, and the whole check has little time left.
+    /// Without a number it is only a few: ten windows take a quarter of a minute, and the whole check has little time left.
     static func take(_ folder: URL, windows: Int) -> Bool {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         _ = NSApplication.shared

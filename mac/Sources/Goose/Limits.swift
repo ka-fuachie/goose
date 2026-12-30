@@ -4,7 +4,7 @@ import SwiftUI
 /// The groups on the left, and what one of them does on the right.
 struct LimitsPage: View {
     @EnvironmentObject private var model: Model
-    enum Other { case sort, mornings, changes }
+    enum Other { case close, sort, mornings, changes }
     @State var other: Other?
     @State private var turn = 0
 
@@ -19,9 +19,11 @@ struct LimitsPage: View {
                 }.padding(.horizontal, 14).padding(.bottom, 14)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 2) {
-                        part("Closed now", now.closed)
-                        part("Open", now.open)
-                        part("No limits of their own", now.quiet)
+                        // Next to the first list that is not closed, or whatever list there is.
+                        let closable = !model.face.closables().isEmpty
+                        part("Closed now", now.closed, close: closable && now.open.isEmpty)
+                        part("Open", now.open, close: closable)
+                        part("No limits of their own", now.quiet, close: closable && now.open.isEmpty && now.closed.isEmpty)
                         Rule().padding(.horizontal, 14).padding(.vertical, 12)
                         if let left = model.face.toSort() { setting("Sort your apps", left, .sort) }
                         setting("Mornings", now.gate ?? (model.desk.wanted.gate.on ? "Done for today" : "Off"), .mornings)
@@ -34,6 +36,7 @@ struct LimitsPage: View {
             Rectangle().fill(Ink.line).frame(width: 1)
             Group2 {
                 switch other {
+                case .close: ClosePage { other = nil }
                 case .sort: SortPage()
                 case .mornings: MorningsPage()
                 case .changes: ChangesPage()
@@ -44,9 +47,13 @@ struct LimitsPage: View {
         .onAppear { if model.editing == nil { model.edit(now.standings.first?.id) } }
     }
 
-    @ViewBuilder private func part(_ title: String, _ list: [Standing]) -> some View {
+    @ViewBuilder private func part(_ title: String, _ list: [Standing], close: Bool) -> some View {
         if !list.isEmpty {
-            Text(title).muted().padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 4)
+            HStack {
+                Text(title).muted()
+                Spacer()
+                if close { Button { other = .close } label: { Text("Close now").muted().frame(minHeight: 30) }.buttonStyle(Press()) }
+            }.frame(height: 20).padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 4)
             ForEach(list, id: \.id) { one in
                 Button { other = nil; model.edit(one.id) } label: {
                     GroupLine(standing: one, full: true).padding(.horizontal, 14).frame(minHeight: 64).background(other == nil && model.editing?.id == one.id ? Ink.raised : .clear, in: RoundedRectangle(cornerRadius: 14))
@@ -260,6 +267,43 @@ struct PickButton: View {
                 Text(pick.name).plain(13).lineLimit(1).truncationMode(.tail)
             }.frame(maxWidth: .infinity)
         }.buttonStyle(Press()).disabled(pick.always).accessibilityLabel(pick.name).accessibilityAddTraits(pick.on ? .isSelected : [])
+    }
+}
+
+/// Closes groups for a while.
+struct ClosePage: View {
+    @EnvironmentObject private var model: Model
+    @State var closing: Closing?
+    @State private var turn = 0
+    var done: () -> Void = {}
+
+    var body: some View {
+        let _ = turn
+        VStack(alignment: .leading, spacing: 0) {
+            if let closing {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Close something for a while").headline(38).fixedSize(horizontal: false, vertical: true)
+                        VStack(spacing: 10) { ForEach(closing.groups, id: \.id) { group($0, closing.picks(group: $0.id)) } }.padding(.top, 24)
+                        Flow(gap: 8, lines: 8) { ForEach(Array(closing.lengths.enumerated()), id: \.offset) { index, name in Option(text: name, on: closing.length == index) { closing.length = Int32(index); turn += 1 } } }.padding(.top, 24)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.scrollIndicators(.never)
+                Text(closing.warning).muted(15).frame(maxWidth: .infinity).padding(.vertical, 14)
+                WideButton(text: closing.words, wide: true) { model.act { _ in closing.close() }; done() }.opacity(closing.ready ? 1 : 0.4).disabled(!closing.ready)
+            }
+        }
+        .padding(.horizontal, 36).padding(.top, 40).padding(.bottom, 24).frame(maxWidth: 640, maxHeight: .infinity, alignment: .topLeading).frame(maxWidth: .infinity, alignment: .leading)
+        .onAppear { if closing == nil { closing = Closing(desk: model.desk, face: model.face) } }
+    }
+
+    private func group(_ one: Closable, _ on: Bool) -> some View {
+        Button { closing?.toggle(group: one.id); turn += 1 } label: {
+            HStack(spacing: 14) {
+                AppStack(apps: one.apps).frame(width: 98, alignment: .leading)
+                VStack(alignment: .leading, spacing: 1) { Text(one.name).strong().lineLimit(1); Text(one.about).muted(13) }
+                Spacer(minLength: 0)
+            }.padding(.horizontal, 16).padding(.vertical, 13).card(16).overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(on ? Ink.text : .clear, lineWidth: 2))
+        }.buttonStyle(Press()).accessibilityLabel(one.name + (on ? ", chosen" : "")).accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

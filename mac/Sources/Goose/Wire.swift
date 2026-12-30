@@ -137,6 +137,7 @@ final class Wire {
                 settle()
             }
             var more = true, rounds = 0
+            let decided = desk.decided
             while more, rounds < 200, let home = desk.home {
                 rounds += 1
                 let asked = Date()
@@ -145,6 +146,8 @@ final class Wire {
                 more = try desk.answer(text: answer)
                 if Date().timeIntervalSince(asked) < 3 { model.here.agree(desk.serverTime) }
             }
+            // Something was closed or opened on another device. An app without a limit is only looked at twice a minute otherwise.
+            if desk.decided != decided { model.watch?.again() }
             model.changed()
             await icons()
         } while again
