@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks the installed debug build on a connected phone or emulator, with limits of seconds in place of minutes.
-# Name parts to run only those: visits focus groups night rest sort sites window split restart screens update share
+# Name parts to run only those: visits focus groups night close rest sort sites window split restart screens update share
 # "none" runs only the steps in $STEPS, which are written with what is here and in hands.sh, and run at the end.
 # It changes the app's settings and clears its data, so do not run it on a phone you use.
 set -u
@@ -147,6 +147,27 @@ press "Wind-down, on"; shot night-off; press "Save"
 check "turning it off changes nothing before the morning" 'state | grep -q "closed=Night"'
 open_ $ONE
 check "and it still covers the app" 'until_ blocked 8'
+home
+fi
+
+if part close; then
+echo "closing a group for a while"
+fresh --ei visit 3000
+open_ $ONE; sleep 4; ask --es do shut --ei seconds 16 >/dev/null
+check "it closes an open app at once" 'until_ blocked 5 && state | grep -q "closed=Shut"'; sleep 2; shot close-app
+home; until_ 'state | grep -q closed=null' 20; open_ $ONE; sleep 2
+check "and it opens by itself" 'in_app $ONE'
+home; open_ $APP; sleep 4; press "Limits"; press "Close now"; shot close-now
+press "1 hour"; press "Close Social for 1 hour"; shot close-limits
+check "it can be closed on the screen" 'state | grep -q "closed=Shut"'
+home; open_ $ONE
+check "and closes the app" 'until_ blocked 8'; sleep 2; shot close-hour
+ask --es do start >/dev/null; sleep 1; ask --es do stop >/dev/null; sleep 1
+check "focus does not end it" 'state | grep -q "closed=Shut"'
+home; open_ $APP; sleep 4; press "Limits"; press "Social"; sh_ input swipe 540 1700 540 500 300; sleep 1; press "Delete this group"
+check "deleting the group does not open it" 'state | grep -q "closed=Shut"'
+ask --es do pass >/dev/null; open_ $ONE; sleep 3
+check "a pass opens it" 'in_app $ONE'
 home
 fi
 
@@ -369,6 +390,10 @@ mac focus start
 check "focus on the Mac closes it here" 'until_ "state | grep -q closed=Focus" 5 && until_ "! in_app $ONE" 5'; sleep 2; shot share-focus
 mac focus stop
 check "and stops here too" 'until_ "state | grep -q focus=null" 5'
+open_ $ONE; sleep 3; mac shut social 12
+check "closing a group on the Mac closes it here" 'until_ "state | grep -q closed=Shut" 5 && until_ blocked 5'
+until_ 'state | grep -q closed=null' 20; ask --es do shut --ei seconds 5 >/dev/null
+check "and the Mac hears of one that was closed here" 'until_ "[ \$(mac closes social) = 5 ]" 5'; sleep 5
 home; mac pick social com.google.android.deskclock.not
 check "an app picked on the Mac is in the group here" 'until_ "state com.google.android.deskclock.not | grep -q left=[0-9]" 5'
 WAS=$(mac saw $TWO); scripts/local.sh stop; sleep 1

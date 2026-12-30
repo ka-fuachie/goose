@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Plays a Mac that shares its limits, to check the phone with. With KIND=phone it plays a phone, to check a Mac with. It keeps its token in build/mac.json.
 //   mac.mjs join <server> <key or code>      code      use <app> <seconds>      focus start|stop
+//   shut <group> <seconds>           closes <group>          for how many seconds the other one closed it, 0 when it did not
 //   apps                             pick <group> <app>       saw <app>      seconds the phone used it
 //   sorted <app>                     what the settings say about it: counts, out, essential or nothing
 import { createHash, randomUUID } from "node:crypto";
@@ -62,6 +63,14 @@ switch (what) {
   case "use":
     await sync({ kind: "used", id: randomUUID(), at: now, body: { app: args[0], start: now - args[1] * 1000, stop: now } });
     break;
+  case "shut":
+    await sync({ kind: "shut", id: randomUUID(), at: now, body: { group: args[0], start: now, stop: now + args[1] * 1000 } });
+    break;
+  case "closes": {
+    const all = (await sync()).filter((row) => row.kind === "shut" && row.device !== mac.device && row.body.group === args[0]);
+    console.log(Math.max(0, ...all.map(({ body }) => Math.round((body.stop - body.start) / 1000))));
+    break;
+  }
   case "focus":
     if (args[0] === "start") {
       mac.focus = { session: randomUUID(), run: randomUUID(), start: now };
