@@ -23,7 +23,7 @@ Limits, then a group, or the plus. The picker opens from the name of what is lim
 | Phone | `groups` | a group with a time every so often closes by itself, and the other one stays open |
 | Phone | `rest` | everything but some closes what nobody picked, and never a call, Settings or an app without an icon |
 | Phone | `demo-group demo-rest` | films of making each kind of group through the screens |
-| Mac | `picker` | long lists scroll to their end, and a group that is made is kept and counts |
+| Mac | `picker` | long lists scroll to their end, the title of a group is never cut off, and a group that is made is kept and counts |
 
 Pictures: `picker-essentials` and `picker-social` are the ends of the long lists, `picker-typed`, `picker-group` and `picker-saved` the way through. On the phone `demo-picker` and `rest-essentials`.
 
@@ -44,6 +44,7 @@ press "@"; type_ "news.ycombinator.com"; press "news.ycombinator.com"; shot pick
 ## What goes wrong
 
 - Only long lists went wrong in the picker, and only while the window was drawn again: 83 apps on the Mac and 75 on the phone. A Mac at GitHub has about 70 and no phone. `Goose --scroll` makes up the rest.
+- The title of a group's page is a box to type in. One of SwiftUI's own is now and then cut in half in a window that was just opened, when the page before had a smaller box. `Goose --titles` opens many windows and says how high it was. One picture says nothing about it.
 - macOS 26 and 27 draw lists differently. Check anything about scrolling on both.
 - A change that is looser does not show in what is closed until 04:00. A group made today is free to change, so a new group shows a change at once.
 - The picker counts a group inside as one. The icons next to it, and those in the list, are of the apps in it.
