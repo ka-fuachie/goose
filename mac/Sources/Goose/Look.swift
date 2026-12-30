@@ -295,13 +295,61 @@ struct Entry: View {
     let hint: String
     @Binding var text: String
     var size: CGFloat = 15
-    var headline = false
     var done: () -> Void = {}
 
     var body: some View {
-        TextField("", text: $text, prompt: headline ? Text(hint).headline(size, Ink.muted) : Text(hint).muted(size))
-            .textFieldStyle(.plain).font(Font(Fonts.font(headline ? "newsreader" : "geist_regular", size))).foregroundStyle(Ink.text).tint(Ink.text)
+        TextField("", text: $text, prompt: Text(hint).muted(size))
+            .textFieldStyle(.plain).font(Font(Fonts.font("geist_regular", size))).foregroundStyle(Ink.text).tint(Ink.text)
             .onSubmit(done).accessibilityLabel(hint)
+    }
+}
+
+/// A headline to type in. It is not a TextField, because macOS sometimes gives one of those the height of a smaller one on the page
+/// before, and then the lower half of the letters is missing.
+struct TitleEntry: NSViewRepresentable {
+    let hint: String
+    @Binding var text: String
+    var size: CGFloat = 38
+
+    @MainActor final class Typed: NSObject, NSTextFieldDelegate {
+        var text: Binding<String>
+        init(_ text: Binding<String>) { self.text = text }
+        func controlTextDidChange(_ note: Notification) { if let field = note.object as? NSTextField { text.wrappedValue = field.stringValue } }
+    }
+
+    private final class Field: NSTextField {
+        override func becomeFirstResponder() -> Bool {
+            defer { (currentEditor() as? NSTextView)?.insertionPointColor = NSColor(Ink.text) }
+            return super.becomeFirstResponder()
+        }
+    }
+
+    func makeCoordinator() -> Typed { Typed($text) }
+
+    func makeNSView(context: Context) -> NSTextField {
+        let field = Field(string: text), font = Fonts.font("newsreader", size)
+        field.isBordered = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.font = font
+        field.textColor = NSColor(Ink.text)
+        field.placeholderAttributedString = NSAttributedString(string: hint, attributes: [.font: font, .foregroundColor: NSColor(Ink.muted)])
+        // One line that moves along while typing.
+        field.usesSingleLineMode = true
+        field.cell?.wraps = false
+        field.cell?.isScrollable = true
+        field.setAccessibilityLabel(hint)
+        field.delegate = context.coordinator
+        return field
+    }
+
+    func updateNSView(_ field: NSTextField, context: Context) {
+        context.coordinator.text = $text
+        if field.stringValue != text { field.stringValue = text }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView field: NSTextField, context: Context) -> CGSize? {
+        CGSize(width: proposal.replacingUnspecifiedDimensions(by: CGSize(width: 300, height: 0)).width, height: field.intrinsicContentSize.height)
     }
 }
 
