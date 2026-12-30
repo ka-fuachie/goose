@@ -42,6 +42,7 @@ import dev.kwabena.focus.rules.catchers
 import dev.kwabena.focus.rules.closes
 import dev.kwabena.focus.rules.usage
 import dev.kwabena.focus.rules.wanted
+import dev.kwabena.focus.rules.zone
 import dev.kwabena.focus.share.Invite
 import dev.kwabena.focus.share.Link
 import dev.kwabena.focus.share.Server
@@ -50,6 +51,7 @@ import dev.kwabena.focus.ui.ANYTHING
 import dev.kwabena.focus.ui.Apps
 import dev.kwabena.focus.ui.Change
 import dev.kwabena.focus.ui.ChangesScreen
+import dev.kwabena.focus.ui.CloseScreen
 import dev.kwabena.focus.ui.DeviceLine
 import dev.kwabena.focus.ui.DevicesActions
 import dev.kwabena.focus.ui.DevicesScreen
@@ -88,6 +90,7 @@ import dev.kwabena.focus.ui.UsageScreen
 import dev.kwabena.focus.ui.UsageState
 import dev.kwabena.focus.ui.answered
 import dev.kwabena.focus.ui.clockTime
+import dev.kwabena.focus.ui.closables
 import dev.kwabena.focus.ui.countdown
 import dev.kwabena.focus.ui.describe
 import dev.kwabena.focus.ui.differences
@@ -106,7 +109,7 @@ import java.util.UUID
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class Place { Today, Tasks, Limits, Usage, Group, Mornings, Changes, Devices, Picker, Setup, Update, Sort }
+private enum class Place { Today, Tasks, Limits, Usage, Group, Mornings, Changes, Devices, Picker, Setup, Update, Sort, Close }
 
 private val ConfigSaver = Saver<Config?, String>(save = { it?.toJson() }, restore = ::configFromJson)
 
@@ -292,7 +295,11 @@ class MainActivity : ComponentActivity() {
             ), typing)
             Place.Limits -> LimitsScreen(
                 LimitsState(standings, config, data.configs.wanted() != config, core.rules.passesLeft(config, data.history, now), core.changesNote(data, now), off, data.home?.others?.map { it.name }, link.status.collectAsStateWithLifecycle().value != Link.Status.Offline, link.stuck.collectAsStateWithLifecycle().value != null, unsorted.size),
-                LimitsActions({ place = Place.Today }, { go(Place.Usage) }, ::edit, ::create, { go(Place.Mornings) }, { go(Place.Setup) }, { go(Place.Changes) }, { go(Place.Devices) }, { go(Place.Sort) }),
+                LimitsActions({ place = Place.Today }, { go(Place.Usage) }, ::edit, ::create, { go(Place.Mornings) }, { go(Place.Setup) }, { go(Place.Changes) }, { go(Place.Devices) }, { go(Place.Sort) }, { go(Place.Close) }),
+            )
+            Place.Close -> CloseScreen(
+                closables(core.rules, config, data.history, core.clock.zone.zone(), now, LocalApps.current::alike), core.rules.passesLeft(config, data.history, now),
+                onClose = { groups, length -> core.closeNow(groups, length); back() }, onBack = ::back,
             )
             Place.Sort -> {
                 val apps = LocalApps.current

@@ -51,6 +51,7 @@ class StoreTest {
         core.store.usePass(5 * MINUTE, core.clock.now())
         core.store.watched(core.clock.now())
         core.store.stopped(LOOPS, core.clock.now())
+        core.closeNow(listOf(Config.SOCIAL), 1)
         core.change(core.config.copy(focusLength = 15 * MINUTE))
 
         assertEquals(core.data, reopened())
@@ -126,6 +127,8 @@ class StoreTest {
         assertEquals("LeetCode", core.data.tasks.single().title)
         core.store.stopped(LOOPS, core.clock.now())
         assertEquals(1, testCore(time, config = null, name = "old.db").data.stops.size)
+        core.closeNow(listOf(Config.SOCIAL), 0)
+        assertEquals(core.data.history.shuts, testCore(time, config = null, name = "old.db").data.history.shuts)
     }
 
     @Test fun `a use that was cut off keeps what was saved`() {
@@ -144,6 +147,23 @@ class StoreTest {
         core.store.startFocus(null, core.clock.now())
         assertEquals(Reason.Focus, core.status(LOOPS)!!.closed)
         assertEquals(MINUTE, core.data.history.passes.single().let { it.end - it.start })
+    }
+
+    @Test fun `what was closed for a while stays closed, also without its group`() {
+        // The group is from today, so it can be deleted at once.
+        val core = testCore(time, testConfig().without(Config.SOCIAL), "test.db")
+        core.change(testConfig())
+        time.pass(MINUTE)
+        core.closeNow(listOf(Config.SOCIAL), 0)
+        val until = core.clock.now() + 30 * MINUTE
+        time.pass(MINUTE)
+        core.change(core.config.without(Config.SOCIAL))
+        assertNull(core.config.find(Config.SOCIAL))
+        for (one in listOf(core, testCore(time, config = null, name = "test.db"))) assertEquals(Reason.Shut(until), one.status(LOOPS)!!.closed)
+        assertTrue(core.usePass())
+        assertNull(core.status(LOOPS)!!.closed)
+        time.pass(30 * MINUTE)
+        assertNull(core.status(LOOPS))
     }
 
     @Test fun `there are two passes a week and none during focus`() {

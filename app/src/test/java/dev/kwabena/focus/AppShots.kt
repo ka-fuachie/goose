@@ -13,6 +13,8 @@ import dev.kwabena.focus.rules.strictest
 import dev.kwabena.focus.share.Server
 import dev.kwabena.focus.ui.Change
 import dev.kwabena.focus.ui.ChangesScreen
+import dev.kwabena.focus.ui.Closable
+import dev.kwabena.focus.ui.CloseScreen
 import dev.kwabena.focus.ui.DeviceLine
 import dev.kwabena.focus.ui.DevicesActions
 import dev.kwabena.focus.ui.DevicesScreen
@@ -95,6 +97,10 @@ class AppShots {
 
     private val limitsActions = LimitsActions({}, {}, {}, {}, {}, {}, {}, {})
     @Test fun limits() = shot("limits") { LimitsScreen(LimitsState(listOf(standing), config, false, 2), limitsActions) }
+    @Test fun closeNow() = shot("close-now") {
+        CloseScreen(listOf(Closable("social", "Social", social, "3 apps"), Closable("video", "Video and news", video.apps, "You closed it until 11:37"), Closable("rest", "Everything else", listOf(EVERYTHING), "Everything but essentials")), 2, { _, _ -> }, {})
+    }
+    @Test fun closeNowOne() = shot("close-now-one") { CloseScreen(listOf(Closable("social", "Social", social, "3 apps")), 0, { _, _ -> }, {}) }
     @Test fun limitsOpen() = shot("limits-open") {
 LimitsScreen(LimitsState(listOf(standing.copy(apps = social + listOf("Tube", "News"), closed = false, line = "open", countdown = null, waits = true)), config, true, 1), limitsActions)
     }

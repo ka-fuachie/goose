@@ -194,6 +194,16 @@ class LinkTest {
         assertEquals(1, b.core.rules.passesLeft(b.core.config, b.data.history, b.core.clock.now()))
     }
 
+    @Test fun `closing a group closes it on the other, and nothing there opens it`() = test {
+        val (a, b) = together()
+        a.core.closeNow(listOf(Config.SOCIAL), 1)
+        soon("that it is closed") { b.core.status(LOOPS)?.closed is Reason.Shut }
+        assertEquals(a.data.history.shuts, b.data.history.shuts)
+        b.core.change(b.core.config.without(Config.SOCIAL))
+        soon("the change") { a.data.configs.wanted().find(Config.SOCIAL) == null }
+        for (one in listOf(a, b)) assertTrue(one.core.status(LOOPS)?.closed is Reason.Shut)
+    }
+
     @Test fun `a change to the settings arrives, and what is looser waits on both`() = test {
         val (a, b) = together()
         a.core.change(a.core.config.change(Config.SOCIAL) { it.copy(apps = setOf(LOOPS, MAPS)) })

@@ -49,8 +49,7 @@ private fun ColumnScope.Closed(state: Blocked, actions: BlockActions) {
         val running = when {
             reason is Reason.Night -> null
             focused != null -> if (focused < state.focusLength) countdown(state.focusLength - focused) else countUp(focused)
-            reason is Reason.Break || reason is Reason.Window -> countdown(reason.until!! - state.now)
-            else -> null
+            else -> reason?.counting(state.now)?.let(::countdown)
         }
         if (running != null) Dots(running, 64.dp, Modifier.padding(top = 34.dp))
         Note(state.explain(), Modifier.padding(top = 34.dp))

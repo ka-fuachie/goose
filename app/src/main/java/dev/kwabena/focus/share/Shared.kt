@@ -10,11 +10,15 @@ private val COLUMNS = mapOf(
     "session" to listOf("task", "start", "stop"),
     "run" to listOf("session", "start", "stop"),
     "pass" to listOf("start", "stop"),
+    "shut" to listOf("group", "start", "stop"),
     "stop" to listOf("app", "start"),
     "edit" to listOf("start", "before", "after", "waits", "closed", "closed_at"),
     "task" to listOf("title", "next", "minutes", "goal", "place", "done"),
     "app" to listOf("name", "icon"),
 )
+
+/** With quotes, because one is called group. */
+private fun List<String>.quoted() = joinToString { "\"$it\"" }
 
 const val CONFIG = "config"
 
@@ -43,7 +47,7 @@ fun SQLiteDatabase.unsent(most: Int): List<Unsent> =
 
 private fun SQLiteDatabase.body(kind: String, id: String): JSONObject? {
     val columns = COLUMNS.getValue(kind)
-    return all("SELECT ${columns.joinToString()} FROM $kind WHERE id = ?", id) {
+    return all("SELECT ${columns.quoted()} FROM $kind WHERE id = ?", id) {
         JSONObject().apply {
             columns.forEachIndexed { index, name ->
                 put(name, if (isNull(index)) JSONObject.NULL else if (getType(index) == android.database.Cursor.FIELD_TYPE_INTEGER) getLong(index) else getString(index))
@@ -75,9 +79,9 @@ fun SQLiteDatabase.take(rows: List<Came>): Boolean {
             delete(row.kind, "id = ?", arrayOf(row.id))
         } else if (here == null) {
             val names = listOf("id", "device") + columns
-            execSQL("INSERT INTO ${row.kind} (${names.joinToString()}) VALUES (${names.joinToString { "?" }})", (listOf(row.id, row.device) + columns.map { body.value(it) }).toTypedArray())
+            execSQL("INSERT INTO ${row.kind} (${names.quoted()}) VALUES (${names.joinToString { "?" }})", (listOf(row.id, row.device) + columns.map { body.value(it) }).toTypedArray())
         } else {
-            execSQL("UPDATE ${row.kind} SET ${columns.joinToString { "$it = ?" }} WHERE id = ?", (columns.map { body.value(it) } + row.id).toTypedArray())
+            execSQL("UPDATE ${row.kind} SET ${columns.joinToString { "\"$it\" = ?" }} WHERE id = ?", (columns.map { body.value(it) } + row.id).toTypedArray())
         }
     }
     return different
