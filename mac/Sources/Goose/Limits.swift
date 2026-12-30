@@ -115,7 +115,7 @@ struct GroupPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .top) {
-                        Entry(hint: "Name it", text: $name, size: 38, headline: true).onChange(of: name) { _, text in if text != draft.group.name { set { draft.name(text: text) } } }
+                        TitleEntry(hint: "Name it", text: $name).onChange(of: name) { _, text in if text != draft.group.name { set { draft.name(text: text) } } }
                         if let countdown = model.now.standings.first(where: { $0.id == draft.id })?.countdown { Dots(text: countdown, height: 34) }
                     }.padding(.bottom, 18)
                     if let part = draft.partOf { Text(part).muted(15).padding(.bottom, 20) }
