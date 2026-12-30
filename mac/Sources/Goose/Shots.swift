@@ -157,5 +157,14 @@ enum Shots {
         for app in sorting.here + sorting.there { sorting.toggle(app: app.key) }
         sorting.answer(answer: .count)
         shot("sort-done", NSSize(width: 640, height: 720), SortPage(sorting: sorting).glowing())
+        shot("close-now", home, LimitsPage(other: .close).glowing())
+        let closing = Closing(desk: desk, face: face)
+        closing.toggle(group: "social")
+        closing.length = 1
+        shot("close-now-picked", NSSize(width: 640, height: 720), ClosePage(closing: closing).glowing())
+        closing.close()
+        model.edit("social")
+        shot("limits-shut", home, HomeView())
+        shot("wall-shut", NSSize(width: 860, height: 640), WallView(app: "mac:com.apple.MobileSMS") {})
     }
 }
