@@ -44,7 +44,7 @@ press "@"; type_ "news.ycombinator.com"; press "news.ycombinator.com"; shot pick
 ## What goes wrong
 
 - Only long lists went wrong in the picker, and only while the window was drawn again: 83 apps on the Mac and 75 on the phone. A Mac at GitHub has about 70 and no phone. `Goose --scroll` makes up the rest.
-- The title of a group's page is a box to type in. One of SwiftUI's own is now and then cut in half in a window that was just opened, when the page before had a smaller box. `Goose --titles` opens many windows and says how high it was. One picture says nothing about it.
+- The title of a group's page is a box to type in, and went wrong in two ways. Its letters can be drawn too high, which `Goose --titles <folder>` sees, and so do the picture `limits` and the film `picker`, with a group that has no name yet. One of SwiftUI's own was also cut in half about once in twenty times, going there from Today or right after Goose started, because it got the height of a smaller box. `--titles` hardly ever sees that one: 80 windows without the fix were all right. So the title has to go on saying itself how high it is (`TitleEntry`).
 - macOS 26 and 27 draw lists differently. Check anything about scrolling on both.
 - A change that is looser does not show in what is closed until 04:00. A group made today is free to change, so a new group shows a change at once.
 - The picker counts a group inside as one. The icons next to it, and those in the list, are of the apps in it.
