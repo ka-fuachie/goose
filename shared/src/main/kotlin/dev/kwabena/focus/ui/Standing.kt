@@ -52,13 +52,14 @@ fun standings(rules: Rules, config: Config, history: History, zone: Zone, now: L
                 is Reason.Gate -> "opens after ${minutes(minutesUp(reason.left))}"
                 is Reason.Night -> "closed until morning"
                 Reason.Focus -> "closed until you stop"
+                is Reason.Shut -> untilWhen(reason.until, now, rules.days(config), zone).let { if (it == "morning") "closed until morning" else "opens at $it" }
             },
-            countdown = reason?.takeIf { it is Reason.Break || it is Reason.Window }?.until?.let { countdown(it - now) },
+            countdown = reason?.counting(now)?.let(::countdown),
             limits = config.describe(group.id),
             // Closed for another reason, there is nothing to say about what is left before the next break.
             left = status.dayLeft ?: allow?.takeIf { reason == null }?.let { minOf(it, status.left ?: it) },
             leftOf = if (status.dayLeft != null) "left today" else "left for now",
-            quiet = !config.closes(group.id),
+            quiet = !config.closes(group.id) && reason !is Reason.Shut,
             waits = config.differs(wanted, group.id),
         )
     }

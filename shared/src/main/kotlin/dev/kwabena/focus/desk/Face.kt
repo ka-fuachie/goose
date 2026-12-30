@@ -23,7 +23,10 @@ import dev.kwabena.focus.ui.Question
 import dev.kwabena.focus.ui.Standing
 import dev.kwabena.focus.ui.blocked
 import dev.kwabena.focus.ui.clockTime
+import dev.kwabena.focus.ui.Closable
+import dev.kwabena.focus.ui.closables
 import dev.kwabena.focus.ui.countUp
+import dev.kwabena.focus.ui.counting
 import dev.kwabena.focus.ui.countdown
 import dev.kwabena.focus.ui.differences
 import dev.kwabena.focus.ui.explain
@@ -235,8 +238,7 @@ class Face(private val desk: Desk) {
             when {
                 reason is Reason.Night -> null
                 state.focused != null -> state.focused.let { if (it < state.focusLength) countdown(state.focusLength - it) else countUp(it) }
-                reason is Reason.Break || reason is Reason.Window -> countdown(reason.until!! - state.now)
-                else -> null
+                else -> reason?.counting(state.now)?.let(::countdown)
             },
             if (state.paused) "You paused" else if (focusing) "You are on" else if (state.forTomorrow) "First thing tomorrow" else "Meanwhile", task?.title ?: ANYTHING, task?.next.orEmpty(), state.focused != null, state.forTomorrow,
             if (reason != null && !focusing && state.passesLeft > 0) "Use a pass, ${state.passesLeft} left" else null, reason != null,
@@ -268,6 +270,9 @@ class Face(private val desk: Desk) {
 
     /** Starts what is first, or goes on with what was paused. */
     fun go() { if (desk.session == null) desk.startFocus(desk.tasks.firstOrNull { it.doneAt == null }?.id) else desk.resumeFocus() }
+
+    /** The groups that can be closed for a while. */
+    fun closables(): List<Closable> = closables(desk.rules, desk.config, desk.history(), desk.zone, desk.now(), ::alike)
 
     val groups: List<Named> get() = desk.config.groups.filter { it.kind != Group.Kind.Open && !it.empty }.map { Named(it.id, it.name) }
 

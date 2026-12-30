@@ -5,6 +5,7 @@ import dev.kwabena.focus.ui.ANYTHING
 import dev.kwabena.focus.ui.Blocked
 import dev.kwabena.focus.ui.DotFont
 import dev.kwabena.focus.ui.countUp
+import dev.kwabena.focus.ui.counting
 import dev.kwabena.focus.ui.countdown
 import dev.kwabena.focus.ui.explain
 import dev.kwabena.focus.ui.forTomorrow
@@ -17,8 +18,7 @@ fun blockPage(state: Blocked, name: String, host: String): String {
     val clock = when {
         reason is Reason.Night -> null
         state.focused != null -> state.focused.let { done -> if (done < state.focusLength) Running(state.focusLength - done, down = true) else Running(done, down = false) }
-        reason is Reason.Break || reason is Reason.Window -> Running(reason.until!! - state.now, down = true)
-        else -> null
+        else -> reason?.counting(state.now)?.let { Running(it, down = true) }
     }
     val focusing = state.focused != null || state.paused
     val task = if (focusing) state.focusTask else state.tasks.firstOrNull()

@@ -10,6 +10,7 @@ import dev.kwabena.focus.rules.History
 import dev.kwabena.focus.rules.Pass
 import dev.kwabena.focus.rules.Rules
 import dev.kwabena.focus.rules.Session
+import dev.kwabena.focus.rules.Shut
 import dev.kwabena.focus.rules.Slack
 import dev.kwabena.focus.rules.Span
 import dev.kwabena.focus.rules.Status
@@ -20,6 +21,7 @@ import dev.kwabena.focus.rules.answer
 import dev.kwabena.focus.rules.at
 import dev.kwabena.focus.rules.change
 import dev.kwabena.focus.rules.keepNight
+import dev.kwabena.focus.rules.keepShut
 import dev.kwabena.focus.rules.known
 import dev.kwabena.focus.rules.rebase
 import dev.kwabena.focus.rules.recent
@@ -91,10 +93,13 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
     /** Goes up with every change, so a screen knows when to look again. */
     var version = 0
         private set
+    /** Goes up when something came in that can open or close an app, so the Mac can look at once and not only the next time. */
+    var decided = 0
+        private set
     /** Called when there is something for other devices. Use that keeps growing can wait a little. */
     var onNews: (soon: Boolean) -> Unit = {}
 
-    val rules get() = Rules(computer.local)
+    val rules get() = Rules(computer.local, configs)
     override fun now() = computer.now()
     val zone get() = computer.local
     val config: Config get() = configs.at(now())
@@ -161,7 +166,7 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
         val from = now() - LOOK_BACK
         fun all(kind: String) = rows.getValue(kind).values.map { it.body!! }
         // Older ones stay on disk only.
-        for (kind in listOf("used", "stop", "pass")) rows.getValue(kind).entries.removeAll { it.value.at < from }
+        for (kind in listOf("used", "stop", "pass", "shut")) rows.getValue(kind).entries.removeAll { it.value.at < from }
         val runs = all("run").groupBy({ it.text("session") }, { Session.Run(it.time("start"), it.timeOrNull("stop")) })
         History(
             uses = all("used").map { Use(it.text("app"), Span(it.time("start"), it.time("stop"))) }.sortedBy { it.span.start },
@@ -170,6 +175,7 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
                 Session(id, row.body["task"] as? String, runs[id]?.sortedBy { it.start } ?: listOf(Session.Run(start, start)), row.body.timeOrNull("stop"))
             }.filter { it.end == null || it.end!! > from }.sortedBy { it.start },
             passes = all("pass").map { Pass(it.time("start"), it.time("stop")) }.sortedBy { it.start },
+            shuts = all("shut").map { Shut(it.text("group"), it.time("start"), it.time("stop")) }.sortedBy { it.start },
         ).also { history = it }
     }
 
@@ -245,6 +251,12 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
         if (passesLeft == 0 || session?.running == true) return false
         now().let { put("pass", computer.newId(), mapOf("start" to it, "stop" to it + config.passes.length)) }
         return true
+    }
+
+    /** Closes [groups] until then. There is no way back, on this device or another. One that is closed for longer already stays that way. */
+    fun shut(groups: List<String>, until: Long) {
+        val now = now()
+        for (group in groups) if (history().shut(now).none { it.group == group && it.end >= until }) put("shut", computer.newId(), mapOf("group" to group, "start" to now, "stop" to until))
     }
 
     // Tasks
@@ -329,6 +341,7 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
         configs = list
         note("settings", list.toBody())
         version++
+        decided++
         if (home != null) onNews(true)
     }
 
@@ -342,19 +355,21 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
     /** The settings, if the others do not have them, and the version they were made from. */
     private fun unshared(): Agreed? {
         val now = now()
-        val mine = configs.recent(now, rules.days(config))
-        return if (home == null || arrived != null || agreed?.list?.recent(now, rules.days(config)) == mine) null else Agreed(agreed?.seq ?: 0, mine)
+        val mine = configs.recent(now)
+        return if (home == null || arrived != null || agreed?.list?.recent(now) == mine) null else Agreed(agreed?.seq ?: 0, mine)
     }
+
+    private fun List<Dated>.recent(now: Long) = recent(now, rules.days(config), history().shut(now))
 
     private fun settle() {
         val theirs = arrived ?: return
-        val given = theirs.list.keepNight(configs)
+        val given = theirs.list.keepNight(configs).keepShut(configs, history().shut(now()))
         val now = now()
-        val mine = configs.recent(now, rules.days(config))
+        val mine = configs.recent(now)
         val before = agreed
         val changed = when {
-            theirs.list.recent(now, rules.days(config)) == mine -> false
-            before != null -> before.list.recent(now, rules.days(config)) != mine
+            theirs.list.recent(now) == mine -> false
+            before != null -> before.list.recent(now) != mine
             else -> rows.getValue("edit").isNotEmpty()
         }
         // What was answered here a moment ago goes on being so.
@@ -506,7 +521,9 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
             else -> here.body
         }
         if (waits && kind == "task" && here == null) return
-        if (kept != here?.body) keep(kind, id, at, kept)
+        if (kept == here?.body) return
+        keep(kind, id, at, kept)
+        if (kind in DECIDING) decided++
     }
 
     // Apps
@@ -530,7 +547,8 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
     val edits: List<Body> get() = rows.getValue("edit").values.map { it.body!! }.sortedBy { it.time("start") }
 
     companion object {
-        private val KINDS = listOf("used", "session", "run", "pass", "stop", "edit", "task", "app")
+        private val KINDS = listOf("used", "session", "run", "pass", "shut", "stop", "edit", "task", "app")
+        private val DECIDING = setOf("session", "run", "pass", "shut")
         private const val LOOK_BACK = 8 * 24 * HOUR
         private const val PAGE = 400
 
