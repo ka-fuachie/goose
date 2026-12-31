@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks the installed debug build on a connected phone or emulator, with limits of seconds in place of minutes.
-# Name parts to run only those: visits dim focus groups night close rest sort sites window split restart screens update share
+# Name parts to run only those: visits dim focus break groups night close rest sort sites window split restart screens update share
 # "none" runs only the steps in $STEPS, which are written with what is here and in hands.sh, and run at the end.
 # It changes the app's settings and clears its data, so do not run it on a phone you use.
 set -u
@@ -143,6 +143,31 @@ check "focus opens the gate and still closes it" 'state | grep -q "closed=Focus"
 check "it rings when the first stretch is done" 'until_ "sh_ dumpsys notification --noredact | grep -q You.did.your" 5'
 ask --es do stop >/dev/null
 check "the break that follows a pass is still there" 'state | grep -q "closed=Break"'
+fi
+
+if part break; then
+echo "a break after focus"
+fresh --ei visit 300 --ei away 300 --ei focus 600 --ei rest 26
+sh_ pm grant $APP android.permission.POST_NOTIFICATIONS
+ask --es do task --es title "LeetCode" --es next "Problem_167" >/dev/null
+ask --es do start >/dev/null; open_ $ONE
+check "focus closes an app" 'until_ "in_app $APP" 5 && state | grep -q "closed=Focus"'; sleep 1; shot break-before
+press "Take a break" 1; shot break
+check "a break ends focus and starts at the length that was set" 'state | grep -qE "focus=null rest=(2[0-9]|1[5-9])"'
+open_ $ONE; sleep 2; shot break-app
+check "an app that focus closes opens during it" 'in_app $ONE'
+check "it rings when the break is over" 'until_ "sh_ dumpsys notification --noredact | grep -q Break.is.over" 35'
+sleep 2; shot break-rings
+check "and nothing starts or closes by itself" 'in_app $ONE && state | grep -q "closed=null.*focus=null rest=0"'
+open_ $APP; sleep 3; shot break-over
+press "Start focus"; shot break-focus
+check "focus starts when it is pressed" 'state | grep -q "focus=true rest=null"'
+check "what it said is gone" '! sh_ cmd notification list | grep -qF "$APP|1|"'
+open_ $ONE
+check "and closes the app again" 'until_ "in_app $APP" 5 && state | grep -q "closed=Focus"'; sleep 1
+press "Take a break" 1; press "Stop"; shot break-stopped
+check "stop leads back to Today" 'state | grep -q "focus=null rest=null" && names | grep -q Limits'
+home
 fi
 
 if part groups; then
@@ -420,6 +445,10 @@ mac focus start
 check "focus on the Mac closes it here" 'until_ "state | grep -q closed=Focus" 5 && until_ "! in_app $ONE" 5'; sleep 2; shot share-focus
 mac focus stop
 check "and stops here too" 'until_ "state | grep -q focus=null" 5'
+mac rest start 40
+check "a break on the Mac is one here" 'until_ "state | grep -q rest=[1-9]" 5'; open_ $APP; sleep 2; shot share-break
+press "Stop"
+check "and it is ended there from here" 'until_ "[ \"\$(mac rested)\" = \"40 ended\" ]" 5'
 open_ $ONE; sleep 3; mac shut social 12
 check "closing a group on the Mac closes it here" 'until_ "state | grep -q closed=Shut" 5 && until_ blocked 5'
 until_ 'state | grep -q closed=null' 20; ask --es do shut --ei seconds 5 >/dev/null

@@ -1,7 +1,7 @@
 #!/bin/bash
 # mac/check.sh [parts]: runs the app that mac/build.sh made and sees whether it closes what it should. Only for a Mac on GitHub: it
 # gives Goose permissions behind the back of macOS, which a normal Mac does not allow. Pictures and films are in mac/build/check.
-# Name parts to run only those: limits sites slow picker share idle clock sort night close update. "none" runs only the steps in $STEPS, which are written
+# Name parts to run only those: limits sites slow picker share idle clock sort night close break update. "none" runs only the steps in $STEPS, which are written
 # with what is in mac/hands.sh and run at the end, with Goose open, eight seconds of use allowed and ten seconds closed.
 cd "$(dirname "$0")/.."
 [ -n "${CI:-}" ] || { echo "Only for GitHub"; exit 1; }
@@ -55,7 +55,7 @@ keep
 fi
 
 if part sites; then
-film sites 28; mark
+film sites 22; mark
 go https://example.com/
 until_ 8 said "seen.*site:example.com" && ok "sees a website" || no "sees a website"
 until_ 16 said "turn away site:example.com" && ok "closes a website" || no "closes a website"
@@ -78,7 +78,7 @@ fi
 
 if part slow; then
 # A browser that is on the screen and does not answer, because it was stopped. Apps close in time all the same.
-film slow 22
+film slow 18
 answers() { pkill "-$1" -x "Microsoft Edge"; }
 go https://example.org/slow; until_ 10 said "at https://example.org/slow" && ok "knows the page of a browser" || no "knows the page of a browser"
 answers STOP; sleep 3; mark; open -b $EDIT
@@ -88,7 +88,7 @@ sleep 1.5; hidden $EDIT && ok "and it is out of sight" || no "and it is out of s
 answers CONT
 keep
 # One that answers, but takes more than a second for it nearly every time.
-film slow-site 26
+film slow-site 18
 { while sleep 0.3; do answers STOP; sleep 1.5; answers CONT; done; } 2>/dev/null & SLOW=$!
 mark; go https://example.com/slow
 until_ 30 said "turn away site:example.com" && ok "closes a website in a slow browser" || no "closes a website in a slow browser"
@@ -101,7 +101,8 @@ fi
 KEY="a key that is only for tests, and long enough"
 phone() { KIND=phone node scripts/mac.mjs "$@"; }
 # A server with a phone in it.
-server() { (cd server && npm ci --silent >/dev/null 2>&1) && scripts/local.sh start && phone join http://127.0.0.1:8787 "$KEY"; }
+INSTALLED=
+server() { { [ -n "$INSTALLED" ] || (cd server && npm ci --silent >/dev/null 2>&1); } && INSTALLED=1 && scripts/local.sh start && phone join http://127.0.0.1:8787 "$KEY"; }
 
 if part share; then
 # Together with a phone, through the server. First something to tell it about.
@@ -136,7 +137,7 @@ ps -o rss=,time=,%cpu= -p "$PID" | awk '{print "uses " $1/1024 " MB, " $2 " of p
 fi
 
 if part picker; then
-film picker 28
+film picker 24
 window; press "Limits"; press "New group"; press "Name it"; type_ "News"; press "Pick apps" 2
 type_ "example.net"; press "example.net" 2; picture picker-typed
 press "Done"; picture picker-group; press "Save" 2; picture picker-saved
@@ -151,7 +152,7 @@ if part clock; then
 # then Goose can quit. In these 36 seconds it has to hear that the network does not set the clock any more.
 anchor() { defaults read dev.kwabena.goose.test clock.offset; }
 later() { sudo date "$(date "-v$1" +%m%d%H%M%Y.%S)"; }
-film clock 66
+film clock 60
 sudo systemsetup -setusingnetworktime off
 window; press "Limits"; press "New group"; press "Name it"
 sudo sample "$PID" 36 1 -file "$OUT/clock-sample.txt" >/dev/null & LOOKS=$!
@@ -182,7 +183,7 @@ sqlite3 "$DATA/goose.db" "DELETE FROM kept WHERE name LIKE 'used %' OR name LIKE
 # The server of the part about sharing is gone.
 sqlite3 "$DATA/goose.db" "DELETE FROM kept WHERE name IN ('note home', 'note since', 'note agreed', 'note arrived')"
 goose; until_ 15 said "pages ready" || no "starts with an app to ask about"; PID=$(pgrep -f "$APP/Contents/MacOS/Goose")
-film sort 44
+film sort 39
 open -b $ONE; until_ 6 said "ask mac:$ONE" && ! said "block mac:$ONE" && ok "asks about an app nobody sorted" || no "asks about an app nobody sorted"; sleep 1; picture ask
 press "Leave it out" || no "the question can be answered"
 now | grep -q "\"apps\":\[\"mac:$ONE\",\"mac:$EDGE\"\]" && ok "leaving it out is kept" || no "leaving it out is kept"
@@ -203,7 +204,7 @@ keep
 FOUR=mac:com.apple.Automator FIVE=mac:com.apple.Console SIX=mac:com.apple.ActivityMonitor
 heard() { [ "$(phone sorted "$1")" = "$2" ]; }
 server && phone apps || no "the server starts"
-film sort-list 36
+film sort-list 32
 open -a "$APP" "goose://join?server=http%3A%2F%2F127.0.0.1%3A8787&code=$(phone code)"; sleep 2; press Share; until_ 15 said "joined"; sleep 2
 press "Limits"; picture sort-row; press "Sort your apps" 2; picture sort-list
 press "Automator"; press "Console"; picture sort-chosen; press "Leave out"
@@ -239,7 +240,7 @@ sqlite3 "$DATA/goose.db" "DELETE FROM kept WHERE name LIKE 'used %' OR name LIKE
 sqlite3 "$DATA/goose.db" "UPDATE kept SET value = '{\"list\":[{\"from\":0,\"config\":{\"groups\":[{\"id\":\"social\",\"name\":\"Social\",\"apps\":[\"mac:$EDIT\"]}],\"limits\":[],\"gate\":{\"on\":false,\"closes\":[],\"focus\":600000,\"early\":7200000},\"passes\":{\"perWeek\":2,\"length\":8000},\"focusCloses\":[],\"focusLength\":60000,\"dayStartHour\":4}}]}' WHERE name = 'note settings'"
 server || no "the server starts"
 goose; until_ 15 said "pages ready" || no "starts with a group to close"; PID=$(pgrep -f "$APP/Contents/MacOS/Goose")
-film close 48
+film close 42
 open -a "$APP" "goose://join?server=http%3A%2F%2F127.0.0.1%3A8787&code=$(phone code)"; sleep 2; press Share; until_ 15 said "joined"
 open -b $EDIT; until_ 5 said "seen.*$EDIT"; sleep 1; mark; phone shut social 10
 until_ 6 said "block mac:$EDIT" && ok "closing a group on the phone closes its app here at once" || no "closing a group on the phone closes its app here at once"; sleep 1; picture close-phone
@@ -251,6 +252,30 @@ press "Social"; press "Delete this group"
 mark; open -b $EDIT; until_ 5 said "block mac:$EDIT" && ok "it is closed, and deleting its group does not open it" || no "it is closed, and deleting its group does not open it"; sleep 1.5; picture close-wall
 mark; press "Use a pass, 2 left"; until_ 5 said "seen.*$EDIT"; ! hidden $EDIT && ! said "block" && ok "a pass opens it" || no "a pass opens it"
 until_ 14 said "block mac:$EDIT" && ok "and it closes again after that" || no "and it closes again after that"
+scripts/local.sh stop
+keep
+fi
+
+if part break; then
+# Focus closes the app, and a break of 14 seconds opens it. A phone hears of it, and starts one too.
+kill "$PID"; sleep 1; mark
+sqlite3 "$DATA/goose.db" "DELETE FROM kept WHERE name LIKE 'used %' OR name LIKE 'unsent %' OR name LIKE 'pass %' OR name LIKE 'edit %' OR name LIKE 'shut %' OR name LIKE 'session %' OR name LIKE 'run %' OR name IN ('note home', 'note since', 'note agreed', 'note arrived')"
+sqlite3 "$DATA/goose.db" "UPDATE kept SET value = '{\"list\":[{\"from\":0,\"config\":{\"groups\":[{\"id\":\"social\",\"name\":\"Social\",\"apps\":[\"mac:$EDIT\"]}],\"limits\":[],\"gate\":{\"on\":false,\"closes\":[],\"focus\":600000,\"early\":7200000},\"passes\":{\"perWeek\":2,\"length\":8000},\"focusCloses\":[\"social\"],\"focusLength\":60000,\"dayStartHour\":4,\"rest\":14000}}]}' WHERE name = 'note settings'"
+server || no "the server starts"
+goose; until_ 15 said "pages ready" || no "starts with a break to take"; PID=$(pgrep -f "$APP/Contents/MacOS/Goose")
+film break 44
+open -a "$APP" "goose://join?server=http%3A%2F%2F127.0.0.1%3A8787&code=$(phone code)"; sleep 2; press Share; until_ 15 said "joined"; sleep 1
+press "Goose"; press "Start"; mark; open -b $EDIT; until_ 5 said "block mac:$EDIT" && ok "focus closes an app" || no "focus closes an app"
+mark; press "Take a break"; picture break-panel; press "Goose"; open -b $EDIT; until_ 5 said "seen.*$EDIT"; sleep 1.5
+! said "block" && ! hidden $EDIT && ok "it can be opened during a break" || no "it can be opened during a break"
+[ "$(phone rested)" = 14 ] && ok "the phone hears of the break" || no "the phone hears of the break"
+until_ 16 said "ring: Break is over, on the phone" && ok "the break is over by itself" || no "the break is over by itself"; sleep 1; picture break-over
+sleep 2; ! said "block" && ok "and nothing closes before focus starts" || no "and nothing closes before focus starts"
+press "Goose"; press "Start focus"; until_ 5 said "block mac:$EDIT" && ok "the next focus closes it again" || no "the next focus closes it again"; sleep 1; picture break-wall
+press "Goose"; window; press "Today"; press "Stop"; phone rest start 40
+until_ 6 eval 'names | grep -q "\"Start focus\""' && ok "a break on the phone is one here" || no "a break on the phone is one here"; sleep 1; picture break-window
+press "Stop"; until_ 6 eval '[ "$(phone rested)" = "40 ended" ]' && ok "and can be ended here" || no "and can be ended here"
+sleep 1; picture break-stopped
 scripts/local.sh stop
 keep
 fi
@@ -280,5 +305,6 @@ codesign --verify --strict -R="$(codesign -d -r- "$APP" 2>/dev/null | sed 's/^.*
 pkill -9 -f /Applications/Goose.app/Contents/MacOS/Goose; sleep 1; until_ 20 one && ok "comes back after it was stopped" || no "comes back after it was stopped"
 launchctl bootout "gui/$(id -u)/$ID"; sleep 1; one && no "can be taken away" || ok "can be taken away"; rm -rf "$AGENT" /Applications/Goose.app; kill $NEWS
 fi
+smaller
 [ $failed = 0 ] || mac/crash.sh
 exit $((failed > 0))
