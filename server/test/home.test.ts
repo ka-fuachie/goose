@@ -190,6 +190,19 @@ test("a break can end early, and a group that was closed stays closed", async ()
   expect((await phone.sync({ kind: "shut", id: shut, at: start, body: null })).refused[0]?.why).toBe("bad");
 });
 
+test("a break knows how long it was meant to be, also once it was ended", async () => {
+  const [phone, mac] = [await Pretend.join("Phone"), await Pretend.join("Mac", "mac")];
+  const start = Date.now() - 20 * MINUTE;
+  const id = crypto.randomUUID();
+  const rest = (stop: number) => ({ kind: "rest", id, at: Date.now(), body: { start, stop, length: 5 * MINUTE } });
+  await phone.sync(rest(start + 5 * MINUTE));
+  await mac.sync();
+  expect(mac.rows.get(`rest ${id}`)).toEqual({ start, stop: start + 5 * MINUTE, length: 5 * MINUTE });
+  await mac.sync(rest(start + 5 * MINUTE - 1));
+  await phone.sync(rest(start + 5 * MINUTE));
+  expect(phone.rows.get(`rest ${id}`)).toEqual({ start, stop: start + 5 * MINUTE - 1, length: 5 * MINUTE });
+});
+
 test("the latest change to a task wins, whenever it arrives", async () => {
   const [phone, mac] = [await Pretend.join("Phone"), await Pretend.join("Mac", "mac")];
   const now = Date.now();
