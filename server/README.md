@@ -50,7 +50,7 @@ Everything that is shared is a row: `{kind, id, at, body}`. `at` is when it chan
 | `session` | `task, start, stop` | the earliest `stop` counts |
 | `run` | `session, start, stop` | the earliest `stop` counts |
 | `pass` | `start, stop` | the earliest `stop` counts |
-| `rest` | `start, stop` | the earliest `stop` counts |
+| `rest` | `start, stop, length` | the earliest `stop` counts |
 | `shut` | `group, start, stop` | written once |
 | `stop` | `app, start` | written once |
 | `edit` | `start, before, after, waits, closed, closed_at` | written once |
@@ -58,13 +58,15 @@ Everything that is shared is a row: `{kind, id, at, body}`. `at` is when it chan
 | `app` | `name, icon` | the latest `at` wins |
 | `config` | `list: [{from, config}]` | see below |
 
-`rest` is a break after focus. `stop` is when it is meant to end, or did, at most four hours after `start`. `shut` is a group somebody closed until `stop`, at most a day later. It cannot be taken back. To close it longer, another one is written. Apps that do not know these two ignore them.
+`rest` is a break after focus. `stop` is when it is meant to end, or did, at most four hours after `start`. `length` is how long it was meant to be. As long as `stop` is `start` and `length` together, nobody ended it: it goes on being shown when its time is over, until somebody starts focus or stops it. Then `stop` is set to that moment, or to just before the end when that is over already. `shut` is a group somebody closed until `stop`, at most a day later. It cannot be taken back. To close it longer, another one is written. Apps that do not know these two ignore them.
 
 Bodies have the columns of the same table in `Db.kt`, and `config` is written as `Codec.kt` does. Only a `task` or an `app` can be removed.
 
 In each `config`, `sorted` are the apps that may stay in a group with everything in it, because somebody was asked and said so. It is left out when there are none. An app from before does not know it and drops it when it changes the settings, and then those apps are asked about again.
 
 `night` is what closes in the evening: `{on, closes, from}`, with `from` in milliseconds since the midnight before, up to 27 hours and 45 minutes. It is left out until somebody sets it. An app from before does not know it and drops it when it changes the settings, which would open what is closed. So an app that has it and gets settings without it keeps its own, and sends them again. That needs no new number.
+
+`rest` in the settings is how long a break is, in milliseconds. It is left out until somebody sets it, and is five minutes then. For an app from before it the same goes as for `night`.
 
 **Settings** are one row with the id `config`. Send `was`, the `seq` of the version you changed, or 0 for the first. If another device was quicker the row is refused with `changed`, and the newer version is in the same answer. Make the change again on top of it, so that what is looser still waits until 04:00.
 
