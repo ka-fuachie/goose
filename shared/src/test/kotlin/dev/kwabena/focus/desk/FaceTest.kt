@@ -39,6 +39,61 @@ class FaceTest {
         config.let { desk.change(it.copy(gate = it.gate.copy(on = false))) }
     }
 
+    @Test fun `a break counts down, stays at zero and leads back to the same task`() {
+        social("mac:discord")
+        desk.addTask("LeetCode"); desk.addTask("Kitchen")
+        val kitchen = desk.tasks[1]
+        desk.startFocus(kitchen.id)
+        time += 25 * MINUTE
+        desk.startRest()
+        assertNull(desk.session)
+        assertEquals(25 * MINUTE, desk.history().sessions.single().done(time))
+        time += 2 * MINUTE
+        fun timer() = face.now().timer
+        assertEquals(listOf("Take a break", "Next is Kitchen", "03:00", "Ends at 10:30", "Social is open"), timer().run { listOf(title, next, clock, line, opens) })
+        assertTrue(timer().run { resting && busy && !over && !running && !paused })
+        assertEquals(0.4, timer().part, 0.001)
+        assertEquals("Kitchen", timer().task)
+        // It opens what focus closed, but nothing that has used its time.
+        use("mac:discord", 5)
+        assertEquals("", timer().opens)
+        assertEquals(listOf("Break is over", "00:00", "Start when you are ready"), timer().run { listOf(title, clock, line) })
+        assertTrue(timer().over)
+        face.go()
+        assertEquals(kitchen.id, desk.session!!.task)
+        assertFalse(timer().resting)
+        // Stopping a break leads back to Today, and so does a new day.
+        desk.startRest(); face.stop()
+        assertFalse(timer().busy)
+        assertEquals("LeetCode", timer().title)
+        time += MINUTE
+        desk.startFocus(null); time += MINUTE; face.stop()
+        assertFalse(timer().busy)
+        // Without a task there is nothing to go back to but what is first.
+        desk.finishTask(kitchen.id, true)
+        desk.startRest()
+        assertEquals("Next is LeetCode", timer().next)
+        time = at(4, 1, day = 23)
+        assertFalse(timer().busy)
+    }
+
+    @Test fun `the length of focus and of a break is set next to each other, and starts now`() {
+        val mornings = Mornings(desk)
+        assertEquals(listOf(10L, 5L), listOf(mornings.timer, mornings.rest))
+        mornings.change("rest", up = true)
+        mornings.change("rest", up = false)
+        assertFalse(mornings.changed)
+        repeat(3) { mornings.change("timer", up = true) }
+        repeat(2) { mornings.change("rest", up = true) }
+        assertEquals("This starts *now*.", mornings.note)
+        mornings.save()
+        assertEquals(listOf(25 * MINUTE, 7 * MINUTE), desk.config.run { listOf(focusLength, restLength) })
+        assertFalse(desk.waiting)
+        assertEquals(listOf("Focus: 10 min → 25 min", "Breaks: 5 min → 7 min"), face.log().first().entries.first().lines)
+        desk.startRest()
+        assertEquals("07:00", face.now().timer.clock)
+    }
+
     @Test fun `a group reads as a sentence`() {
         val draft = face.draft(Config.SOCIAL, "")
         assertEquals(listOf("Allow [5 min] of <Pick apps> then", "close it for [5 min] x", "No more than [45 min] a day x"), draft.says)

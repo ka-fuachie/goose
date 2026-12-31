@@ -187,6 +187,28 @@ class LinkTest {
         assertEquals(a.data.history.sessions, b.data.history.sessions)
     }
 
+    @Test fun `a break is the same on both, and either of them ends it`() = test {
+        val (a, b) = together()
+        fun Phone.rest() = core.rules.rest(core.config, data.history, core.clock.now())
+        a.store.startFocus(null, a.core.clock.now())
+        time.pass(10 * MINUTE)
+        a.core.startRest()
+        soon("the break") { b.rest() != null && b.data.history.session == null }
+        assertEquals(a.rest(), b.rest())
+        assertNull(b.core.status(LOOPS)!!.closed)
+        time.pass(6 * MINUTE)
+        assertEquals(0L, b.rest()!!.left(b.core.clock.now()))
+        b.store.endRest(b.core.clock.now())
+        soon("the end of it") { a.rest() == null }
+        a.core.startRest()
+        soon("the next one") { b.rest() != null }
+        time.pass(MINUTE)
+        b.store.startFocus(null, b.core.clock.now())
+        soon("focus again") { a.data.history.session?.running == true && a.rest() == null }
+        assertEquals(Reason.Focus, a.core.status(LOOPS)!!.closed)
+        soon("the same history") { a.data.history.rests == b.data.history.rests }
+    }
+
     @Test fun `passes are shared`() = test {
         val (a, b) = together()
         assertTrue(a.core.usePass())

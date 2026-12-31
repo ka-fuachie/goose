@@ -148,11 +148,11 @@ class NightTest {
         val off = evening.copy(night = evening.night!!.copy(on = false))
         val mine = listOf(Dated(at(4, 0), evening), Dated(morning, off))
         val old = plain.copy(focusLength = 25.min())
-        val kept = listOf(Dated(at(4, 0), old), Dated(at(20, 0), old), Dated(morning, old)).keepNight(mine)
+        val kept = listOf(Dated(at(4, 0), old), Dated(at(20, 0), old), Dated(morning, old)).keepNew(mine)
         assertEquals(listOf(true, true, false), kept.map { it.config.night!!.on })
         assertEquals(25.min(), kept.wanted().focusLength)
         // One that knows it says so itself.
-        assertEquals(listOf(Dated(at(20, 0), off)), listOf(Dated(at(20, 0), off)).keepNight(mine))
-        assertNull(listOf(Dated(at(20, 0), old)).keepNight(listOf(Dated(at(4, 0), plain))).wanted().night)
+        assertEquals(listOf(Dated(at(20, 0), off)), listOf(Dated(at(20, 0), off)).keepNew(mine))
+        assertNull(listOf(Dated(at(20, 0), old)).keepNew(listOf(Dated(at(4, 0), plain))).wanted().night)
     }
 }

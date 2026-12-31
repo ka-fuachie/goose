@@ -25,7 +25,7 @@ import dev.kwabena.focus.rules.Status
 import dev.kwabena.focus.rules.answer
 import dev.kwabena.focus.rules.at
 import dev.kwabena.focus.rules.change
-import dev.kwabena.focus.rules.keepNight
+import dev.kwabena.focus.rules.keepNew
 import dev.kwabena.focus.rules.keepShut
 import dev.kwabena.focus.rules.known
 import dev.kwabena.focus.rules.rebase
@@ -151,7 +151,7 @@ class Core(
      */
     fun settle() {
         val theirs = store.arrived ?: return
-        val given = theirs.list.keepNight(data.configs).keepShut(data.configs, data.history.shut(clock.now()))
+        val given = theirs.list.keepNew(data.configs).keepShut(data.configs, data.history.shut(clock.now()))
         val now = clock.now()
         val mine = data.configs.recent(now)
         val agreed = store.agreed
@@ -171,6 +171,9 @@ class Core(
 
     /** Closes [groups] for as long as the one of CLOSE_FOR with this number says. Nothing ends that early but a pass. */
     fun closeNow(groups: List<String>, choice: Int) = clock.now().let { store.shut(groups, closeUntil(choice, it, rules.days(config)), it) }
+
+    /** Ends focus and starts a break. */
+    fun startRest() = store.startRest(config.restLength, clock.now())
 
     fun usePass(): Boolean {
         val now = clock.now()
@@ -207,7 +210,7 @@ class FocusApp : Application() {
             },
         )
         scope.launch {
-            core.store.data.map { it.history.sessions to it.configs }.distinctUntilChanged().collect { Ring.set(this@FocusApp, core, core.data) }
+            core.store.data.map { Triple(it.history.sessions, it.history.rests, it.configs) }.distinctUntilChanged().collect { Ring.set(this@FocusApp, core, core.data) }
         }
     }
 

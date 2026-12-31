@@ -33,15 +33,21 @@ fun rebase(base: Config, mine: Config, theirs: Config): Config {
             closes = pick(base.evening.closes, mine.night.closes, theirs.night.closes) intersect ids,
             from = pick(base.evening.from, mine.night.from, theirs.night.from),
         ),
+        rest = if (mine.rest == null || theirs.rest == null) mine.rest ?: theirs.rest else pick(base.restLength, mine.rest, theirs.rest),
     ).tidy()
 }
 
 /**
- * Settings from another device, with the evening as it is in [mine] where they say nothing about it. Once it was set, only an app
- * from before it leaves it out, and that would open what is closed.
+ * Settings from another device, with the evening and the length of a break as they are in [mine] where they say nothing about them.
+ * Once those were set, only an app from before them leaves them out, and without the evening that would open what is closed.
  */
-fun List<Dated>.keepNight(mine: List<Dated>): List<Dated> =
-    map { if (it.config.night != null) it else it.copy(config = it.config.copy(night = mine.at(it.from).night?.let { night -> night.copy(closes = night.closes.filter { group -> it.config.find(group) != null }.toSet()) })) }
+fun List<Dated>.keepNew(mine: List<Dated>): List<Dated> = map { (from, config) ->
+    val known = mine.at(from)
+    Dated(from, config.copy(
+        night = config.night ?: known.night?.let { night -> night.copy(closes = night.closes.filter { config.find(it) != null }.toSet()) },
+        rest = config.rest ?: known.rest,
+    ))
+}
 
 private fun rebase(base: Group?, mine: Group?, theirs: Group?): Group? = when {
     base == null -> if (mine == null || theirs == null) mine ?: theirs else rebase(theirs.copy(apps = emptySet(), groups = emptySet()), mine, theirs)

@@ -35,7 +35,9 @@ import dev.kwabena.focus.ui.fullDate
 import dev.kwabena.focus.ui.headline
 import dev.kwabena.focus.ui.minutes
 import dev.kwabena.focus.ui.minutesUp
+import dev.kwabena.focus.ui.nextTask
 import dev.kwabena.focus.ui.question
+import dev.kwabena.focus.ui.resting
 import dev.kwabena.focus.ui.since
 import dev.kwabena.focus.ui.standings
 import dev.kwabena.focus.ui.weekday
@@ -61,7 +63,17 @@ data class Going(
     val next: String,
     /** "Started 10:02" */
     val line: String,
-)
+    /** A break after focus, which is not running or paused then. It is still there when it is [over], until somebody ends it. */
+    val resting: Boolean = false,
+    val over: Boolean = false,
+    /** "Social is open", during a break. */
+    val opens: String = "",
+    /** What it is about, or what is next after a break. */
+    val task: String = title,
+) {
+    /** There is something to stop. */
+    val busy: Boolean get() = running || paused || resting
+}
 
 /** What the panel and Today show. */
 data class Now(
@@ -192,6 +204,12 @@ class Face(private val desk: Desk) {
     private fun timer(tasks: List<Task>): Going {
         val session = desk.session
         val now = desk.now()
+        resting(desk.rules, desk.config, desk.history(), tasks, desk.zone, now, ::alike)?.run {
+            return Going(
+                false, false, clock, minutesUp(left), part.toDouble(), title, next, if (over) "Start when you are ready" else ends.replaceFirstChar { it.uppercase() },
+                resting = true, over = over, opens = opens, task = task?.title.orEmpty(),
+            )
+        }
         val length = desk.config.focusLength
         val task = if (session == null) tasks.firstOrNull { it.doneAt == null } else tasks.firstOrNull { it.id == session.task }
         val done = session?.done(now) ?: 0
@@ -268,8 +286,15 @@ class Face(private val desk: Desk) {
     /** The same as a web page, for when [app] was open in a browser at [host]. */
     fun page(app: String, host: String): String = blockPage(blocked(app), name(app), host)
 
-    /** Starts what is first, or goes on with what was paused. */
-    fun go() { if (desk.session == null) desk.startFocus(desk.tasks.firstOrNull { it.doneAt == null }?.id) else desk.resumeFocus() }
+    /** Starts what is first, or goes on with what was paused or what there was a break from. */
+    fun go() {
+        if (desk.session != null) return desk.resumeFocus()
+        val left = desk.tasks.filter { it.doneAt == null }
+        desk.startFocus((if (desk.rest == null) left.firstOrNull() else nextTask(desk.history(), left))?.id)
+    }
+
+    /** Ends focus, or the break there is. */
+    fun stop() { if (desk.session == null) desk.endRest() else desk.stopFocus() }
 
     /** The groups that can be closed for a while. */
     fun closables(): List<Closable> = closables(desk.rules, desk.config, desk.history(), desk.zone, desk.now(), ::alike)

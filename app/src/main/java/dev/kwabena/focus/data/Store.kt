@@ -11,6 +11,7 @@ import dev.kwabena.focus.rules.Group
 import dev.kwabena.focus.rules.HOUR
 import dev.kwabena.focus.rules.History
 import dev.kwabena.focus.rules.Pass
+import dev.kwabena.focus.rules.Rest
 import dev.kwabena.focus.rules.Session
 import dev.kwabena.focus.rules.Shut
 import dev.kwabena.focus.rules.Slack
@@ -128,6 +129,7 @@ class Store(
                 },
                 passes = db.all("SELECT start, stop FROM pass WHERE stop > ? ORDER BY start", from) { Pass(getLong(0), getLong(1)) },
                 shuts = db.all("SELECT \"group\", start, stop FROM shut WHERE stop > ? ORDER BY start", from) { Shut(getString(0), getLong(1), getLong(2)) },
+                rests = db.all("SELECT start, stop, ifnull(length, stop - start) FROM rest WHERE stop > ? ORDER BY start", from) { Rest(getLong(0), getLong(1), getLong(2)) },
             ),
             tasks = db.all("SELECT id, title, next, minutes, goal, place, done FROM task WHERE done IS NULL OR done > ? ORDER BY place", from) {
                 Task(getString(0), getString(1), getString(2), getInt(3), stringOrNull(4), getInt(5), longOrNull(6))
@@ -212,6 +214,7 @@ class Store(
 
     fun startFocus(task: String?, now: Long): String {
         stopFocus(now)
+        endRest(now)
         history { copy(passes = passes.map { if (it.end > now) it.copy(end = maxOf(it.start, now)) else it }) }
         end("pass", "stop > $now", now)
         val session = Session(newId(), task, listOf(Session.Run(now)))
@@ -241,6 +244,23 @@ class Store(
         end("session", "id = '${session.id}'", now)
     }
 
+    /** Ends focus, which counts in full, and starts a break of [length]. */
+    fun startRest(length: Long, now: Long) {
+        stopFocus(now)
+        endRest(now)
+        history { copy(rests = rests + Rest(now, now + length, length)) }
+        val id = newId()
+        insert("rest", "id" to id, "start" to now, "stop" to now + length, "length" to length)
+        share("rest", id, now)
+    }
+
+    /** Ends the break, also one whose time is over and that is still there. */
+    fun endRest(now: Long) {
+        if (state.value.history.rests.none { it.open }) return
+        history { copy(rests = rests.map { it.ended(now) }) }
+        end("rest", "stop >= start + ifnull(length, stop - start)", now)
+    }
+
     private fun session(change: (Session) -> Session) = history {
         val open = session
         copy(sessions = sessions.map { if (it === open) change(it) else it })
@@ -254,12 +274,12 @@ class Store(
 
     private fun endRun(session: String, now: Long) = end("run", "stop IS NULL AND session = '$session'", now)
 
-    /** Ends what is still going in [table]. */
+    /** Ends what is still going in [table]. What had an end already always gets an earlier one, see Rest. */
     private fun end(table: String, which: String, now: Long) {
         val sharing = sharing
         write {
             for (id in all("SELECT id FROM $table WHERE $which") { getString(0) }) {
-                execSQL("UPDATE $table SET stop = max(start, ?) WHERE id = ?", arrayOf<Any>(now, id))
+                execSQL("UPDATE $table SET stop = max(start, min(?, ifnull(stop - 1, ?))) WHERE id = ?", arrayOf<Any>(now, now, id))
                 if (sharing) changed(table, id, now)
             }
         }

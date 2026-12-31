@@ -40,7 +40,7 @@ fun Config.toBody(): Body = mapOf(
     "focusLength" to focusLength,
     "dayStartHour" to dayStartHour,
 ) + (if (sorted.isEmpty()) emptyMap() else mapOf("sorted" to sorted.sorted())) +
-    (night?.let { mapOf("night" to mapOf("on" to it.on, "closes" to it.closes.sorted(), "from" to it.from)) }.orEmpty())
+    (night?.let { mapOf("night" to mapOf("on" to it.on, "closes" to it.closes.sorted(), "from" to it.from)) }.orEmpty()) + (rest?.let { mapOf("rest" to it) }.orEmpty())
 
 fun configFrom(body: Body) = Config(
     groups = body.bodies("groups").map { group ->
@@ -59,6 +59,7 @@ fun configFrom(body: Body) = Config(
     dayStartHour = body.time("dayStartHour").toInt(),
     sorted = body.texts("sorted"),
     night = if (body["night"] == null) null else body.inner("night").let { Night(it["on"] == true, it.texts("closes"), it.time("from")) },
+    rest = body.timeOrNull("rest"),
 )
 
 fun List<Dated>.toBody(): Body = mapOf("list" to map { mapOf("from" to it.from, "config" to it.config.toBody()) })

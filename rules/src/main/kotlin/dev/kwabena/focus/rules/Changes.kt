@@ -53,6 +53,9 @@ fun strictest(now: Config, wanted: Config, slack: Slack = Slack()): Config {
             length = minOf(now.passes.length, wanted.passes.length),
         ),
         focusCloses = closed(now.focusCloses, wanted.focusCloses),
+        // Neither of these closes or opens anything, so there is nothing to wait for.
+        focusLength = wanted.focusLength,
+        rest = wanted.rest,
         sorted = now.sorted - slack.undone + wanted.sorted,
         night = strictest(now.night?.let { it.copy(closes = it.closes - made) }, wanted.night),
     )
