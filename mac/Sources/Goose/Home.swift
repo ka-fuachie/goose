@@ -63,7 +63,7 @@ struct TodayPage: View {
     @State private var open: String?
 
     var body: some View {
-        let now = model.now, timer = now.timer, busy = timer.running || timer.paused
+        let now = model.now, timer = now.timer, busy = timer.busy
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack { Text(now.date).muted(15); Spacer(); Text(now.time).muted(15) }
@@ -72,13 +72,15 @@ struct TodayPage: View {
                 if !timer.next.isEmpty { Text(timer.next).muted(17).padding(.top, 12) }
                 if busy {
                     Dots(text: timer.clock, height: 92).padding(.top, 38)
-                    Ruler(part: timer.part, on: true).frame(maxWidth: 440).frame(height: 24).padding(.top, 26)
+                    Ruler(part: timer.part, on: true, color: timer.resting ? Ink.mint : Ink.coral).frame(maxWidth: 440).frame(height: 24).padding(.top, 26)
                 }
                 HStack(spacing: 20) {
                     Controls(size: busy ? 64 : 84)
-                    if busy { RoundButton(glyph: .stop, name: "Stop", size: 48) { model.act { $0.desk.stopFocus() } } }
+                    if busy { RoundButton(glyph: .stop, name: "Stop", size: 48) { model.act { $0.face.stop() } } }
+                    if timer.running { RoundButton(glyph: .skip, name: "Take a break", size: 48) { model.act { $0.desk.startRest() } } }
                     Text(timer.line).strong(17)
                 }.padding(.top, busy ? 30 : 38)
+                if !timer.opens.isEmpty { Text(timer.opens).muted(15).padding(.top, 22) }
                 Spacer()
                 Spacer()
             }

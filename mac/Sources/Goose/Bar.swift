@@ -23,10 +23,10 @@ final class Bar: NSObject {
     var isOpen: Bool { panel?.isVisible ?? false }
 
     func draw() {
-        let timer = model.now.timer, busy = timer.running || timer.paused
+        let timer = model.now.timer, busy = timer.busy
         let style = model.style
         // Only draws again when it would look different.
-        let sign = "\(style) \(timer.running) \(timer.paused) \(!busy ? "" : style == .timer ? timer.clock : style == .minutes ? "\(timer.minutes)" : style == .ring ? "\(Int(timer.part * 60))" : "")"
+        let sign = "\(style) \(timer.running) \(timer.paused) \(timer.title) \(!busy ? "" : style == .timer ? timer.clock : style == .minutes ? "\(timer.minutes)" : style == .ring ? "\(Int(timer.part * 60))" : "")"
         guard sign != drawn else { return }
         drawn = sign
         let look = HStack(spacing: 5) {
@@ -41,7 +41,7 @@ final class Bar: NSObject {
         let image = picture.nsImage
         image?.isTemplate = true
         item.button?.image = image
-        item.button?.toolTip = timer.running ? "\(timer.title), \(timer.clock)" : "Goose"
+        item.button?.toolTip = timer.running || timer.resting ? "\(timer.title), \(timer.clock)" : "Goose"
     }
 
     @objc private func press() { isOpen ? close() : open() }
@@ -97,6 +97,14 @@ final class Panel: NSPanel {
         makeKeyAndOrderFront(nil)
     }
 
+    /// On the right at the top, where nothing is pressed. It never takes the keys from what is in front.
+    func showInCorner() {
+        ignoresMouseEvents = true
+        let size = contentView!.fittingSize, screen = (Eyes.screen() ?? NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+        setFrame(NSRect(x: screen.maxX - size.width - 14, y: screen.maxY - size.height - 14, width: size.width, height: size.height), display: true)
+        orderFrontRegardless()
+    }
+
     /// What Escape does, when that is more than putting it away.
     var onCancel: (() -> Void)?
     override func cancelOperation(_ sender: Any?) { if let onCancel { onCancel() } else { orderOut(nil) } }
@@ -107,22 +115,24 @@ struct PanelView: View {
     let close: () -> Void
 
     var body: some View {
-        let now = model.now, timer = now.timer, busy = timer.running || timer.paused
+        let now = model.now, timer = now.timer, busy = timer.busy
         VStack(alignment: .leading, spacing: 15) {
-            HStack {
-                Dots(text: timer.clock, height: 46)
-                Spacer()
-                if busy { RoundButton(glyph: .stop, name: "Stop", size: 36, ink: Ink.muted) { model.act { $0.desk.stopFocus() } } }
+            HStack(spacing: 6) {
+                // From a hundred minutes on there are three digits, and as many buttons next to them.
+                Dots(text: timer.clock, height: timer.running && timer.clock.count > 5 ? 38 : 46)
+                Spacer(minLength: 0)
+                if busy { RoundButton(glyph: .stop, name: "Stop", size: 36, ink: Ink.muted) { model.act { $0.face.stop() } } }
+                if timer.running { RoundButton(glyph: .skip, name: "Take a break", size: 36, ink: Ink.muted) { model.act { $0.desk.startRest() } } }
                 Controls(size: 50)
             }
-            Ruler(part: timer.part, on: busy).frame(height: 18)
+            Ruler(part: timer.part, on: busy, color: timer.resting ? Ink.mint : Ink.coral).frame(height: 18)
             VStack(alignment: .leading, spacing: 3) {
                 Text(timer.title).headline(23).lineLimit(2)
-                Text(timer.next.isEmpty ? timer.line : timer.next).muted().lineLimit(2)
+                Text(timer.next.isEmpty ? timer.line : timer.resting ? "\(timer.next)\n\(timer.line)" : timer.next).muted().lineLimit(2)
             }
             Rule()
             AddBox(hint: "Add a task") { text in model.act { $0.desk.addTask(title: text) } }
-            let rest = now.tasks.filter { $0.title != timer.title }.prefix(3)
+            let rest = now.tasks.filter { $0.title != timer.task }.prefix(3)
             if !rest.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(Array(rest), id: \.id) { task in
@@ -154,7 +164,7 @@ struct PanelView: View {
     }
 }
 
-/// Start, pause or go on.
+/// Start, pause or go on. During a break it starts focus again.
 struct Controls: View {
     @EnvironmentObject private var model: Model
     let size: CGFloat
@@ -162,7 +172,7 @@ struct Controls: View {
     var body: some View {
         let timer = model.now.timer
         if timer.running { RoundButton(glyph: .pause, name: "Pause", size: size, fill: Ink.coral, ink: Ink.page) { model.act { $0.desk.pauseFocus() } } }
-        else { RoundButton(glyph: .play, name: timer.paused ? "Go on" : "Start", size: size, fill: Ink.text, ink: Ink.page) { model.act { $0.face.go() } } }
+        else { RoundButton(glyph: .play, name: timer.paused ? "Go on" : timer.resting ? "Start focus" : "Start", size: size, fill: timer.resting ? Ink.mint : Ink.text, ink: Ink.page) { model.act { $0.face.go() } } }
     }
 }
 

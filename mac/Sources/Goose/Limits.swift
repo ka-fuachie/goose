@@ -401,7 +401,12 @@ struct MorningsPage: View {
                             Flow { Text("Keep \(draft.closes) closed until I do").plain(21, Ink.muted); chip("focus", "\(draft.focus) min"); Text("of anything").plain(21, Ink.muted) }
                             if chosen == "focus" { step("Each morning", "\(draft.focus) min") }
                         }
-                        Flow { Text("Allow").plain(21, Ink.muted); chip("passes", "\(draft.passes)"); Text(draft.passes == 1 ? "pass a week, of" : "passes a week, of").plain(21, Ink.muted); chip("length", "\(draft.length) min") }.padding(.top, 26)
+                        Text("Focus").headline(28).padding(.top, 36).padding(.bottom, 16)
+                        Flow { Text("Focus for").plain(21, Ink.muted); chip("timer", "\(draft.timer) min"); Text("then a break of").plain(21, Ink.muted); chip("rest", "\(draft.rest) min") }
+                        if chosen == "timer" { step("Until it rings", "\(draft.timer) min") }
+                        if chosen == "rest" { step("Each break", "\(draft.rest) min") }
+                        Text("Passes").headline(28).padding(.top, 36).padding(.bottom, 16)
+                        Flow { Text("Allow").plain(21, Ink.muted); chip("passes", "\(draft.passes)"); Text(draft.passes == 1 ? "pass a week, of" : "passes a week, of").plain(21, Ink.muted); chip("length", "\(draft.length) min") }
                         if chosen == "passes" { step("Each week", "\(draft.passes)") }
                         if chosen == "length" { step("Each pass", "\(draft.length) min") }
                         Text("A pass opens everything for a moment, for when you really need it.").muted(15).padding(.top, 14)

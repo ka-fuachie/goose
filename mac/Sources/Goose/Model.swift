@@ -26,6 +26,8 @@ final class Model: ObservableObject {
     var onOpen: (Place) -> Void = { _ in }
     /// Asks whether an app should count, over the window that is there.
     var onAsk: (String, CGRect?) -> Void = { _, _ in }
+    /// A break is over.
+    var onRing: () -> Void = {}
     /// The app there is a question about on the screen.
     var asked: () -> String? = { nil }
 
@@ -65,7 +67,7 @@ final class Model: ObservableObject {
     /// Whether somebody can see a screen of ours.
     var watched: () -> Bool = { false }
 
-    private func second() { if now.timer.running || watched() { changed() } }
+    private func second() { if now.timer.running || now.timer.resting && !now.timer.over || watched() { changed() } }
 
     func findApps() {
         DispatchQueue.global(qos: .userInitiated).async {
@@ -78,8 +80,10 @@ final class Model: ObservableObject {
     }
 
     func changed() {
+        let before = now.timer
         now = face.now()
         onChange()
+        if before.resting, !before.over, now.timer.over { onRing() }
     }
 
     /// Does something that can open or close what is on screen.
