@@ -52,6 +52,11 @@ class BlockShots {
     @Test fun gatePaused() = take("block-gate-paused", blocked.copy(reason = Reason.Gate(6 * MINUTE + 42 * SECOND), paused = true, focusTask = tasks[0], opensAt = null))
     @Test fun gateStarted() = take("block-gate-started", blocked.copy(reason = Reason.Gate(6 * MINUTE), tasks = emptyList(), opensAt = null))
 
+    // As dark as it gets, when nobody touches it.
+    @Test fun dark() = shot("block-dark") { BlockScreen(blocked, actions, { 1f }) }
+    @Test fun darkHalf() = shot("block-dark-half") { BlockScreen(blocked, actions, { 0.5f }) }
+    @Test fun gateDark() = shot("block-gate-dark") { BlockScreen(blocked.copy(reason = Reason.Gate(10 * MINUTE), opensAt = null), actions, { 1f }) }
+
     @Test fun warning() = shot("warning") { Box(Modifier.background(Color(0xFF574A68))) { WarningCard({}, {}) } }
 
     private val open = Question("Docs", "Should Docs count?", "It is in *Everything*, because you never left it out.", "", "In Everything, 15 min an hour", "Its time does not count", closed = false)

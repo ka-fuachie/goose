@@ -62,11 +62,12 @@ fun Modifier.card(corner: Dp = 20.dp): Modifier {
         .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.04f))), shape)
 }
 
-/** A little warm light at the top of the page. */
-fun Modifier.glow(): Modifier = background(Ink.Page).drawBehind {
+/** A little warm light at the top of the page. Black when it is [dark]. */
+fun Modifier.glow(dark: () -> Float = { 0f }): Modifier = background(Ink.Page).drawBehind {
     val radius = 340.dp.toPx()
     val middle = Offset(size.width / 2, -60.dp.toPx())
     scale(size.width * 1.2f / radius, 1f, middle) {
         drawCircle(Brush.radialGradient(listOf(Color(0xFF2B2621), Color(0x0011100E)), middle, radius), radius, middle)
     }
+    drawRect(Color.Black, alpha = dark())
 }

@@ -75,9 +75,9 @@ import dev.kwabena.focus.watch.hasSite
 // Page
 
 @Composable
-fun Page(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun Page(modifier: Modifier = Modifier, dark: () -> Float = { 0f }, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.fillMaxSize().glow().windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 14.dp),
+        modifier.fillMaxSize().glow(dark).windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 14.dp),
         content = content,
     )
 }
