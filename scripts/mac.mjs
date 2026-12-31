@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Plays a Mac that shares its limits, to check the phone with. With KIND=phone it plays a phone, to check a Mac with. It keeps its token in build/mac.json.
 //   mac.mjs join <server> <key or code>      code      use <app> <seconds>      focus start|stop
+//   rest start <seconds>|stop        rested                 how long the last break was meant to be, and "ended" when somebody ended it
 //   shut <group> <seconds>           closes <group>          for how many seconds the other one closed it, 0 when it did not
 //   apps                             pick <group> <app>       saw <app>      seconds the phone used it
 //   sorted <app>                     what the settings say about it: counts, out, essential or nothing
@@ -82,6 +83,20 @@ switch (what) {
       await sync({ kind: "session", id: session, at: now, body: { task: null, start, stop } }, { kind: "run", id: run, at: now, body: { session, start, stop } });
     }
     break;
+  case "rest": {
+    if (args[0] === "start") {
+      mac.rest = { id: randomUUID(), start: now, length: args[1] * 1000 };
+      writeFileSync(FILE, JSON.stringify(mac));
+    }
+    const { id, start, length } = mac.rest;
+    await sync({ kind: "rest", id, at: now, body: { start, stop: args[0] === "start" ? start + length : Math.min(now, start + length - 1), length } });
+    break;
+  }
+  case "rested": {
+    const last = (await sync()).filter((row) => row.kind === "rest").sort((a, b) => a.body.start - b.body.start).at(-1);
+    console.log(last ? `${last.body.length / 1000}${last.body.stop < last.body.start + last.body.length ? " ended" : ""}` : "none");
+    break;
+  }
   case "apps":
     for (const [app, name, colour] of process.env.KIND === "phone" ? [["com.example.bank", "Bank", [48, 130, 96]], ["com.example.rides", "Rides", [60, 64, 74]], ["com.example.food", "Food", [214, 104, 52]]] : [["com.apple.Chess", "Chess", [107, 74, 44]], ["com.apple.Terminal", "Terminal", [44, 44, 44]], ["com.google.Chrome", "Google Chrome", [60, 120, 90]], ["com.apple.dt.Xcode", "Xcode", [40, 90, 180]]]) {
       const icon = png(colour);

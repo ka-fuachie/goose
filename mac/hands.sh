@@ -17,7 +17,10 @@ ok() { echo "ok   $1"; }
 no() { echo "FAIL $1"; failed=$((failed + 1)); picture "fail-$failed-${1// /-}"; tail -5 "$LOG"; }
 picture() { screencapture -x "$OUT/$1.png"; }
 film() { allow_ | grep -v "^windows"; screencapture -x -v -V "$2" "$OUT/$1.mov" & FILM=$! FILMED=$1; sleep 1; }
-keep() { wait "$FILM"; avconvert -s "$OUT/$FILMED.mov" -o "$OUT/$FILMED.mp4" -p Preset1920x1080 >/dev/null 2>&1 && rm "$OUT/$FILMED.mov"; }
+# Recording can take half a minute to begin, and then the film ends that much later. What is checked does not wait for that.
+keep() { until_ 10 eval '! kill -0 "$FILM"' || kill -INT "$FILM"; wait "$FILM"; }
+# Makes the films smaller, at the end and three at a time, because that takes a few seconds for each.
+smaller() { ls "$OUT"/*.mov 2>/dev/null | sed 's/\.mov$//' | xargs -P 3 -I {} sh -c 'avconvert -s "{}.mov" -o "{}.mp4" -p Preset1920x1080 >/dev/null 2>&1 && rm "{}.mov"'; }
 # until_ <seconds> <command...>
 until_() { { set +x; } 2>/dev/null; local n=$(($1 * 5)); shift; for _ in $(seq $n); do "$@" >/dev/null 2>&1 && { set -x; return 0; }; sleep 0.2; done; set -x; return 1; }
 said() { tail -n +"${FROM:-1}" "$LOG" | grep -q "$1"; }
