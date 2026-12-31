@@ -68,6 +68,12 @@ class DeskTest {
         time += 2 * MINUTE
         assertEquals(6 * MINUTE, again.session!!.done(time))
         assertEquals(Reason.Focus, again.status(LOOPS, time)!!.closed)
+        again.startRest()
+        assertEquals(5 * MINUTE, desk().rest!!.left(time))
+        time += 9 * MINUTE
+        assertTrue(desk().rest!!.open)
+        desk().endRest()
+        assertNull(desk().rest)
     }
 
     @Test fun `limits work like on the phone`() {
@@ -172,6 +178,25 @@ class DeskTest {
         assertNull(a.session)
         assertEquals(a.history().sessions, b.history().sessions)
         assertEquals(time, a.tasks.single().doneAt)
+
+        // The same break on both, that either of them ends.
+        time += MINUTE
+        a.startFocus(null); time += MINUTE; a.sync(); b.sync()
+        b.startRest(); b.sync(); a.sync()
+        assertNull(a.session)
+        assertEquals(b.rest, a.rest)
+        assertEquals(5 * MINUTE, a.rest!!.left(time))
+        time += 6 * MINUTE
+        assertEquals(0L, a.rest!!.left(time))
+        a.endRest(); a.sync(); b.sync()
+        assertNull(b.rest)
+        assertEquals(a.history(), b.history())
+        b.startRest(); b.sync(); a.sync(); time += MINUTE
+        a.startFocus(null); a.sync(); b.sync()
+        assertNull(b.rest)
+        assertTrue(b.session!!.running)
+        a.stopFocus(); a.sync(); b.sync()
+        assertNull(b.rest)
 
         // Both change the settings before either hears of it.
         a.change(a.wanted.change(Config.SOCIAL) { it.copy(apps = it.apps + "mac:chess") })

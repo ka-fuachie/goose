@@ -74,11 +74,21 @@ data class Config(
     val dayStartHour: Int,
     /** Apps that may stay in a group with everything in it. They were asked about, so they are not asked about again. */
     val sorted: Set<String> = emptySet(),
-    /** Null until somebody set it, which is the same as off. An app from before it leaves it out too, see [keepNight]. */
+    /** Null until somebody set it, which is the same as off. An app from before it leaves it out too, see [keepNew]. */
     val night: Night? = null,
+    /** How long a break after focus is. Null until somebody set it, and the same about an app from before it. */
+    val rest: Long? = null,
 ) {
     /** What there is to set in the evening. It starts out with the groups that wait in the morning. */
     val evening: Night get() = night ?: Night(false, gate.closes, 22 * HOUR + 30 * MINUTE)
+
+    val restLength: Long get() = rest ?: REST
+
+    /** [rest] set to this, which is not a change when it was that long already. */
+    fun rests(length: Long) = if (length == restLength) this else copy(rest = length)
+
+    /** Whether [other] closes and opens exactly the same. How long focus and a break take is up to whoever starts them. */
+    fun closesLike(other: Config) = copy(focusLength = other.focusLength, rest = other.rest) == other
 
     /** Without anything that closes [group] at a time of day or during focus. */
     fun unclosed(group: String) = copy(gate = gate.copy(closes = gate.closes - group), night = night?.let { it.copy(closes = it.closes - group) }, focusCloses = focusCloses - group)
@@ -170,6 +180,7 @@ data class Config(
         const val ESSENTIALS = "essentials"
         const val VISIT = "social-visit"
         const val DAY = "social-day"
+        const val REST = 5 * MINUTE
 
         fun first(apps: Set<String> = emptySet()) = Config(
             groups = listOf(Group(SOCIAL, "Social", apps)),

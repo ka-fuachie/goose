@@ -8,6 +8,7 @@ import dev.kwabena.focus.rules.Group
 import dev.kwabena.focus.rules.HOUR
 import dev.kwabena.focus.rules.History
 import dev.kwabena.focus.rules.Pass
+import dev.kwabena.focus.rules.Rest
 import dev.kwabena.focus.rules.Rules
 import dev.kwabena.focus.rules.Session
 import dev.kwabena.focus.rules.Shut
@@ -20,7 +21,7 @@ import dev.kwabena.focus.rules.Zone
 import dev.kwabena.focus.rules.answer
 import dev.kwabena.focus.rules.at
 import dev.kwabena.focus.rules.change
-import dev.kwabena.focus.rules.keepNight
+import dev.kwabena.focus.rules.keepNew
 import dev.kwabena.focus.rules.keepShut
 import dev.kwabena.focus.rules.known
 import dev.kwabena.focus.rules.rebase
@@ -166,7 +167,7 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
         val from = now() - LOOK_BACK
         fun all(kind: String) = rows.getValue(kind).values.map { it.body!! }
         // Older ones stay on disk only.
-        for (kind in listOf("used", "stop", "pass", "shut")) rows.getValue(kind).entries.removeAll { it.value.at < from }
+        for (kind in listOf("used", "stop", "pass", "shut", "rest")) rows.getValue(kind).entries.removeAll { it.value.at < from }
         val runs = all("run").groupBy({ it.text("session") }, { Session.Run(it.time("start"), it.timeOrNull("stop")) })
         History(
             uses = all("used").map { Use(it.text("app"), Span(it.time("start"), it.time("stop"))) }.sortedBy { it.span.start },
@@ -176,8 +177,11 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
             }.filter { it.end == null || it.end!! > from }.sortedBy { it.start },
             passes = all("pass").map { Pass(it.time("start"), it.time("stop")) }.sortedBy { it.start },
             shuts = all("shut").map { Shut(it.text("group"), it.time("start"), it.time("stop")) }.sortedBy { it.start },
+            rests = all("rest").map { rest(it) }.sortedBy { it.start },
         ).also { history = it }
     }
+
+    private fun rest(body: Body) = (body.time("start") to body.time("stop")).let { (start, stop) -> Rest(start, stop, body.timeOrNull("length") ?: (stop - start)) }
 
     fun stops(): List<Stop> = rows.getValue("stop").values.map { Stop(it.body!!.text("app"), it.body.time("start")) }.sortedBy { it.time }
 
@@ -221,6 +225,7 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
 
     fun startFocus(task: String?) {
         stopFocus()
+        endRest()
         val now = now()
         for ((id, row) in rows.getValue("pass").filter { it.value.body!!.time("stop") > now }) put("pass", id, row.body!! + ("stop" to maxOf(now, row.body.time("start"))))
         val id = computer.newId()
@@ -243,6 +248,21 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
         pauseFocus()
         val session = session ?: return
         put("session", session.id, rows.getValue("session").getValue(session.id).body!! + ("stop" to maxOf(now(), session.start)))
+    }
+
+    /** The break there is, also when its time is over. */
+    val rest: Rest? get() = rules.rest(config, history(), now())
+
+    /** Ends focus, which counts in full, and starts a break. */
+    fun startRest() {
+        stopFocus()
+        endRest()
+        val now = now()
+        put("rest", computer.newId(), config.restLength.let { mapOf("start" to now, "stop" to now + it, "length" to it) })
+    }
+
+    fun endRest() {
+        for ((id, row) in rows.getValue("rest").filter { rest(it.value.body!!).open }) put("rest", id, row.body!! + ("stop" to rest(row.body).ended(now()).end))
     }
 
     val passesLeft: Int get() = rules.passesLeft(config, history(), now())
@@ -363,7 +383,7 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
 
     private fun settle() {
         val theirs = arrived ?: return
-        val given = theirs.list.keepNight(configs).keepShut(configs, history().shut(now()))
+        val given = theirs.list.keepNew(configs).keepShut(configs, history().shut(now()))
         val now = now()
         val mine = configs.recent(now)
         val before = agreed
@@ -516,7 +536,7 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
         val waits = "$kind $id" in unsent
         val kept = if (!waits || here?.body == null || body == null) body else when (kind) {
             "used" -> body + mapOf("start" to minOf(body.time("start"), here.body.time("start")), "stop" to maxOf(body.time("stop"), here.body.time("stop")))
-            "session", "run", "pass" -> body + ("stop" to listOfNotNull(body.timeOrNull("stop"), here.body.timeOrNull("stop")).minOrNull())
+            "session", "run", "pass", "rest" -> body + ("stop" to listOfNotNull(body.timeOrNull("stop"), here.body.timeOrNull("stop")).minOrNull())
             "task" -> if (here.at >= at) here.body else body
             else -> here.body
         }
@@ -547,7 +567,7 @@ class Desk(private val disk: Disk, private val computer: Computer) : Keeper {
     val edits: List<Body> get() = rows.getValue("edit").values.map { it.body!! }.sortedBy { it.time("start") }
 
     companion object {
-        private val KINDS = listOf("used", "session", "run", "pass", "shut", "stop", "edit", "task", "app")
+        private val KINDS = listOf("used", "session", "run", "pass", "rest", "shut", "stop", "edit", "task", "app")
         private val DECIDING = setOf("session", "run", "pass", "shut")
         private const val LOOK_BACK = 8 * 24 * HOUR
         private const val PAGE = 400

@@ -43,6 +43,7 @@ private fun Config.json(): JSONObject = JSONObject()
     .put("dayStartHour", dayStartHour)
     .apply { if (sorted.isNotEmpty()) put("sorted", JSONArray(sorted.sorted())) }
     .apply { night?.let { put("night", JSONObject().put("on", it.on).put("closes", JSONArray(it.closes.sorted())).put("from", it.from)) } }
+    .apply { rest?.let { put("rest", it) } }
 
 /** The settings now and later, the way devices send them to each other. */
 fun List<Dated>.toBody(): JSONObject = JSONObject().put("list", JSONArray(map { JSONObject().put("from", it.from).put("config", it.config.json()) }))
@@ -81,6 +82,7 @@ fun configFromJson(text: String): Config = JSONObject(text).run {
         dayStartHour = getInt("dayStartHour"),
         sorted = optJSONArray("sorted")?.strings().orEmpty(),
         night = optJSONObject("night")?.run { Night(getBoolean("on"), getJSONArray("closes").strings(), getLong("from")) },
+        rest = if (has("rest")) getLong("rest") else null,
     )
 }
 

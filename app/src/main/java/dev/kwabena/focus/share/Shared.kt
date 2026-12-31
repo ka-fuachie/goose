@@ -10,6 +10,7 @@ private val COLUMNS = mapOf(
     "session" to listOf("task", "start", "stop"),
     "run" to listOf("session", "start", "stop"),
     "pass" to listOf("start", "stop"),
+    "rest" to listOf("start", "stop", "length"),
     "shut" to listOf("group", "start", "stop"),
     "stop" to listOf("app", "start"),
     "edit" to listOf("start", "before", "after", "waits", "closed", "closed_at"),
@@ -92,7 +93,7 @@ private fun meet(row: Came, here: JSONObject?, waiting: Long): JSONObject? {
     return when (row.kind) {
         "used" -> if (here == null || body == null) body ?: here else JSONObject(body.toString())
             .put("start", minOf(body.getLong("start"), here.getLong("start"))).put("stop", maxOf(body.getLong("stop"), here.getLong("stop")))
-        "session", "run", "pass" -> if (here == null || body == null) body ?: here else JSONObject(body.toString())
+        "session", "run", "pass", "rest" -> if (here == null || body == null) body ?: here else JSONObject(body.toString())
             .put("stop", listOf(body, here).filter { !it.isNull("stop") }.minOfOrNull { it.getLong("stop") } ?: JSONObject.NULL)
         "task" -> if (waiting >= row.at) here else body
         else -> here ?: body

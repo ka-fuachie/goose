@@ -58,10 +58,35 @@ class StoreTest {
         assertEquals(6 * MINUTE, reopened().history.session!!.done(core.clock.now()))
     }
 
+    @Test fun `a break is there after a restart, until it is ended`() {
+        val core = testCore(time, name = "test.db")
+        fun rest() = core.rules.rest(core.config, core.data.history, core.clock.now())
+        core.change(core.config.rests(7 * MINUTE))
+        core.store.startFocus(null, core.clock.now())
+        time.pass(25 * MINUTE)
+        core.startRest()
+        assertNull(core.data.history.session)
+        assertEquals(7 * MINUTE, rest()!!.left(core.clock.now()))
+        assertNull(core.status(LOOPS)!!.closed)
+        assertEquals(core.data, reopened())
+        // Its time is over, and it waits.
+        time.pass(9 * MINUTE)
+        assertEquals(0L, rest()!!.left(core.clock.now()))
+        core.store.endRest(core.clock.now())
+        assertNull(rest())
+        assertEquals(core.data, reopened())
+        // Starting focus ends one in the middle.
+        core.startRest()
+        time.pass(2 * MINUTE)
+        core.store.startFocus(null, core.clock.now())
+        assertEquals(2 * MINUTE, core.data.history.rests.last().run { end - start })
+        assertEquals(core.data, reopened())
+    }
+
     @Test fun `the Mac reads and writes the same settings`() {
         val social = testConfig().groups[0]
         val config = testConfig(gate = true).limited(social, 5 * MINUTE to 5 * MINUTE, 15 * MINUTE to 60 * MINUTE, 45 * MINUTE).let {
-            it.copy(groups = it.groups + Group("rest", "\"The\" rest", setOf(MAPS), setOf(Config.SOCIAL), Group.Kind.Everything), sorted = setOf(LOOPS, "mac:chess"), night = Night(true, setOf(Config.SOCIAL, "rest"), 24 * HOUR + 15 * MINUTE))
+            it.copy(groups = it.groups + Group("rest", "\"The\" rest", setOf(MAPS), setOf(Config.SOCIAL), Group.Kind.Everything), sorted = setOf(LOOPS, "mac:chess"), night = Night(true, setOf(Config.SOCIAL, "rest"), 24 * HOUR + 15 * MINUTE), rest = 7 * MINUTE)
         }
         assertEquals(config, configFrom(Json.body(config.toJson())))
         assertEquals(config, configFromJson(Json.write(config.toBody())))

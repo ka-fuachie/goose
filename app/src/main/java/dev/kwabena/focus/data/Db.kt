@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /** Every row has a random id and the device it came from, so two devices can later join their histories. */
-class Db(context: Context, name: String?) : SQLiteOpenHelper(context, name, null, 5) {
+class Db(context: Context, name: String?) : SQLiteOpenHelper(context, name, null, 6) {
     override fun onConfigure(db: SQLiteDatabase) {
         db.enableWriteAheadLogging()
     }
@@ -18,6 +18,7 @@ class Db(context: Context, name: String?) : SQLiteOpenHelper(context, name, null
         if (from < 3) db.execSQL(EDIT)
         if (from < 4) SHARED.forEach(db::execSQL)
         if (from < 5) db.execSQL(SHUT)
+        if (from < 6) db.execSQL(REST)
     }
 
     private companion object {
@@ -30,6 +31,9 @@ class Db(context: Context, name: String?) : SQLiteOpenHelper(context, name, null
 
         /** Each time somebody closed a group for a while. The name of the column means something in SQL, so it always has quotes. */
         const val SHUT = "CREATE TABLE shut (id TEXT PRIMARY KEY, device TEXT NOT NULL, \"group\" TEXT NOT NULL, start INTEGER NOT NULL, stop INTEGER NOT NULL)"
+
+        /** Each break after focus: when it is meant to end, or did, and how long it was meant to be. */
+        const val REST = "CREATE TABLE rest (id TEXT PRIMARY KEY, device TEXT NOT NULL, start INTEGER NOT NULL, stop INTEGER NOT NULL, length INTEGER)"
 
         val SHARED = listOf(
             // What other devices do not know yet. A row that changes again gets another number.
@@ -51,6 +55,7 @@ class Db(context: Context, name: String?) : SQLiteOpenHelper(context, name, null
             STOP,
             EDIT,
             SHUT,
+            REST,
         ) + SHARED
     }
 }

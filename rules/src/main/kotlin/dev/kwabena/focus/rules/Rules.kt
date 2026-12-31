@@ -149,6 +149,14 @@ class Rules(private val zone: Zone, private val settings: List<Dated> = emptyLis
         return maxOf(0, config.gate.focus - done)
     }
 
+    /**
+     * The break there is, on whatever device it was started. It stays when its time is over, until somebody starts focus or ends it,
+     * or the next day starts.
+     */
+    fun rest(config: Config, history: History, now: Long): Rest? = history.rests.lastOrNull()?.takeIf { rest ->
+        rest.open && history.session == null && history.sessions.none { it.start > rest.start } && (rest.end > now || rest.start >= days(config).start(now))
+    }
+
     /** Whether something is closed for the evening, so that focus does not open it. */
     fun winding(config: Config, history: History, now: Long): Boolean =
         config.night?.closes.orEmpty().any { group(it, config, history, now).closed is Reason.Night }

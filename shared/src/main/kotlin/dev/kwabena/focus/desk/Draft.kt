@@ -22,6 +22,7 @@ fun step(value: Long, up: Boolean): Long = when {
 /** When a change starts, with what matters between stars. Null when nothing changes. */
 fun whenItStarts(now: Config, draft: Config, today: Config): String? = when {
     draft == now -> null
+    draft.closesLike(now) -> "This starts *now*."
     today == draft -> if (strictest(now, draft) == draft) "This is stricter, so it starts *now*." else "This starts *now*."
     today == now -> "This is looser, so it starts at *04:00*."
     else -> "The stricter part starts *now*, the looser part at *04:00*."
@@ -225,6 +226,9 @@ class Mornings(private val desk: Desk) {
     val length: Long get() = config.passes.length / MINUTE
     /** The groups that wait for it. */
     val closes: String get() = config.groups.filter { it.id in config.gate.closes }.map { it.name }.together().ifEmpty { "nothing" }
+    /** What the focus timer counts down from, and how long a break after it is. */
+    val timer: Long get() = config.focusLength / MINUTE
+    val rest: Long get() = config.restLength / MINUTE
     /** The evening. */
     var winds: Boolean
         get() = config.evening.on
@@ -245,6 +249,8 @@ class Mornings(private val desk: Desk) {
         if (part == "from") return night { it.copy(from = (it.from + if (up) Night.STEP else -Night.STEP).coerceIn(Night.TIMES)) }
         config = when (part) {
             "focus" -> config.copy(gate = config.gate.copy(focus = step(focus, up).coerceIn(1, 120) * MINUTE))
+            "timer" -> config.copy(focusLength = step(timer, up).coerceIn(1, 120) * MINUTE)
+            "rest" -> desk.wanted.rests(step(rest, up).coerceIn(1, 60) * MINUTE).let { config.copy(rest = it.rest) }
             "passes" -> config.copy(passes = config.passes.copy(perWeek = (passes + if (up) 1 else -1).coerceIn(0, 14)))
             else -> config.copy(passes = config.passes.copy(length = step(length, up).coerceIn(1, 60) * MINUTE))
         }
