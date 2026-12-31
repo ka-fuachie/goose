@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks the installed debug build on a connected phone or emulator, with limits of seconds in place of minutes.
-# Name parts to run only those: visits focus groups night close rest sort sites window split restart screens update share
+# Name parts to run only those: visits dim focus groups night close rest sort sites window split restart screens update share
 # "none" runs only the steps in $STEPS, which are written with what is here and in hands.sh, and run at the end.
 # It changes the app's settings and clears its data, so do not run it on a phone you use.
 set -u
@@ -92,6 +92,36 @@ fi
 home; until_ 'state | grep -q "closed=null"' 45
 open_ $ONE; sleep 2
 check "it opens again after the break" 'in_app $ONE'
+fi
+
+if part dim; then
+echo "the block screen left alone"
+fresh --ei visit 5 --ei away 300
+# The emulator has no animations otherwise, and this is one.
+sh_ settings put global animator_duration_scale 1
+# Whether the window in front asks for less light.
+low() { sh_ dumpsys power | grep "mScreenBrightnessOverrideFromWindowManager" | grep -q "=0.0"; }
+open_ $ONE; until_ blocked 20; sleep 2; shot dim-before
+check "it stays as it is at first" 'blocked && ! low'
+sleep 6; shot dim
+check "it goes dark when nobody touches it" 'blocked && low'
+NEVER=$(place "Never mind")
+check "a screen reader still finds the buttons" '[ -n "$NEVER" ]'
+sh_ input tap $NEVER; sleep 0.7
+check "a tap brings it back and presses nothing" 'blocked && ! low'; shot dim-back
+sh_ input tap $NEVER; sleep 1.5
+check "the next tap presses" '! blocked'
+open_ $ONE; until_ blocked 8; sleep 7
+check "it goes dark again the next time" low
+home; sleep 1.5; shot dim-home
+check "the home screen is not dark" '! blocked && ! low'
+sh_ settings put global animator_duration_scale 0
+open_ $ONE; until_ blocked 8; sleep 4; shot dim-still
+check "without animations it goes dark too" low
+fresh --ei visit 300 --ez gate true
+open_ $ONE; until_ blocked 8; sleep 4; shot dim-gate
+check "and in the morning, without a timer" 'low && state | grep -q Gate'
+home
 fi
 
 if part focus; then

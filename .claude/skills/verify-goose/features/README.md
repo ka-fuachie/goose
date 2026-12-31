@@ -4,7 +4,7 @@ Each page has the same four parts: what belongs to it, how somebody gets there, 
 
 | Page | Phone | Mac | When this changes |
 | --- | --- | --- | --- |
-| [Closing an app](closing-an-app.md) | `visits window split restart focus` | `limits slow clock` | `rules`, `Watcher`, `WatchService`, `Watch.swift`, the block screen, the notice |
+| [Closing an app](closing-an-app.md) | `visits dim window split restart focus` | `limits slow clock` | `rules`, `Watcher`, `WatchService`, `Watch.swift`, the block screen, the notice |
 | [Closing a website](closing-a-website.md) | `sites`, `demo-site` | `sites slow` | `Browsers`, `Sites.kt`, the block page |
 | [Groups and the app picker](groups-and-picker.md) | `groups rest`, `demo-group demo-rest` | `picker` | `Config`, `Changes`, `Draft`, `Picking`, the Limits screens |
 | [Closing in the evening](evenings.md) | `night` | `night` | `Night`, the page Mornings, the block screen |

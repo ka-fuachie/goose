@@ -30,35 +30,38 @@ class BlockActions(
     val open: () -> Unit,
 )
 
+/** When it is [dark], from 0 to 1, only the timer is left. The headline is, when there is no timer. */
 @Composable
-fun BlockScreen(state: Blocked, actions: BlockActions) = Page {
+fun BlockScreen(state: Blocked, actions: BlockActions, dark: () -> Float = { 0f }) = Page(dark = dark) {
     val reason = state.reason
-    if (reason is Reason.Gate) Gate(state, reason, actions) else Closed(state, actions)
+    if (reason is Reason.Gate) Gate(state, reason, actions, dark) else Closed(state, actions, dark)
 }
 
 @Composable
-private fun ColumnScope.Closed(state: Blocked, actions: BlockActions) {
+private fun ColumnScope.Closed(state: Blocked, actions: BlockActions, dark: () -> Float) {
     val name = LocalApps.current.name(state.app)
     val reason = state.reason
     Column(Modifier.weight(1f), Arrangement.Center) {
-        AppIcon(state.app, 76.dp, closed = reason != null, marks = true)
+        AppIcon(state.app, 76.dp, Modifier.gone(dark), closed = reason != null, marks = true)
         Spacer(Modifier.height(26.dp))
-        val (quiet, loud) = state.headline(name)
-        Headline(quiet, loud, 46.sp)
         val focused = state.focused
         val running = when {
             reason is Reason.Night -> null
             focused != null -> if (focused < state.focusLength) countdown(state.focusLength - focused) else countUp(focused)
             else -> reason?.counting(state.now)?.let(::countdown)
         }
-        if (running != null) Dots(running, 64.dp, Modifier.padding(top = 34.dp))
-        Note(state.explain(), Modifier.padding(top = 34.dp))
+        val (quiet, loud) = state.headline(name)
+        Headline(quiet, loud, 46.sp, if (running != null) Modifier.gone(dark) else Modifier.faint(dark))
+        if (running != null) Dots(running, 64.dp, Modifier.padding(top = 34.dp).faint(dark))
+        Note(state.explain(), Modifier.padding(top = 34.dp).gone(dark))
     }
 
     val task = state.tasks.firstOrNull()
-    if (state.forTomorrow) Tomorrow(task)
-    else if (!Going(state, actions)) NextUp("Meanwhile", task?.title ?: ANYTHING, task?.next.orEmpty(), { actions.start(task) })
-    Links(state, actions)
+    Column(Modifier.gone(dark)) {
+        if (state.forTomorrow) Tomorrow(task)
+        else if (!Going(state, actions)) NextUp("Meanwhile", task?.title ?: ANYTHING, task?.next.orEmpty(), { actions.start(task) })
+        Links(state, actions)
+    }
 }
 
 /** What comes first in the morning. There is nothing to press, because nobody has to start it now. */
@@ -86,21 +89,23 @@ private fun Going(state: Blocked, actions: BlockActions): Boolean {
 }
 
 @Composable
-private fun ColumnScope.Gate(state: Blocked, reason: Reason.Gate, actions: BlockActions) {
+private fun ColumnScope.Gate(state: Blocked, reason: Reason.Gate, actions: BlockActions, dark: () -> Float) {
     val started = reason.left < state.gateFocus
-    Muted("Good morning")
+    Muted("Good morning", Modifier.gone(dark))
     Column(Modifier.weight(1f), Arrangement.Center) {
-        AppStack(state.apps, 50.dp, closed = true)
+        AppStack(state.apps, 50.dp, Modifier.gone(dark), closed = true)
         val left = minutes(minutesUp(reason.left))
-        Headline(if (state.apps.size > 1) "These open after" else "${LocalApps.current.name(state.app)} opens after", if (started) "$left more" else left, 46.sp, Modifier.padding(top = 26.dp))
-        Note(state.explain(), Modifier.padding(top = 16.dp))
+        Headline(if (state.apps.size > 1) "These open after" else "${LocalApps.current.name(state.app)} opens after", if (started) "$left more" else left, 46.sp, Modifier.padding(top = 26.dp).faint(dark))
+        Note(state.explain(), Modifier.padding(top = 16.dp).gone(dark))
         Spacer(Modifier.height(30.dp))
-        if (!Going(state, actions)) {
-            state.tasks.take(3).forEach { TaskStart(it.title, it.next, it.minutes) { actions.start(it) } }
-            if (state.tasks.isEmpty()) TaskStart(ANYTHING, "You can name it later", 10) { actions.start(null) }
+        Column(Modifier.gone(dark)) {
+            if (!Going(state, actions)) {
+                state.tasks.take(3).forEach { TaskStart(it.title, it.next, it.minutes) { actions.start(it) } }
+                if (state.tasks.isEmpty()) TaskStart(ANYTHING, "You can name it later", 10) { actions.start(null) }
+            }
         }
     }
-    Links(state, actions)
+    Links(state, actions, Modifier.gone(dark))
 }
 
 @Composable
@@ -122,8 +127,8 @@ private fun TaskStart(title: String, next: String, minutes: Int, onStart: () -> 
 fun Rule(modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().height(1.dp).background(Ink.Line))
 
 @Composable
-private fun Links(state: Blocked, actions: BlockActions) {
-    Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.SpaceBetween) {
+private fun Links(state: Blocked, actions: BlockActions, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.SpaceBetween) {
         TextButton("Never mind", actions.leave)
         when {
             state.reason == null -> TextButton("Open ${LocalApps.current.name(state.app)}", actions.open, color = Ink.Muted)
