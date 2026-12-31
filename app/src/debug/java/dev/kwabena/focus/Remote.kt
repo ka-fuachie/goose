@@ -44,6 +44,7 @@ class Remote : BroadcastReceiver() {
                     ),
                     gate = first.gate.copy(on = intent.getBooleanExtra("gate", false), focus = seconds("focus", 600)),
                     focusLength = seconds("focus", 600),
+                    rest = seconds("rest", 300),
                     // So many seconds from now, whatever the time is.
                     night = if (!intent.hasExtra("night")) null else core.rules.days(first).run { Night(true, first.gate.closes, now + seconds("night", 0) - timeOf(dayOf(now), 0)) },
                 )
@@ -71,7 +72,7 @@ class Remote : BroadcastReceiver() {
                 repeat(4) { core.store.stopped(apps[0], now) }
             }
             "news" -> context.updates.run { place = intent.getStringExtra("at").orEmpty(); look(again = true) }
-            "stop" -> core.store.stopFocus(now)
+            "stop" -> { core.store.stopFocus(now); core.store.endRest(now) }
             "pass" -> core.usePass()
             // For less time than there is a button for.
             "shut" -> core.store.shut(listOf(intent.getStringExtra("group") ?: Config.SOCIAL), now + intent.getIntExtra("seconds", 20) * SECOND, now)
@@ -81,6 +82,6 @@ class Remote : BroadcastReceiver() {
         }
         val app = intent.getStringExtra("app").orEmpty()
         val used = core.data.history.uses.groupBy { it.app }.mapValues { (_, uses) -> uses.sumOf { it.span.length } / SECOND }
-        resultData = "on=${WatchService.isOn(context)} closed=${core.status(app)?.closed} left=${core.status(app)?.left?.div(SECOND)} open=${core.config.opener(app)?.id} asks=${core.unsorted(app)} link=${if (core.data.home == null) null else context.link.status.value} focus=${core.data.history.session?.running} used=$used stops=${core.data.stops.size}"
+        resultData = "on=${WatchService.isOn(context)} closed=${core.status(app)?.closed} left=${core.status(app)?.left?.div(SECOND)} open=${core.config.opener(app)?.id} asks=${core.unsorted(app)} link=${if (core.data.home == null) null else context.link.status.value} focus=${core.data.history.session?.running} rest=${core.rules.rest(core.config, core.data.history, now)?.left(now)?.div(SECOND)} used=$used stops=${core.data.stops.size}"
     }
 }

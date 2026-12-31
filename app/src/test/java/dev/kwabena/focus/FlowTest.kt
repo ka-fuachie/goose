@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -119,6 +120,33 @@ class FlowTest {
         assertEquals("Problem 167", core.data.tasks.single().next)
     }
 
+    @Test fun `a break from focus, and back`() {
+        settled()
+        core.store.reset(core.config.copy(gate = core.config.gate.copy(on = false)))
+        add("LeetCode")
+        press("Start LeetCode")
+        press("Take a break")
+        see("Take a break")
+        see("Next is LeetCode")
+        see("Social is open")
+        assertNull(core.data.history.session)
+        press("Start focus")
+        see("LeetCode")
+        assertTrue(core.data.history.session!!.running)
+        press("Take a break")
+        press("Stop")
+        // Back on Today, with nothing left of it.
+        press("Limits")
+        rule.onNodeWithText("Focus timer").performScrollTo().performClick()
+        rule.onNodeWithText("then a break of").performScrollTo()
+        // The passes are five minutes too.
+        rule.onAllNodesWithText("5 min")[0].performClick()
+        press("More")
+        rule.onNodeWithText("This starts now.").performScrollTo().assertIsDisplayed()
+        tap("Save")
+        assertEquals(6 * MINUTE, core.config.restLength)
+    }
+
     @Test fun `finishing a task moves on to the next`() {
         add("Kitchen")
         tap("Edit")
@@ -160,8 +188,9 @@ class FlowTest {
         press("More")
         see("This is looser, so it starts at 04:00.")
         tap("Save")
-        see("Your looser change starts at 04:00.")
-        see("5 min on, 5 off, 45 a day. Changes at 04:00")
+        // The list is longer than this screen since the focus timer is in it.
+        rule.onNodeWithText("Your looser change starts at 04:00.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("5 min on, 5 off, 45 a day. Changes at 04:00").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun `a stricter limit starts at once`() {
@@ -182,7 +211,7 @@ class FlowTest {
         press("Morning gate, on")
         see("Social opens as soon as the day does.")
         tap("Save")
-        see("Your looser change starts at 04:00.")
+        rule.onNodeWithText("Your looser change starts at 04:00.").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun `groups can close in the evening`() {

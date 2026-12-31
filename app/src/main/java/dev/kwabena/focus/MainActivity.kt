@@ -57,6 +57,7 @@ import dev.kwabena.focus.ui.DevicesActions
 import dev.kwabena.focus.ui.DevicesScreen
 import dev.kwabena.focus.ui.DevicesState
 import dev.kwabena.focus.ui.EVERYTHING
+import dev.kwabena.focus.ui.BreakScreen
 import dev.kwabena.focus.ui.FocusScreen
 import dev.kwabena.focus.ui.Focusing
 import dev.kwabena.focus.ui.GroupEditor
@@ -98,6 +99,7 @@ import dev.kwabena.focus.ui.fullDate
 import dev.kwabena.focus.ui.minutes
 import dev.kwabena.focus.ui.minutesUp
 import dev.kwabena.focus.ui.rememberNow
+import dev.kwabena.focus.ui.resting
 import dev.kwabena.focus.ui.same
 import dev.kwabena.focus.ui.show
 import dev.kwabena.focus.ui.shown
@@ -246,13 +248,18 @@ class MainActivity : ComponentActivity() {
         if (session != null) {
             val task = data.tasks.firstOrNull { it.id == session.task }
             if (session.running) {
-                FocusScreen(focusing(session, task?.title, task?.next, config, now), { stop(session) }, { core.store.pauseFocus(core.clock.now()) })
+                FocusScreen(focusing(session, task?.title, task?.next, config, now), { stop(session) }, { core.store.pauseFocus(core.clock.now()) }, core::startRest)
             } else {
                 PausedScreen(
                     task?.title ?: ANYTHING, task?.next.orEmpty(), clockTime(session.runs.last().end ?: now, core.clock.zone), LocalApps.current.essentials(),
                     onBack = { core.store.resumeFocus(core.clock.now()) }, onStop = { stop(session) },
                 )
             }
+            return
+        }
+        val rest = resting(core.rules, config, data.history, data.tasks, core.clock.zone.zone(), now, LocalApps.current::alike)
+        if (rest != null) {
+            BreakScreen(rest, { core.store.endRest(core.clock.now()); place = Place.Today }, { start(rest.task?.id) })
             return
         }
         if (ended != null) {

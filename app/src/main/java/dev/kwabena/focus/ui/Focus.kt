@@ -37,7 +37,7 @@ data class Focusing(
 
 /** Counts down the first stretch, then counts up for as long as you like. */
 @Composable
-fun FocusScreen(state: Focusing, onStop: () -> Unit, onPause: () -> Unit) = Page {
+fun FocusScreen(state: Focusing, onStop: () -> Unit, onPause: () -> Unit, onBreak: () -> Unit) = Page {
     val past = state.done >= state.length
     val length = state.length / MINUTE
     Headline(state.task, 28.sp, line = 1.15f)
@@ -58,14 +58,38 @@ fun FocusScreen(state: Focusing, onStop: () -> Unit, onPause: () -> Unit) = Page
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(26.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
         RoundButton(Glyph.Stop, "Stop", 54.dp, onStop)
         RoundButton(Glyph.Pause, "Pause, something came up", 82.dp, onPause, fill = Ink.Coral, ink = Ink.Page)
-        // Keeps Pause in the middle, where skip will go once there are breaks.
-        Spacer(Modifier.size(54.dp))
+        RoundButton(Glyph.Skip, "Take a break", 54.dp, onBreak)
     }
     Row(Modifier.fillMaxWidth().padding(top = 38.dp, bottom = 24.dp).heightIn(min = 24.dp), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
         if (state.closed.isNotEmpty()) {
             AppStack(state.closed, 24.dp, Modifier.alpha(0.55f))
             Muted("closed until you stop")
         }
+    }
+}
+
+/** Counts down like focus does, and then stays until somebody starts focus or stops. */
+@Composable
+fun BreakScreen(state: Resting, onStop: () -> Unit, onStart: () -> Unit) = Page {
+    Headline(state.title, 28.sp, line = 1.15f)
+    Muted(state.next, Modifier.padding(top = 6.dp), 16.sp)
+    Column(Modifier.weight(1f), Arrangement.spacedBy(22.dp, Alignment.CenterVertically)) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) { Dots(state.clock, maxWidth * DotFont.ROWS / DotFont.width(state.clock)) }
+        Ruler(state.part, color = Ink.Mint)
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+            Muted(state.lasts)
+            Muted(state.ends)
+        }
+    }
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(26.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+        RoundButton(Glyph.Stop, "Stop", 54.dp, onStop)
+        RoundButton(Glyph.Play, "Start focus", 82.dp, onStart, fill = Ink.Mint, ink = Ink.Page)
+        // Keeps the button in the middle, where Pause is during focus.
+        Spacer(Modifier.size(54.dp))
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 38.dp, bottom = 24.dp).heightIn(min = 24.dp), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+        if (state.apps.isNotEmpty()) AppStack(state.apps, 24.dp)
+        Muted(state.opens)
     }
 }
 
