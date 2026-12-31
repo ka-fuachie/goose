@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.kwabena.focus.desk.whenItStarts
 import dev.kwabena.focus.rules.Back
 import dev.kwabena.focus.rules.Config
 import dev.kwabena.focus.rules.Group.Kind
@@ -118,6 +119,7 @@ fun LimitsScreen(state: LimitsState, actions: LimitsActions) = Page {
             "Wind-down", if (!night.on) "Off" else if (ending.isEmpty()) "No group closes for it" else "${ending.together()}, until morning",
             if (night.on) clockOf(night.from) else "", actions.mornings,
         )
+        Setting("Focus timer", "Then a break of ${minutes(config.restLength / MINUTE)}", "${config.focusLength / MINUTE} min", actions.mornings)
         val passes = config.passes
         Setting("Passes", "${minutes(passes.length / MINUTE)} each, back on Monday", "${state.passesLeft} of ${passes.perWeek} left", actions.mornings)
         Setting("Blocking", state.off ?: "Watching for closed apps and sites", if (state.off == null) "on" else "off", actions.setup)
@@ -232,15 +234,7 @@ private fun EditorTop(onBack: () -> Unit, onSave: () -> Unit) {
 /** Says when a change would start, so waiting is never a surprise. */
 @Composable
 private fun WhenItStarts(now: Config, draft: Config, today: Config = strictest(now, draft)) {
-    if (draft == now) return
-    Note(
-        when (today) {
-            draft -> if (strictest(now, draft) == draft) "This is stricter, so it starts *now*." else "This starts *now*."
-            now -> "This is looser, so it starts at *04:00*."
-            else -> "The stricter part starts *now*, the looser part at *04:00*."
-        },
-        Modifier.padding(top = 16.dp), 15.sp,
-    )
+    Note(whenItStarts(now, draft, today) ?: return, Modifier.padding(top = 16.dp), 15.sp)
 }
 
 private fun step(value: Long, by: Int, small: Int = 1): Long = when {
@@ -427,6 +421,8 @@ fun MorningsEditor(now: Config, wanted: Config, onBack: () -> Unit, onSave: (Con
     var focus by rememberSaveable { mutableStateOf(wanted.gate.focus / MINUTE) }
     var passes by rememberSaveable { mutableStateOf(wanted.passes.perWeek) }
     var length by rememberSaveable { mutableStateOf(wanted.passes.length / MINUTE) }
+    var timer by rememberSaveable { mutableStateOf(wanted.focusLength / MINUTE) }
+    var rest by rememberSaveable { mutableStateOf(wanted.restLength / MINUTE) }
     var winds by rememberSaveable { mutableStateOf(wanted.evening.on) }
     var from by rememberSaveable { mutableStateOf(wanted.evening.from) }
     var closes by rememberSaveable { mutableStateOf(wanted.evening.closes.toList()) }
@@ -436,6 +432,8 @@ fun MorningsEditor(now: Config, wanted: Config, onBack: () -> Unit, onSave: (Con
         passes = wanted.passes.copy(perWeek = passes, length = length * MINUTE),
         // Putting it back as it was is not a change.
         night = Night(winds, closes.toSet(), from).let { if (it == wanted.evening) wanted.night else it },
+        focusLength = timer * MINUTE,
+        rest = wanted.rests(rest * MINUTE).rest,
     )
 
     EditorTop(onBack) { onSave(draft) }
@@ -455,6 +453,15 @@ fun MorningsEditor(now: Config, wanted: Config, onBack: () -> Unit, onSave: (Con
             Note("${names.together().ifEmpty { "Everything" }} ${if (names.size > 1) "open" else "opens"} as soon as the day does.")
         }
         if (chosen == "focus") Stepper("Before it opens", "$focus min", { if (focus > 5) focus -= 5 }, { if (focus < 120) focus += 5 }, Modifier.padding(top = 16.dp))
+        Headline("Focus", 26.sp, Modifier.padding(top = 40.dp, bottom = 16.dp), 1.1f)
+        Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+            Line { Word("Focus for"); Chip("$timer min", chosen == "timer", { chosen = "timer" }) }
+            Line { Word("then a break of"); Chip("$rest min", chosen == "rest", { chosen = "rest" }) }
+        }
+        when (chosen) {
+            "timer" -> Stepper("Until it rings", "$timer min", { if (timer > 1) timer = step(timer, -1) }, { if (timer < 120) timer = step(timer, 1) }, Modifier.padding(top = 16.dp))
+            "rest" -> Stepper("Each break", "$rest min", { if (rest > 1) rest = step(rest, -1) }, { if (rest < 60) rest = step(rest, 1) }, Modifier.padding(top = 16.dp))
+        }
         Headline("Passes", 26.sp, Modifier.padding(top = 40.dp, bottom = 16.dp), 1.1f)
         Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
             Line { Word("I get"); Chip("$passes", chosen == "passes", { chosen = "passes" }); Word("a week") }

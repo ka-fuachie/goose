@@ -22,6 +22,7 @@ import dev.kwabena.focus.ui.DevicesState
 import dev.kwabena.focus.ui.EVERYTHING
 import dev.kwabena.focus.ui.Picks
 import dev.kwabena.focus.ui.differences
+import dev.kwabena.focus.ui.BreakScreen
 import dev.kwabena.focus.ui.FocusScreen
 import dev.kwabena.focus.ui.Focusing
 import dev.kwabena.focus.ui.LimitsActions
@@ -29,6 +30,7 @@ import dev.kwabena.focus.ui.LimitsScreen
 import dev.kwabena.focus.ui.LimitsState
 import dev.kwabena.focus.ui.MorningsEditor
 import dev.kwabena.focus.ui.PausedScreen
+import dev.kwabena.focus.ui.Resting
 import dev.kwabena.focus.ui.PickerScreen
 import dev.kwabena.focus.ui.SetupActions
 import dev.kwabena.focus.ui.SetupScreen
@@ -89,9 +91,13 @@ class AppShots {
     @Test fun tasks() = shot("tasks") { TasksScreen(tasks, taskActions) }
     @Test fun tasksDone() = shot("tasks-done") { TasksScreen(listOf(tasks[0].copy(doneAt = 1), tasks[1]), taskActions) }
 
-    @Test fun focus() = shot("focus") { FocusScreen(focusing, {}, {}) }
-    @Test fun focusPast() = shot("focus-past") { FocusScreen(focusing.copy(done = 23 * MINUTE + 8 * SECOND), {}, {}) }
-    @Test fun focusLong() = shot("focus-long") { FocusScreen(focusing.copy(done = 104 * MINUTE + 8 * SECOND), {}, {}) }
+    @Test fun focus() = shot("focus") { FocusScreen(focusing, {}, {}, {}) }
+    @Test fun focusPast() = shot("focus-past") { FocusScreen(focusing.copy(done = 23 * MINUTE + 8 * SECOND), {}, {}, {}) }
+    @Test fun focusLong() = shot("focus-long") { FocusScreen(focusing.copy(done = 104 * MINUTE + 8 * SECOND), {}, {}, {}) }
+    private val resting = Resting(3 * MINUTE + 20 * SECOND, 5 * MINUTE, tasks[0], "11:04", listOf("Social"), social)
+    @Test fun takeABreak() = shot("break") { BreakScreen(resting, {}, {}) }
+    @Test fun restMany() = shot("break-many") { BreakScreen(resting.copy(open = listOf("Social", "Video and news", "Everything else"), apps = social + listOf("Tube", "News")), {}, {}) }
+    @Test fun restOver() = shot("break-over") { BreakScreen(resting.copy(left = 0, open = emptyList(), apps = emptyList()), {}, {}) }
     @Test fun paused() = shot("paused") { PausedScreen(tasks[0].title, tasks[0].next, "10:41", FakeApps.essentials(), {}, {}) }
     @Test fun stopped() = shot("stopped") { StoppedScreen(23, "Write the two pointer loop, then test an empty list", {}, {}, {}) }
 
