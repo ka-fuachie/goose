@@ -34,10 +34,15 @@ final class Goose: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let folder = test.map { URL(fileURLWithPath: $0) } ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Goose")
         model = Model(folder: folder, notes: test == nil ? .standard : UserDefaults(suiteName: "dev.kwabena.goose.test")!)
         bar = Bar(model)
-        model.onChange = { [weak self] in self?.bar.draw() }
+        model.onChange = { [weak self] in
+            guard let self else { return }
+            bar.draw()
+            if !model.now.timer.over { notice?.orderOut(nil); notice = nil }
+        }
         model.onWall = { [weak self] app in self?.show(wall: app) }
         model.onOpen = { [weak self] _ in self?.showHome() }
         model.onAsk = { [weak self] app, frame in self?.ask(app, over: frame) }
+        model.onRing = { [weak self] in self?.ring() }
         model.asked = { [weak self] in self?.asking?.app }
         model.watched = { [weak self] in self.map { $0.bar.isOpen || $0.asking != nil || $0.home?.occlusionState.contains(.visible) == true || $0.wall?.isVisible == true } ?? false }
         // Going on to something else puts it away. Hiding the closed app also brings another to the front, but right away.
@@ -55,6 +60,22 @@ final class Goose: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model.notes.set(true, forKey: "met")
             model.open(.settings)
         }
+    }
+
+    private var notice: Panel?
+
+    /// Says that a break is over, in the corner. The phone rings for it, so this Mac only does when there is no phone.
+    private func ring() {
+        let phone = model.desk.home?.others.contains { $0.kind == "phone" } ?? false
+        log("ring: \(model.now.timer.title), \(phone ? "on the phone" : "here")")
+        if !phone { NSSound(named: "Glass")?.play() }
+        notice?.orderOut(nil)
+        // Whoever looks at Goose sees it there, and it would be in the way of the buttons.
+        guard !bar.isOpen, home?.isKeyWindow != true else { return }
+        let panel = Panel(NoticeView(title: model.now.timer.title, line: model.now.timer.line))
+        panel.showInCorner()
+        notice = panel
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak panel] in panel?.orderOut(nil) }
     }
 
     func applicationWillTerminate(_ notification: Notification) { model?.watch?.stop() }

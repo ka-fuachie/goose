@@ -104,10 +104,7 @@ final class Warning {
         self.app = app
         panel = Panel(WarningView(app: app, ending: ending).environmentObject(model).environmentObject(model.pictures))
         refresh()
-        panel.ignoresMouseEvents = true
-        let size = panel.contentView!.fittingSize, screen = (Eyes.screen() ?? NSScreen.main ?? NSScreen.screens[0]).visibleFrame
-        panel.setFrame(NSRect(x: screen.maxX - size.width - 14, y: screen.maxY - size.height - 14, width: size.width, height: size.height), display: true)
-        panel.orderFrontRegardless()
+        panel.showInCorner()
     }
 
     /// What is really left, which another device can make shorter.
@@ -118,6 +115,17 @@ final class Warning {
     }
 
     func close() { panel.orderOut(nil) }
+}
+
+/// The same card with only words in it.
+struct NoticeView: View {
+    let title: String
+    let line: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) { Text(title).strong(14); Text(line).muted(13) }
+            .padding(.horizontal, 16).padding(.vertical, 12).background(Ink.page, in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.1)))
+    }
 }
 
 struct WarningView: View {

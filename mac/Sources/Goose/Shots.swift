@@ -89,7 +89,16 @@ enum Shots {
         shot("panel-focus", nil, PanelView {})
         shot("wall-focus", NSSize(width: 860, height: 640), WallView(app: "mac:com.apple.MobileSMS") {})
         then.time += 8 * minute
-        desk.stopFocus()
+        desk.startRest()
+        then.time += minute + 40_000
+        model.place = .today
+        shot("break", home, HomeView())
+        shot("panel-break", nil, PanelView {})
+        then.time += 4 * minute
+        shot("break-over", home, HomeView())
+        shot("panel-break-over", nil, PanelView {})
+        shot("notice", nil, NoticeView(title: model.now.timer.title, line: model.now.timer.line))
+        desk.endRest()
         use("mac:com.microsoft.edgemac", 24)
         use("com.google.android.youtube", 9)
         use("mac:com.apple.Terminal", 38)
@@ -112,10 +121,11 @@ enum Shots {
         shot("picker", NSSize(width: 720, height: 600), PickerSheet(picking: Picking(draft: face.draft(group: "social", newId: ""), face: face)) {})
         shot("picker-site", NSSize(width: 720, height: 600), PickerSheet(picking: Picking(draft: face.draft(group: "rest", newId: ""), face: face)) {})
         shot("mornings", NSSize(width: 640, height: 640), MorningsPage().glowing())
+        shot("mornings-break", NSSize(width: 640, height: 720), MorningsPage(chosen: "rest").glowing())
         let before = Mornings(desk: desk)
         before.winds = true
         for _ in 0..<54 { before.change(part: "from", up: false) }
-        shot("evenings", NSSize(width: 640, height: 720), MorningsPage(draft: before, chosen: "closes").glowing())
+        shot("evenings", NSSize(width: 640, height: 900), MorningsPage(draft: before, chosen: "closes").glowing())
         shot("changes", NSSize(width: 640, height: 640), ChangesPage().glowing())
         model.place = .usage
         shot("usage", home, HomeView())

@@ -66,6 +66,7 @@ extension View {
 enum Glyph: String {
     case play = "M4.5 2.5v11l9-5.5z"
     case pause = "M4.5 2.5h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zM10.5 2.5h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z"
+    case skip = "M3 3l7 5-7 5zM11.5 3h1.8v10h-1.8z"
     case stop = "M5.4 4h5.2a1.4 1.4 0 0 1 1.4 1.4v5.2a1.4 1.4 0 0 1-1.4 1.4H5.4A1.4 1.4 0 0 1 4 10.6V5.4A1.4 1.4 0 0 1 5.4 4z"
     case lock = "M4.9 7h6.2a1.4 1.4 0 0 1 1.4 1.4v3.7a1.4 1.4 0 0 1-1.4 1.4H4.9a1.4 1.4 0 0 1-1.4-1.4V8.4A1.4 1.4 0 0 1 4.9 7zM5.5 7V5.2a2.5 2.5 0 0 1 5 0V7"
     case today = "M2.2 8a5.8 5.8 0 1 0 11.6 0a5.8 5.8 0 1 0-11.6 0zM5.6 8.2l1.7 1.7 3.2-3.6"
@@ -92,7 +93,7 @@ enum Glyph: String {
     case heart = "M8 13.2C8 13.2 2.5 10 2.5 6.3A2.8 2.8 0 0 1 8 5.3a2.8 2.8 0 0 1 5.5 1C13.5 10 8 13.2 8 13.2z"
     case goose = "goose"
 
-    var solid: Bool { self == .play || self == .pause || self == .stop }
+    var solid: Bool { self == .play || self == .pause || self == .stop || self == .skip }
 }
 
 /// Reads the lines of an SVG path.
@@ -208,12 +209,13 @@ struct Dots: View {
 struct Ruler: View {
     let part: Double
     let on: Bool
+    var color = Ink.coral
 
     var body: some View {
         Canvas { canvas, size in
             for mark in 0...50 {
                 let x = 1 + CGFloat(mark) * (size.width - 2) / 50, top = mark % 5 == 0 ? 0 : size.height / 2
-                canvas.stroke(Path { $0.move(to: CGPoint(x: x, y: top)); $0.addLine(to: CGPoint(x: x, y: size.height)) }, with: .color(on && Double(mark) <= part * 50 ? Ink.coral : Ink.tick), lineWidth: 2)
+                canvas.stroke(Path { $0.move(to: CGPoint(x: x, y: top)); $0.addLine(to: CGPoint(x: x, y: size.height)) }, with: .color(on && Double(mark) <= part * 50 ? color : Ink.tick), lineWidth: 2)
             }
         }
         .accessibilityHidden(true)
