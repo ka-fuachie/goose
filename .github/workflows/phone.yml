@@ -17,7 +17,7 @@ permissions:
 jobs:
   phone:
     runs-on: ubuntu-latest
-    timeout-minutes: 28
+    timeout-minutes: 40
     env:
       # The install file, and a version to update to, only when something looks at them.
       ALL: ${{ inputs.parts == '' || contains(inputs.parts, 'update') || contains(inputs.parts, 'screens') }}
