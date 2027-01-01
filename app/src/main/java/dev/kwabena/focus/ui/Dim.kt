@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -17,6 +18,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import kotlinx.coroutines.delay
 
@@ -31,14 +33,16 @@ private const val UNSEEN = 0.5f
 /**
  * Goes dark when it is left alone. [content] gets how dark it is, from 0 to 1, and [onDark] hears when the screen itself can follow.
  * Without the window in front, like behind the notifications, it is never dark.
+ *
+ * It comes back by itself when [news] is something else. While it [stays], the phone does not turn its screen off.
  */
 @Composable
-fun LeftAlone(onDark: (Boolean) -> Unit, content: @Composable (dark: () -> Float) -> Unit) {
+fun LeftAlone(onDark: (Boolean) -> Unit, news: Any? = null, stays: Boolean = false, content: @Composable (dark: () -> Float) -> Unit) {
     val dark = remember { Animatable(0f) }
     var touches by remember { mutableIntStateOf(0) }
     var held by remember { mutableStateOf(false) }
     val inFront = LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(inFront, touches, held) {
+    LaunchedEffect(inFront, touches, held, news) {
         if (dark.value > 0f) dark.animateTo(0f, tween(WAKE))
         if (!inFront || held) return@LaunchedEffect
         delay(ALONE)
@@ -46,6 +50,13 @@ fun LeftAlone(onDark: (Boolean) -> Unit, content: @Composable (dark: () -> Float
     }
     val tell by rememberUpdatedState(onDark)
     LaunchedEffect(Unit) { snapshotFlow { dark.value > UNSEEN }.collect { tell(it) } }
+    // What comes after it in the same window has its normal brightness.
+    DisposableEffect(Unit) { onDispose { tell(false) } }
+    val view = LocalView.current
+    DisposableEffect(view, stays && inFront) {
+        view.keepScreenOn = stays && inFront
+        onDispose { view.keepScreenOn = false }
+    }
     Box(Modifier.pointerInput(Unit) {
         awaitPointerEventScope {
             while (true) {

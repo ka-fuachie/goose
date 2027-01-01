@@ -3,13 +3,11 @@ package dev.kwabena.focus
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kwabena.focus.data.Data
 import dev.kwabena.focus.rules.Back
@@ -20,6 +18,7 @@ import dev.kwabena.focus.ui.BlockScreen
 import dev.kwabena.focus.ui.Blocked
 import dev.kwabena.focus.ui.LeftAlone
 import dev.kwabena.focus.ui.clockTime
+import dev.kwabena.focus.ui.lower
 import dev.kwabena.focus.ui.rememberNow
 import dev.kwabena.focus.ui.show
 
@@ -47,16 +46,6 @@ class BlockActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         app = intent.getStringExtra(APP).orEmpty()
-    }
-
-    /** Only for this window, so the phone has its own brightness again as soon as something else is in front. */
-    private fun lower(dark: Boolean) {
-        window.attributes = window.attributes.apply { screenBrightness = if (dark) 0.01f else BRIGHTNESS_OVERRIDE_NONE }
-        // The clock and the icons at the edges turn black, which is out of sight on black. Hiding them would make going home take two swipes.
-        WindowCompat.getInsetsController(window, window.decorView).run {
-            isAppearanceLightStatusBars = dark
-            isAppearanceLightNavigationBars = dark
-        }
     }
 
     private val actions = BlockActions(

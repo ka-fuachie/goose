@@ -61,6 +61,7 @@ import dev.kwabena.focus.ui.BreakScreen
 import dev.kwabena.focus.ui.FocusScreen
 import dev.kwabena.focus.ui.Focusing
 import dev.kwabena.focus.ui.GroupEditor
+import dev.kwabena.focus.ui.LeftAlone
 import dev.kwabena.focus.ui.LimitsActions
 import dev.kwabena.focus.ui.LimitsScreen
 import dev.kwabena.focus.ui.LimitsState
@@ -96,6 +97,7 @@ import dev.kwabena.focus.ui.countdown
 import dev.kwabena.focus.ui.describe
 import dev.kwabena.focus.ui.differences
 import dev.kwabena.focus.ui.fullDate
+import dev.kwabena.focus.ui.lower
 import dev.kwabena.focus.ui.minutes
 import dev.kwabena.focus.ui.minutesUp
 import dev.kwabena.focus.ui.rememberNow
@@ -248,7 +250,10 @@ class MainActivity : ComponentActivity() {
         if (session != null) {
             val task = data.tasks.firstOrNull { it.id == session.task }
             if (session.running) {
-                FocusScreen(focusing(session, task?.title, task?.next, config, now), { stop(session) }, { core.store.pauseFocus(core.clock.now()) }, core::startRest)
+                val focusing = focusing(session, task?.title, task?.next, config, now)
+                LeftAlone(::lower, news = focusing.past, stays = true) { dark ->
+                    FocusScreen(focusing, { stop(session) }, { core.store.pauseFocus(core.clock.now()) }, core::startRest, dark)
+                }
             } else {
                 PausedScreen(
                     task?.title ?: ANYTHING, task?.next.orEmpty(), clockTime(session.runs.last().end ?: now, core.clock.zone), LocalApps.current.essentials(),
@@ -259,7 +264,9 @@ class MainActivity : ComponentActivity() {
         }
         val rest = resting(core.rules, config, data.history, data.tasks, core.clock.zone.zone(), now, LocalApps.current::alike)
         if (rest != null) {
-            BreakScreen(rest, { core.store.endRest(core.clock.now()); place = Place.Today }, { start(rest.task?.id) })
+            LeftAlone(::lower, news = rest.over, stays = !rest.over) { dark ->
+                BreakScreen(rest, { core.store.endRest(core.clock.now()); place = Place.Today }, { start(rest.task?.id) }, dark)
+            }
             return
         }
         if (ended != null) {
