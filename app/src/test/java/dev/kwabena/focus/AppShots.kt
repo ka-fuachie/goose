@@ -94,10 +94,13 @@ class AppShots {
     @Test fun focus() = shot("focus") { FocusScreen(focusing, {}, {}, {}) }
     @Test fun focusPast() = shot("focus-past") { FocusScreen(focusing.copy(done = 23 * MINUTE + 8 * SECOND), {}, {}, {}) }
     @Test fun focusLong() = shot("focus-long") { FocusScreen(focusing.copy(done = 104 * MINUTE + 8 * SECOND), {}, {}, {}) }
+    @Test fun focusDark() = shot("focus-dark") { FocusScreen(focusing, {}, {}, {}, { 1f }) }
+    @Test fun focusPastDark() = shot("focus-past-dark-half") { FocusScreen(focusing.copy(done = 23 * MINUTE + 8 * SECOND), {}, {}, {}, { 0.5f }) }
     private val resting = Resting(3 * MINUTE + 20 * SECOND, 5 * MINUTE, tasks[0], "11:04", listOf("Social"), social)
     @Test fun takeABreak() = shot("break") { BreakScreen(resting, {}, {}) }
     @Test fun restMany() = shot("break-many") { BreakScreen(resting.copy(open = listOf("Social", "Video and news", "Everything else"), apps = social + listOf("Tube", "News")), {}, {}) }
     @Test fun restOver() = shot("break-over") { BreakScreen(resting.copy(left = 0, open = emptyList(), apps = emptyList()), {}, {}) }
+    @Test fun restDark() = shot("break-dark") { BreakScreen(resting, {}, {}, { 1f }) }
     @Test fun paused() = shot("paused") { PausedScreen(tasks[0].title, tasks[0].next, "10:41", FakeApps.essentials(), {}, {}) }
     @Test fun stopped() = shot("stopped") { StoppedScreen(23, "Write the two pointer loop, then test an empty list", {}, {}, {}) }
 

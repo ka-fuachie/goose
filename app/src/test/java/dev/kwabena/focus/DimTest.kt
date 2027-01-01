@@ -1,10 +1,12 @@
 package dev.kwabena.focus
 
+import android.view.View
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -21,12 +23,16 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** The block screen goes dark when nobody touches it. */
+/** The block screen, focus and a break go dark when nobody touches them. */
 @RunWith(RobolectricTestRunner::class)
 class DimTest {
     @get:Rule val rule = createComposeRule()
     private var inFront by mutableStateOf(true)
+    private var over by mutableStateOf(false)
+    private var stays by mutableStateOf(false)
+    private var open by mutableStateOf(true)
     private var low = false
+    private lateinit var view: View
     private var pressed = 0
     private var dark: () -> Float = { 0f }
 
@@ -35,7 +41,8 @@ class DimTest {
         rule.mainClock.autoAdvance = false
         rule.setContent {
             CompositionLocalProvider(LocalWindowInfo provides window) {
-                LeftAlone({ low = it }) { now ->
+                view = LocalView.current
+                if (open) LeftAlone({ low = it }, news = over, stays = stays) { now ->
                     dark = now
                     Column { TextButton("Never mind", { pressed++ }) }
                 }
@@ -97,5 +104,43 @@ class DimTest {
         inFront = true
         pass(5500)
         assertEquals(1f, dark(), 0f)
+    }
+
+    @Test fun `it comes back by itself when it is over`() {
+        pass(5500)
+        assertTrue(low)
+        over = true
+        pass(400)
+        assertEquals(0f, dark(), 0f)
+        assertEquals(false, low)
+        pass(5500)
+        assertEquals(1f, dark(), 0f)
+    }
+
+    @Test fun `what comes after it is not dark`() {
+        pass(5500)
+        assertTrue(low)
+        open = false
+        pass(100)
+        assertEquals(false, low)
+    }
+
+    @Test fun `the phone stays on only while it runs and is in front`() {
+        pass(100)
+        assertEquals(false, view.keepScreenOn)
+        stays = true
+        pass(100)
+        assertTrue(view.keepScreenOn)
+        pass(5500)
+        assertTrue(view.keepScreenOn)
+        inFront = false
+        pass(100)
+        assertEquals(false, view.keepScreenOn)
+        inFront = true
+        pass(100)
+        assertTrue(view.keepScreenOn)
+        open = false
+        pass(100)
+        assertEquals(false, view.keepScreenOn)
     }
 }
