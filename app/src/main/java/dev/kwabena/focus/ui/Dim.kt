@@ -20,6 +20,8 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
+import dev.kwabena.focus.rules.MINUTE
 import kotlinx.coroutines.delay
 
 /** How long nobody touches it before it starts, how long it takes, and how long to come back. In milliseconds. */
@@ -80,11 +82,33 @@ fun LeftAlone(onDark: (Boolean) -> Unit, news: Any? = null, stays: Boolean = fal
 /** Not there in the dark. A trace of it stays, because a screen reader leaves out what cannot be seen at all. */
 fun Modifier.gone(dark: () -> Float): Modifier = fading { (1f - dark()).coerceAtLeast(0.001f) }
 
-/** What stays in the dark. */
-fun Modifier.faint(dark: () -> Float): Modifier = fading { 1f - 0.5f * dark() }
+/** What stays in the dark. It moves a little every minute there, so that it does not burn into the screen. */
+@Composable
+fun Modifier.faint(dark: () -> Float): Modifier {
+    var moved by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(MINUTE)
+            moved++
+        }
+    }
+    // Not equally far, so that it takes almost two hours until it is in the same place again.
+    return fading({ dark() * zigzag(moved, 4) }, { dark() * zigzag(moved, 7) }) { 1f - 0.5f * dark() }
+}
 
-private fun Modifier.fading(left: () -> Float) = graphicsLayer {
+/** How far one move goes. */
+private val STEP = 2.dp
+
+/** From 0 up to [most], down to as much below it, and back. */
+private fun zigzag(step: Int, most: Int): Int {
+    val at = (step + most) % (4 * most)
+    return if (at <= 2 * most) at - most else 3 * most - at
+}
+
+private fun Modifier.fading(right: () -> Float = { 0f }, down: () -> Float = { 0f }, left: () -> Float) = graphicsLayer {
     alpha = left()
+    translationX = right() * STEP.toPx()
+    translationY = down() * STEP.toPx()
     // Otherwise it is cut off at its edge, and the globe on an icon goes over that.
     compositingStrategy = CompositingStrategy.ModulateAlpha
 }
