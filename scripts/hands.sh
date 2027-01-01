@@ -5,6 +5,7 @@
 #   names                 what is on the screen
 #   type_ "two words"     types into the text box. Names of keys go to key: key KEYCODE_BACK
 #   ask --es do start     tells the debug app something, and says where it stands. The words are in Remote.kt
+#   low                   whether Goose dimmed the screen, because nobody touched it        bright    touches it when it did, which presses nothing
 #   shot <name>           record <name> <seconds>; ...; save <name>
 CODE=dev.kwabena.focus
 APP=$CODE.debug
@@ -32,6 +33,9 @@ titled() {
       .then(titles => { const title = titles.filter(Boolean).join(", "); console.error("title:", title); process.exit(title.includes(process.argv[1]) ? 0 : 1) }, () => process.exit(1))
   ' "$1"
 }
+# Whether the window in front asks for less light.
+low() { sh_ dumpsys power | grep "mScreenBrightnessOverrideFromWindowManager" | grep -q "=0.0"; }
+bright() { ! low || { sh_ input tap 540 900; sleep 0.7; }; }
 record() { adb shell screenrecord --bit-rate 6000000 --time-limit "$2" "/sdcard/$1.mp4" & RECORDING=$!; sleep 1.5; }
 save() { sh_ pkill -INT screenrecord; wait "$RECORDING"; sleep 1; adb pull -q "/sdcard/$1.mp4" "$OUT/$1.mp4" >/dev/null; }
 

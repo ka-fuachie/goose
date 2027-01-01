@@ -31,8 +31,18 @@ in_app() { top | grep -q "^$1/"; }
 press() {
   local at; for _ in 1 2 3; do at=$(place "$1") && [ -n "$at" ] && break; sleep 2; done
   [ -n "$at" ] || { bad "there is something called $1"; return 1; }
-  sh_ input tap $at; sleep "${2:-1.5}"
+  # The first touch of a dark screen presses nothing.
+  bright; sh_ input tap $at; sleep "${2:-1.5}"
 }
+
+awake() { sh_ dumpsys power | grep -q "mWakefulness=Awake"; }
+wake() { key KEYCODE_WAKEUP; sh_ wm dismiss-keyguard; sleep 1; }
+# The phone turns its screen off after 15 seconds, also with the cable in it, until it is patient again.
+impatient() {
+  PLUGGED=$(sh_ settings get global stay_on_while_plugged_in) AFTER=$(sh_ settings get system screen_off_timeout)
+  sh_ settings put global stay_on_while_plugged_in 0; sh_ settings put system screen_off_timeout 15000
+}
+patient() { sh_ settings put global stay_on_while_plugged_in "$PLUGGED"; sh_ settings put system screen_off_timeout "$AFTER"; }
 
 fresh() {
   adb logcat -c
@@ -99,8 +109,6 @@ echo "the block screen left alone"
 fresh --ei visit 5 --ei away 300
 # The emulator has no animations otherwise, and this is one.
 sh_ settings put global animator_duration_scale 1
-# Whether the window in front asks for less light.
-low() { sh_ dumpsys power | grep "mScreenBrightnessOverrideFromWindowManager" | grep -q "=0.0"; }
 open_ $ONE; until_ blocked 20; sleep 2; shot dim-before
 check "it stays as it is at first" 'blocked && ! low'
 sleep 6; shot dim
@@ -121,6 +129,61 @@ check "without animations it goes dark too" low
 fresh --ei visit 300 --ez gate true
 open_ $ONE; until_ blocked 8; sleep 4; shot dim-gate
 check "and in the morning, without a timer" 'low && state | grep -q Gate'
+
+# This takes five minutes, and the whole check has to be done within 28. There, the part focus looks at the main things while it waits anyway.
+if [ "$ONLY" != "  " ]; then
+impatient
+check "the block screen does not keep the phone on" 'until_ "! awake" 30'
+wake; home
+
+echo "focus left alone"
+fresh --ei visit 300 --ei focus 130 --ei rest 75
+sh_ pm grant $APP android.permission.POST_NOTIFICATIONS
+sh_ settings put global animator_duration_scale 1
+ask --es do task --es title "LeetCode" --es next "Problem_167" >/dev/null
+wake; home
+[ -z "${REEL:-}" ] || reel dim-focus
+# Opened first, because that takes longer than the two seconds.
+open_ $APP; sleep 6; ask --es do start >/dev/null; sleep 0.5; shot dim-focus-before
+check "focus stays as it is at first" 'in_app $APP && ! low'
+sleep 7; shot dim-focus
+check "it goes dark when nobody touches it" 'awake && low'
+sleep 60; shot dim-focus-later
+check "and the phone is still on after a minute" 'awake && low'
+PAUSE=$(place "Pause, something came up")
+sh_ input tap $PAUSE; sleep 0.7
+check "a tap brings it back and presses nothing" '! low && state | grep -q focus=true'; shot dim-focus-back
+sleep 6
+check "the ring brings it back too" 'low && until_ "! low" 60 && until_ "sh_ dumpsys notification --noredact | grep -q You.did.your" 3'; shot dim-focus-rings
+sleep 7
+check "and it goes dark again after that" 'awake && low && state | grep -q focus=true'
+sh_ input tap $PAUSE; sleep 1; sh_ input tap $PAUSE; sleep 1; shot dim-paused
+check "what is paused is not dark" '! low && state | grep -q focus=false'
+check "and the phone turns off by itself" 'until_ "! awake" 30'
+wake
+
+echo "a break left alone"
+ask --es do stop >/dev/null; home
+[ -z "${REEL:-}" ] || reel dim-break
+ask --es do start >/dev/null; open_ $APP; sleep 7
+check "focus is dark" low
+home; sleep 1.5; shot dim-focus-home
+check "and the home screen is not" '! in_app $APP && ! low'
+open_ $APP; sleep 2; press "Take a break" 1; shot dim-break-before
+check "a break stays as it is at first" '! low && state | grep -q "rest=[1-9]"'
+sleep 7; shot dim-break
+check "it goes dark when nobody touches it" 'awake && low'
+STOP=$(place "Stop")
+sh_ input tap $STOP; sleep 0.7
+check "a tap brings it back and presses nothing" '! low && state | grep -q "rest=[1-9]"'
+sleep 25
+check "and the phone stays on for it" 'awake && low'
+check "the end of it brings it back" 'low && until_ "! low" 60 && until_ "sh_ dumpsys notification --noredact | grep -q Break.is.over" 3'; shot dim-break-over
+check "and then the phone turns off by itself" 'until_ "! awake" 30'
+wake; ask --es do stop >/dev/null
+patient
+fi
+sh_ settings put global animator_duration_scale 0
 home
 fi
 
@@ -135,12 +198,17 @@ home; ask --es do pass >/dev/null; open_ $ONE; sleep 2
 check "a pass opens it" 'in_app $ONE'
 ask --es do start >/dev/null
 check "starting focus ends the pass and closes it" 'until_ "in_app $APP" 3 && state | grep -qE "Gate|Focus"'
-sleep 2; shot focus
-home; sleep 1; open_ $ONE; sleep 2; shot focus-again
+sleep 2; bright; shot focus
+home; sleep 1; open_ $ONE; sleep 2; bright; shot focus-again
 check "opening it again leads straight to the timer" 'in_app $APP && ! blocked'
+impatient; TOUCHED=$(date +%s)
+check "the timer goes dark when nobody touches it" 'until_ low 4'
 until_ 'state | grep -q "closed=Focus"' 25
 check "focus opens the gate and still closes it" 'state | grep -q "closed=Focus"'
 check "it rings when the first stretch is done" 'until_ "sh_ dumpsys notification --noredact | grep -q You.did.your" 5'
+sleep $(( 20 - $(date +%s) + TOUCHED > 0 ? 20 - $(date +%s) + TOUCHED : 0 )); shot focus-dark
+check "and the phone stays on for it, and is dark again after the ring" 'awake && low'
+patient
 ask --es do stop >/dev/null
 check "the break that follows a pass is still there" 'state | grep -q "closed=Break"'
 fi
@@ -159,7 +227,7 @@ check "an app that focus closes opens during it" 'in_app $ONE'
 check "it rings when the break is over" 'until_ "sh_ dumpsys notification --noredact | grep -q Break.is.over" 35'
 sleep 2; shot break-rings
 check "and nothing starts or closes by itself" 'in_app $ONE && state | grep -q "closed=null.*focus=null rest=0"'
-open_ $APP; sleep 3; shot break-over
+open_ $APP; sleep 3; bright; shot break-over
 press "Start focus"; shot break-focus
 check "focus starts when it is pressed" 'state | grep -q "focus=true rest=null"'
 check "what it said is gone" '! sh_ cmd notification list | grep -qF "$APP|1|"'
@@ -442,11 +510,11 @@ check "time on the Mac closes it on the phone" 'until_ blocked 6'; shot share-cl
 home; until_ 'state | grep -q closed=null' 45
 open_ $ONE; sleep 3
 mac focus start
-check "focus on the Mac closes it here" 'until_ "state | grep -q closed=Focus" 5 && until_ "! in_app $ONE" 5'; sleep 2; shot share-focus
+check "focus on the Mac closes it here" 'until_ "state | grep -q closed=Focus" 5 && until_ "! in_app $ONE" 5'; sleep 2; bright; shot share-focus
 mac focus stop
 check "and stops here too" 'until_ "state | grep -q focus=null" 5'
 mac rest start 40
-check "a break on the Mac is one here" 'until_ "state | grep -q rest=[1-9]" 5'; open_ $APP; sleep 2; shot share-break
+check "a break on the Mac is one here" 'until_ "state | grep -q rest=[1-9]" 5'; open_ $APP; sleep 2; bright; shot share-break
 press "Stop"
 check "and it is ended there from here" 'until_ "[ \"\$(mac rested)\" = \"40 ended\" ]" 5'
 open_ $ONE; sleep 3; mac shut social 12
