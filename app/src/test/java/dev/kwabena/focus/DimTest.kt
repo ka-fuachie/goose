@@ -6,6 +6,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
@@ -13,9 +15,13 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import dev.kwabena.focus.rules.MINUTE
 import dev.kwabena.focus.ui.LeftAlone
+import dev.kwabena.focus.ui.Plain
 import dev.kwabena.focus.ui.TextButton
+import dev.kwabena.focus.ui.faint
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -44,7 +50,10 @@ class DimTest {
                 view = LocalView.current
                 if (open) LeftAlone({ low = it }, news = over, stays = stays) { now ->
                     dark = now
-                    Column { TextButton("Never mind", { pressed++ }) }
+                    Column {
+                        TextButton("Never mind", { pressed++ })
+                        Plain("03:12", Modifier.faint(now))
+                    }
                 }
             }
         }
@@ -142,5 +151,21 @@ class DimTest {
         open = false
         pass(100)
         assertEquals(false, view.keepScreenOn)
+    }
+
+    @Test fun `the timer moves every minute, and only in the dark`() {
+        fun place(): Offset = rule.onNodeWithText("03:12").fetchSemanticsNode().positionInRoot
+        val first = place()
+        pass(5500)
+        assertEquals(first, place())
+        val seen = (1..6).map { pass(MINUTE); place() }
+        for ((one, next) in (listOf(first) + seen).zipWithNext()) {
+            assertNotEquals(one, next)
+            // A few pixels, and not to another part of the screen.
+            assertTrue("$one $next", (next - one).getDistance() < 12)
+        }
+        button.performClick()
+        pass(400)
+        assertEquals(first, place())
     }
 }
