@@ -1,0 +1,22 @@
+1798685608.0638108 pages ready
+1798685613.6697621 seen ["mac:com.microsoft.edgemac"]
+1798685613.8059201 at about:blank
+1798685640.121299 pages ready
+1798685640.754585 seen ["mac:com.microsoft.edgemac"]
+1798685644.096424 seen []
+1798685644.88169 newer 0.10.0
+1798685646.5182939 joined
+1798685651.288628 seen ["mac:com.apple.TextEdit"]
+1798685651.289715 block mac:com.apple.TextEdit
+1798685651.57446 seen []
+1798685654.879462 seen ["mac:com.apple.TextEdit"]
+1798685666.1148381 ring: Break is over, on the phone
+1798685671.0928879 block mac:com.apple.TextEdit
+1798685671.1996899 seen []
+1798685684.142029 wire: Error Domain=NSPOSIXErrorDomain Code=57 "Socket is not connected" UserInfo={NSErrorFailingURLStringKey=ws://127.0.0.1:8787/live, NSErrorFailingURLKey=ws://127.0.0.1:8787/live}
+1798685685.2118921 wire: Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0x7718274450 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), viable, interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <16566DEE-CDCA-4AB1-967B-C6C58550D568>.<88>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <16566DEE-CDCA-4AB1-967B-C6C58550D568>.<88>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:8787/sync, NSErrorFailingURLKey=http://127.0.0.1:8787/sync, _kCFStreamErrorDomainKey=1}
+1798685687.238223 wire: Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0x77182752c0 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), viable, interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <5D786B2B-C2C4-48A2-BA3F-80EC3EA9BEF3>.<90>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <5D786B2B-C2C4-48A2-BA3F-80EC3EA9BEF3>.<90>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:8787/sync, NSErrorFailingURLKey=http://127.0.0.1:8787/sync, _kCFStreamErrorDomainKey=1}

@@ -1,0 +1,1 @@
+run 52888223644, commit 53703b5 :white_check_mark: (release): check that a break opens what focus closed, and starts nothing by itself

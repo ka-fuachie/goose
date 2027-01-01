@@ -1,0 +1,216 @@
+1798686586.690758 pages ready
+1798686586.8094568 at about:blank
+1798686586.810351 seen ["mac:com.microsoft.edgemac"]
+1798686589.883852 seen ["mac:com.apple.TextEdit"]
+1798686589.8845081 warn mac:com.apple.TextEdit
+1798686597.927781 block mac:com.apple.TextEdit
+1798686598.1201692 seen []
+1798686600.769346 seen ["mac:com.apple.TextEdit"]
+1798686600.76996 block mac:com.apple.TextEdit
+1798686600.818026 seen []
+1798686659.253533 seen ["mac:com.microsoft.edgemac"]
+1798686659.624152 at https://example.com/
+1798686659.6244478 seen ["site:example.com"]
+1798686659.624882 warn site:example.com
+1798686667.641518 turn away site:example.com
+1798686667.9895248 at http://127.0.0.1:46673/c9b75c2cf60441a6ac0397815c296c11/site%3Aexample%2Ecom/example.com
+1798686667.989727 seen ["mac:com.microsoft.edgemac"]
+1798686671.1242619 at https://example.com/again
+1798686671.1245651 seen ["site:example.com"]
+1798686671.1256142 turn away site:example.com
+1798686672.173946 at https://example.org/
+1798686672.174216 seen ["mac:com.microsoft.edgemac"]
+1798686690.6314979 newer 0.10.0
+1798686693.242114 at https://example.com/focus
+1798686693.242612 seen ["site:example.com"]
+1798686693.243071 turn away site:example.com
+1798686694.274796 at http://127.0.0.1:46673/c9b75c2cf60441a6ac0397815c296c11/site%3Aexample%2Ecom/example.com
+1798686694.2750049 seen ["mac:com.microsoft.edgemac"]
+1798686719.4241781 at https://example.org/slow
+1798686722.459943 browser: -1712 Microsoft Edge got an error: AppleEvent timed out.
+1798686722.7255402 seen []
+1798686722.7623448 seen ["mac:com.apple.TextEdit"]
+1798686722.763195 warn mac:com.apple.TextEdit
+1798686724.745233 browser: -1712 Microsoft Edge got an error: AppleEvent timed out.
+1798686727.252491 browser: -1712 Microsoft Edge got an error: AppleEvent timed out.
+1798686730.304703 browser: -1712 Microsoft Edge got an error: AppleEvent timed out.
+1798686730.77956 block mac:com.apple.TextEdit
+1798686730.89438 seen []
+1798686737.563281 seen ["mac:com.microsoft.edgemac"]
+1798686737.7244349 at https://example.com/slow
+1798686737.724678 seen ["site:example.com"]
+1798686737.725656 turn away site:example.com
+1798686738.056137 at http://127.0.0.1:46673/c9b75c2cf60441a6ac0397815c296c11/site%3Aexample%2Ecom/example.com
+1798686738.056563 seen ["mac:com.microsoft.edgemac"]
+1798686741.123388 at https://example.org/
+1798686755.186719 seen []
+1798686755.262154 seen ["mac:com.apple.TextEdit"]
+1798686755.2625341 warn mac:com.apple.TextEdit
+1798686763.271925 block mac:com.apple.TextEdit
+1798686763.3168979 seen []
+1798686777.971734 joined
+1798686795.923449 seen ["mac:com.apple.TextEdit"]
+1798686795.9239569 block mac:com.apple.TextEdit
+1798686796.096153 seen []
+1798686808.498785 seen ["mac:com.apple.TextEdit"]
+1798686808.499981 warn mac:com.apple.TextEdit
+1798686811.804017 block mac:com.apple.TextEdit
+1798686811.863776 seen []
+1798686813.3124828 wire: Error Domain=NSPOSIXErrorDomain Code=57 "Socket is not connected" UserInfo={NSErrorFailingURLStringKey=ws://127.0.0.1:8787/live, NSErrorFailingURLKey=ws://127.0.0.1:8787/live}
+1798686814.391757 wire: old
+1798686814.515497 newer 0.10.0
+1798686822.444808 wire: old
+1798686827.863065 seen ["mac:com.apple.TextEdit"]
+1798686827.863749 warn mac:com.apple.TextEdit
+1798686828.0766459 wire: old
+1798686835.874292 block mac:com.apple.TextEdit
+1798686835.97663 seen []
+1798686836.184359 wire: Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0xabbbbb840 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), viable, interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <6EDA0E2F-1189-42FB-9A94-F339C3634B18>.<91>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <6EDA0E2F-1189-42FB-9A94-F339C3634B18>.<91>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:8787/sync, NSErrorFailingURLKey=http://127.0.0.1:8787/sync, _kCFStreamErrorDomainKey=1}
+1798686843.23121 wire: Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0xabbbbaa00 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), viable, interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <6DEDE35B-5EDA-4CEF-BECA-018BBCB7FA4D>.<92>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <6DEDE35B-5EDA-4CEF-BECA-018BBCB7FA4D>.<92>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:8787/sync, NSErrorFailingURLKey=http://127.0.0.1:8787/sync, _kCFStreamErrorDomainKey=1}
+1798686852.327955 at https://example.org/quiet
+1798686852.329177 seen ["mac:com.microsoft.edgemac"]
+1798686852.499079 wire: Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0xabb822850 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), viable, interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <26D78BA2-6A00-4D02-92D8-40BBD9DC5CE8>.<93>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <26D78BA2-6A00-4D02-92D8-40BBD9DC5CE8>.<93>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:8787/sync, NSErrorFailingURLKey=http://127.0.0.1:8787/sync, _kCFStreamErrorDomainKey=1}
+1798686890.211677 seen []
+1798686890.3915029 wire: Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0xabbbb9bc0 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), viable, interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <A880B67C-D52A-4C12-882E-0A598FA470ED>.<94>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <A880B67C-D52A-4C12-882E-0A598FA470ED>.<94>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:8787/sync, NSErrorFailingURLKey=http://127.0.0.1:8787/sync, _kCFStreamErrorDomainKey=1}
+1798686893.4749742 wire: Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0xabbbb9230 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), viable, interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <A1231329-A880-4F3A-9AB1-93850A01A964>.<95>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <A1231329-A880-4F3A-9AB1-93850A01A964>.<95>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:8787/sync, NSErrorFailingURLKey=http://127.0.0.1:8787/sync, _kCFStreamErrorDomainKey=1}
+1798686906.501308 wire: Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0xabc1cfbd0 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), viable, interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <0A803E54-2F54-4A8B-851E-5E66BA209940>.<96>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <0A803E54-2F54-4A8B-851E-5E66BA209940>.<96>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:8787/sync, NSErrorFailingURLKey=http://127.0.0.1:8787/sync, _kCFStreamErrorDomainKey=1}
+1798686908.878129 at https://example.net/
+1798686908.878426 seen ["site:example.net"]
+1798686909.074132 wire: Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0xabc1cfbd0 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), viable, interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <8C27D19A-8168-4E42-A7B7-89BE512E0B9D>.<97>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <8C27D19A-8168-4E42-A7B7-89BE512E0B9D>.<97>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:8787/sync, NSErrorFailingURLKey=http://127.0.0.1:8787/sync, _kCFStreamErrorDomainKey=1}
+1798686916.380354 seen []
+1798686916.561301 wire: Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0xabc1ce220 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), viable, interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <41E40DFE-E918-496F-BD3E-4E5F468C8D85>.<98>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <41E40DFE-E918-496F-BD3E-4E5F468C8D85>.<98>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:8787/sync, NSErrorFailingURLKey=http://127.0.0.1:8787/sync, _kCFStreamErrorDomainKey=1}
+1798686924.888578 wire: Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0xabc1cf8d0 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), viable, interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <94E54A20-BBDA-4C53-AA9D-1140517BEE9A>.<99>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <94E54A20-BBDA-4C53-AA9D-1140517BEE9A>.<99>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:8787/sync, NSErrorFailingURLKey=http://127.0.0.1:8787/sync, _kCFStreamErrorDomainKey=1}
+1798686964.043638 seen ["mac:com.apple.TextEdit"]
+1798686964.046383 warn mac:com.apple.TextEdit
+1798686964.270187 wire: Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0xabc1ce070 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), viable, interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <33190FF0-DB31-41E4-B880-9A6CB57373D0>.<100>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <33190FF0-DB31-41E4-B880-9A6CB57373D0>.<100>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:8787/sync, NSErrorFailingURLKey=http://127.0.0.1:8787/sync, _kCFStreamErrorDomainKey=1}
+1798686972.087758 block mac:com.apple.TextEdit
+1798686972.215073 seen []
+1798687272.05084 wire: Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0xabc152b20 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), viable, interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <4B59759E-1196-44B1-BF9A-4A82C0A34CB5>.<101>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <4B59759E-1196-44B1-BF9A-4A82C0A34CB5>.<101>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:8787/sync, NSErrorFailingURLKey=http://127.0.0.1:8787/sync, _kCFStreamErrorDomainKey=1}
+1798687272.252863 seen ["mac:com.apple.TextEdit"]
+1798687272.253868 block mac:com.apple.TextEdit
+1798687272.3189979 seen []
+1798687272.498886 wire: Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0xabbecde30 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), viable, interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <688ACF53-4978-4EA1-A65D-58AEC95A90B0>.<102>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <688ACF53-4978-4EA1-A65D-58AEC95A90B0>.<102>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:8787/sync, NSErrorFailingURLKey=http://127.0.0.1:8787/sync, _kCFStreamErrorDomainKey=1}
+1798687274.440227 pages ready
+1798687274.474086 wire: Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0x9335d1440 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), viable, interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <5AFF4E4C-0259-4F74-9C4D-76976115A053>.<2>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <5AFF4E4C-0259-4F74-9C4D-76976115A053>.<2>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:8787/sync, NSErrorFailingURLKey=http://127.0.0.1:8787/sync, _kCFStreamErrorDomainKey=1}
+1798687274.486298 at https://example.net/
+1798687274.48702 seen ["site:example.net"]
+1798687274.6532512 wire: Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0x93368cff0 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), viable, interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <0371AD32-7975-4C6A-A967-743DAE811609>.<3>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <0371AD32-7975-4C6A-A967-743DAE811609>.<3>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:8787/sync, NSErrorFailingURLKey=http://127.0.0.1:8787/sync, _kCFStreamErrorDomainKey=1}
+1798686978.6248012 seen ["mac:com.microsoft.edgemac"]
+1798686978.676653 pages ready
+1798686981.1851192 seen ["mac:com.apple.calculator"]
+1798686981.187409 ask mac:com.apple.calculator
+1798686981.441813 seen []
+1798686982.8771129 seen ["mac:com.apple.calculator"]
+1798686984.480239 seen ["mac:com.apple.Dictionary"]
+1798686984.4807549 ask mac:com.apple.Dictionary
+1798686984.520492 seen []
+1798686995.449297 seen ["mac:com.apple.Dictionary"]
+1798686995.4500198 warn mac:com.apple.Dictionary
+1798687003.432935 block mac:com.apple.Dictionary
+1798687003.568021 seen []
+1798687006.0795798 seen ["mac:com.apple.Chess"]
+1798687006.079955 block mac:com.apple.Chess
+1798687006.081469 ask mac:com.apple.Chess
+1798687009.239759 home
+1798687009.246643 seen ["mac:com.apple.Chess"]
+1798687009.249577 block mac:com.apple.Chess
+1798687009.2510018 ask mac:com.apple.Chess
+1798687010.9090462 seen ["mac:com.apple.calculator"]
+1798687013.554841 seen []
+1798687013.6323872 seen ["mac:com.apple.Chess"]
+1798687017.19273 seen ["mac:com.apple.calculator"]
+1798687017.306306 seen ["mac:com.microsoft.edgemac"]
+1798687022.9356441 seen []
+1798687023.634311 newer 0.10.0
+1798687025.331691 joined
+1798687039.144264 seen ["mac:com.apple.Console"]
+1798687041.671983 seen ["mac:com.microsoft.edgemac"]
+1798687041.834163 seen []
+1798687052.553712 wire: Error Domain=NSPOSIXErrorDomain Code=57 "Socket is not connected" UserInfo={NSErrorFailingURLStringKey=ws://127.0.0.1:8787/live, NSErrorFailingURLKey=ws://127.0.0.1:8787/live}
+1798687053.57517 wire: Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0xadb85e0d0 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), viable, interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <E3E1291B-D05C-454A-BB0B-78CB7401AF9F>.<92>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <E3E1291B-D05C-454A-BB0B-78CB7401AF9F>.<92>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:8787/sync, NSErrorFailingURLKey=http://127.0.0.1:8787/sync, _kCFStreamErrorDomainKey=1}
+1798687056.272486 seen ["mac:com.microsoft.edgemac"]
+1798687056.353455 pages ready
+1798687058.071248 seen ["mac:com.apple.TextEdit"]
+1798687058.0717049 warn mac:com.apple.TextEdit
+1798687074.05976 block mac:com.apple.TextEdit
+1798687074.236754 seen []
+1798687076.6448011 newer 0.10.0
+1798687083.763334 seen ["mac:com.apple.TextEdit"]
+1798687083.764464 block mac:com.apple.TextEdit
+1798687083.9566898 seen []
+1798687089.959147 seen ["mac:com.microsoft.edgemac"]
+1798687090.042357 pages ready
+1798687092.518959 seen []
+1798687093.4122992 newer 0.10.0
+1798687095.0661268 joined
+1798687096.1512032 seen ["mac:com.apple.TextEdit"]
+1798687097.604456 block mac:com.apple.TextEdit
+1798687097.746714 seen []
+1798687109.3843331 seen ["mac:com.apple.TextEdit"]
+1798687111.112709 seen []
+1798687119.5720658 seen ["mac:com.apple.TextEdit"]
+1798687119.572555 block mac:com.apple.TextEdit
+1798687119.653593 seen []
+1798687121.545141 seen ["mac:com.apple.TextEdit"]
+1798687121.545563 warn mac:com.apple.TextEdit
+1798687129.637799 block mac:com.apple.TextEdit
+1798687129.769495 seen []
+1798687129.969337 wire: Error Domain=NSPOSIXErrorDomain Code=57 "Socket is not connected" UserInfo={NSErrorFailingURLStringKey=ws://127.0.0.1:8787/live, NSErrorFailingURLKey=ws://127.0.0.1:8787/live}
+1798687130.043499 wire: Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0x74fbbfa50 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), viable, interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <DC768EDA-7890-44D3-BEE8-99A9FBDC5C1D>.<87>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <DC768EDA-7890-44D3-BEE8-99A9FBDC5C1D>.<87>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:8787/sync, NSErrorFailingURLKey=http://127.0.0.1:8787/sync, _kCFStreamErrorDomainKey=1}
+1798687131.031349 wire: Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0x74f8c2fd0 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), viable, interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <75206831-1C0B-4D52-9AEC-EE472EB75D6F>.<89>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <75206831-1C0B-4D52-9AEC-EE472EB75D6F>.<89>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:8787/sync, NSErrorFailingURLKey=http://127.0.0.1:8787/sync, _kCFStreamErrorDomainKey=1}
+1798687133.078058 wire: Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0x74f8c1d40 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), viable, interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <8FA8BC3C-5A1E-43BE-8FFD-5DB37CA76896>.<91>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <8FA8BC3C-5A1E-43BE-8FFD-5DB37CA76896>.<91>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:8787/sync, NSErrorFailingURLKey=http://127.0.0.1:8787/sync, _kCFStreamErrorDomainKey=1}
+1798687137.21976 seen ["mac:com.microsoft.edgemac"]
+1798687137.283128 pages ready
+1798687139.039691 seen []
+1798687139.558797 newer 0.10.0
+1798687141.461957 joined
+1798687146.120881 seen ["mac:com.apple.TextEdit"]
+1798687146.121986 block mac:com.apple.TextEdit
+1798687146.541439 seen []
+1798687149.3856158 seen ["mac:com.apple.TextEdit"]
+1798687161.320931 ring: Break is over, on the phone
+1798687166.082978 block mac:com.apple.TextEdit
+1798687166.2128181 seen []
+1798687178.371454 wire: Error Domain=NSPOSIXErrorDomain Code=57 "Socket is not connected" UserInfo={NSErrorFailingURLStringKey=ws://127.0.0.1:8787/live, NSErrorFailingURLKey=ws://127.0.0.1:8787/live}
+1798687179.383368 wire: Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0x8a3c8e8b0 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), viable, interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <9694933A-FF0E-47E6-9C76-68D3FEA6027F>.<88>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <9694933A-FF0E-47E6-9C76-68D3FEA6027F>.<88>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:8787/sync, NSErrorFailingURLKey=http://127.0.0.1:8787/sync, _kCFStreamErrorDomainKey=1}
+1798687181.433913 wire: Error Domain=NSURLErrorDomain Code=-1004 "Could not connect to the server." UserInfo={_kCFStreamErrorCodeKey=61, NSUnderlyingError=0x8a3c8e8b0 {Error Domain=kCFErrorDomainCFNetwork Code=-1004 "(null)" UserInfo={_NSURLErrorNWPathKey=satisfied (Path is satisfied), viable, interface: lo0, _kCFStreamErrorCodeKey=61, _kCFStreamErrorDomainKey=1}}, _NSURLErrorFailingURLSessionTaskErrorKey=LocalDataTask <B126DDE2-2660-4831-98F9-92E8515D59B7>.<90>, _NSURLErrorRelatedURLSessionTaskErrorKey=(
+    "LocalDataTask <B126DDE2-2660-4831-98F9-92E8515D59B7>.<90>"
+), NSLocalizedDescription=Could not connect to the server., NSErrorFailingURLStringKey=http://127.0.0.1:8787/sync, NSErrorFailingURLKey=http://127.0.0.1:8787/sync, _kCFStreamErrorDomainKey=1}

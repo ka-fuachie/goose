@@ -1,0 +1,32 @@
+1798139762.09568 pages ready
+1798139762.4848108 at about:blank
+1798139762.485235 seen ["mac:com.microsoft.edgemac"]
+1798139763.559757 seen ["mac:com.apple.TextEdit"]
+1798139763.5603251 warn mac:com.apple.TextEdit
+1798139771.565102 block mac:com.apple.TextEdit
+1798139771.8955731 seen []
+1798139773.99859 seen ["mac:com.apple.TextEdit"]
+1798139773.999265 block mac:com.apple.TextEdit
+1798139774.191829 seen []
+1798139787.999837 seen ["mac:com.microsoft.edgemac"]
+1798139788.35903 at https://example.com/
+1798139788.359586 seen ["site:example.com"]
+1798139788.360444 warn site:example.com
+1798139796.3681421 turn away site:example.com
+1798139796.82513 at http://127.0.0.1:46673/7b3a11f462694f0084c02fbd72803aad/site%3Aexample%2Ecom/example.com
+1798139796.825479 seen ["mac:com.microsoft.edgemac"]
+1798139799.977456 at https://example.com/again
+1798139799.977732 seen ["site:example.com"]
+1798139799.978416 turn away site:example.com
+1798139801.027153 at https://example.org/
+1798139801.027549 seen ["mac:com.microsoft.edgemac"]
+1798139813.128114 seen []
+1798139827.1676521 could not join: unreachable
+1798139858.60526 seen ["mac:com.apple.TextEdit"]
+1798139858.60713 warn mac:com.apple.TextEdit
+1798139866.612123 block mac:com.apple.TextEdit
+1798139866.892827 seen []
+1798139879.1484098 seen ["mac:com.apple.TextEdit"]
+1798139879.149483 warn mac:com.apple.TextEdit
+1798139887.152709 block mac:com.apple.TextEdit
+1798139887.202828 seen []
