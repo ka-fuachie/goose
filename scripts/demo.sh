@@ -26,7 +26,8 @@ press() {
     # Going on would only press the wrong things.
     [ -s "$spot" ] || { echo "cannot find $1"; adb exec-out screencap -p > "$OUT/lost-$PART.png"; exit 1; }
   fi
-  sh_ input tap $(cat "$spot"); sleep "${2:-1.5}"
+  # The first touch of a dark screen presses nothing.
+  bright; sh_ input tap $(cat "$spot"); sleep "${2:-1.5}"
 }
 
 service() {
@@ -98,7 +99,7 @@ rest() {
 gate() {
   key KEYCODE_HOME 2
   open_ $SOCIAL; sleep 6; shot gate-first
-  press "Start LeetCode, one easy problem" 5; shot gate-timer
+  press "Start LeetCode, one easy problem" 5; bright; shot gate-timer
   key KEYCODE_HOME 2
   open_ $SOCIAL; sleep 6; shot gate-again
 }
